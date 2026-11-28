@@ -1,0 +1,200 @@
+<?php
+
+declare(strict_types=1);
+
+use App\Domain\Mail\EditionUrls;
+use App\Domain\Mail\EditionViewFactory;
+use App\Domain\Selection\ArticleCard;
+use App\Domain\Selection\ComposedEdition;
+use App\Domain\Selection\ReaderSettings;
+use App\Domain\Selection\Section;
+use App\Enums\ContentFormat;
+use App\Enums\Frequency;
+use App\Enums\Paywalled;
+use App\Mail\EditionMail;
+use App\Mail\ReconfirmationPauseMail;
+use App\Models\Article;
+use App\Models\Media;
+use Carbon\CarbonImmutable;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+
+/*
+ * Lettre refondue (T45a), d'après le design system et le cadre des écrits.
+ */
+
+uses(RefreshDatabase::class);
+
+function redesignMedia(string $slug, string $name, array $attributes = []): Media
+{
+    $media = Media::create(['slug' => $slug, 'name' => $name, 'website_url' => "https://{$slug}.example/"] + $attributes);
+    $media->feeds()->create(['url' => "https://{$slug}.example/feed"]);
+
+    return $media;
+}
+
+function redesignArticle(Media $media, string $title, array $attributes = []): Article
+{
+    return Article::create($attributes + [
+        'media_id' => $media->id, 'feed_id' => $media->feeds()->first()->id, 'guid' => uniqid(),
+        'url' => "https://{$media->slug}.example/".Str::slug($title), 'title' => $title,
+        'excerpt' => 'Un extrait court du chapô, coupé à la fin d’un mot…', 'first_seen_at' => '2026-11-21 06:00:00',
+        'published_at' => '2026-11-20 16:00:00',
+    ]);
+}
+
+function redesignCard(Article $article): ArticleCard
+{
+    return new ArticleCard($article->id, $article->media_id, 'FR', [], [], $article->format ?? ContentFormat::Article, Paywalled::No, false, false, new DateTimeImmutable('2026-11-21 06:00'));
+}
+
+function redesignUrls(bool $welcome = false, bool $reconfirm = false): EditionUrls
+{
+    return new EditionUrls('https://lacrue.media/preferences/cle', 'https://lacrue.media/preferences/cle#pause', 'https://lacrue.media/desinscription/signe',
+        'https://lacrue.media/medias', 'https://lacrue.media/la-regle', null,
+        $welcome ? 'https://lacrue.media/confirmer/signe' : null, $welcome ? 'https://lacrue.media/je-n-ai-rien-demande/signe' : null,
+        reconfirm: $reconfirm ? 'https://lacrue.media/je-lis-toujours/signe' : null);
+}
+
+beforeEach(function (): void {
+    config(['app.url' => 'https://lacrue.media']);
+    $basta = redesignMedia('basta', 'Basta!', ['newsletter_url' => 'https://basta.example/lettre', 'has_newsletter' => true]);
+    $media = redesignMedia('le-media', 'Le Média');
+    $postillon = redesignMedia('postillon', 'Le Postillon');
+    $paid = redesignArticle($media, 'Enquête sur les marchés publics', ['paywalled' => Paywalled::Yes]);
+    $this->edition = new ComposedEdition([
+        new Section(Section::THEME, 'social-et-travail', [redesignCard(redesignArticle($basta, 'Grève à la papeterie : la direction recule')), redesignCard($paid)]),
+        new Section(Section::REGION, 'auvergne-rhone-alpes', [redesignCard(redesignArticle($postillon, 'Le téléphérique de Grenoble, dix ans après'))]),
+    ], null, null, null);
+    $this->settings = fn (Frequency $f = Frequency::Daily) => new ReaderSettings($f, ['social-et-travail'], ['FR'], ['auvergne-rhone-alpes'], [], false, false, 20, []);
+});
+
+function redesignRender(bool $welcome = false, bool $reconfirm = false, Frequency $frequency = Frequency::Daily, string $style = 'a'): array
+{
+    $view = app(EditionViewFactory::class)->make(test()->edition, (test()->settings)($frequency), redesignUrls($welcome, $reconfirm),
+        CarbonImmutable::parse('2026-11-25 17:30:00', 'UTC'), ['07:00', '18:30'], $welcome, 'lecteur@example.org', CarbonImmutable::parse('2026-11-12'),
+        reconfirmBy: $reconfirm ? CarbonImmutable::parse('2026-12-12') : null);
+
+    return [$view, EditionMail::renderHtml($view, $style), view('mail.edition-text', ['view' => $view])->render()];
+}
+
+it('écrit l’objet, le préentête, le titre et le décompte d’après le cadre des écrits', function (): void {
+    [$view, $html] = redesignRender();
+
+    expect($view->subject)->not->toContain('articles')
+        ->and($view->preheader)->toBe('Social et local : 3 articles')
+        ->and($html)->toContain('>Le niveau monte : 3 médias à lire chez eux</h1>')
+        ->toContain('3 articles</strong> · même règle pour tous')
+        ->toContain('Bonjour, au sommaire :')
+        ->not->toContain('L’info indépendante sort de son lit.');
+});
+
+it('parle d’accès payant et du « réglage de ce média », sans élision impossible', function (): void {
+    [, $html] = redesignRender();
+
+    expect($html)->toContain('Accès payant')
+        ->toContain('Plus ou moins de ce média')
+        ->not->toContain('Plus ou moins de Le Média')
+        ->not->toContain('Réservé aux abonnés');
+});
+
+it('n’a ni point médian ni statut de suivi', function (): void {
+    [, $html, $text] = redesignRender();
+
+    expect($html.$text)->not->toContain('·e')->not->toContain('Vous suivez ce')
+        ->and($html)->toContain('parce que vous l’avez demandée : inscription du 12 novembre 2026, à l’adresse lecteur@example.org.');
+});
+
+it('a un seul bouton primaire : « Personnaliser » cède la place à la confirmation', function (bool $welcome, bool $reconfirm, string $primary): void {
+    [, $html] = redesignRender($welcome, $reconfirm);
+
+    preg_match_all('/class="btn-primaire"[^>]*>([^<]+)</', $html, $buttons);
+    expect($buttons[1])->toBe([$primary]);
+})->with([
+    'lettre courante' => [false, false, 'Personnaliser ma lettre'],
+    'première lettre' => [true, false, 'Confirmer mon inscription'],
+    'vous lisez toujours' => [false, true, 'Oui, je lis toujours'],
+]);
+
+it('donne l’heure après la date seulement pour deux lettres par jour', function (): void {
+    [, $twice] = redesignRender(frequency: Frequency::TwiceDaily);
+    [, $daily] = redesignRender();
+
+    expect($twice)->toContain('Mercredi 25 novembre 2026 · 18 h 30')
+        ->and($daily)->not->toContain('· 18 h 30');
+});
+
+it('charge les polices et le logo depuis l’instance, sans identifiant ni service tiers', function (): void {
+    [, $html] = redesignRender();
+
+    preg_match_all('/(?:src|url)\(?=?["\']?(https?:\/\/[^"\')\s]+)/', $html, $resources);
+    expect($resources[1])->not->toBeEmpty()
+        ->each->toStartWith('https://lacrue.media/')
+        ->and($html)->toContain("url('https://lacrue.media/fonts/space-grotesk-700.woff2')")
+        ->toContain('src="https://lacrue.media/img/la-crue-logo-inverse.png"')
+        ->toContain('alt="La Crue"')
+        ->not->toContain('fonts.googleapis');
+});
+
+it('déclare le mode sombre et le point de rupture mobile, et met les styles en ligne', function (): void {
+    [, $html] = redesignRender();
+
+    expect($html)->toContain('<meta name="color-scheme" content="light dark">')
+        ->toContain('@media (prefers-color-scheme: dark)')
+        ->toContain('@media only screen and (max-width: 620px)')
+        ->toMatch('/class="titre-article"[^>]*style="[^"]*font-size: 20px/')
+        ->toContain('width="600"');
+});
+
+it('montre les rubriques en piste A (trait) par défaut, B (surligné) sur demande', function (): void {
+    [, $a] = redesignRender();
+    [, $b] = redesignRender(style: 'b');
+
+    expect($a)->toContain('class="trait"')->not->toContain('class="surligne"')
+        ->and($b)->toContain('class="surligne"')->not->toContain('class="trait"')
+        ->and($a)->toContain('>Local</p>')->toContain('>Auvergne-Rhône-Alpes</h2>');
+});
+
+it('fournit une version texte dans le même ordre, rubriques précédées du trait', function (): void {
+    [, , $text] = redesignRender();
+
+    expect($text)->toContain('LA CRUE · Mercredi 25 novembre 2026')
+        ->toContain('———— SOCIAL ET TRAVAIL · 2 articles')
+        ->toContain('Bonjour, au sommaire : Social et travail (2) et Local : Auvergne-Rhône-Alpes (1).')
+        ->toContain('Plus ou moins de ce média : https://lacrue.media/preferences/cle/media/');
+});
+
+it('rend le titre de l’article cliquable, vers le média', function (): void {
+    [, $html] = redesignRender();
+
+    expect($html)->toMatch('/<h3 class="titre-article"[^>]*><a href="https:\/\/basta\.example\/greve-a-la-papeterie-la-direction-recule[^"]*" class="titre-lien"[^>]*>Grève à la papeterie : la direction recule<\/a><\/h3>/');
+});
+
+it('cache le bandeau bêta quand la lettre demande une confirmation', function (bool $welcome, bool $reconfirm, bool $beta): void {
+    config(['lacrue.beta_notice' => true]);
+    [, $html, $text] = redesignRender($welcome, $reconfirm);
+
+    expect(str_contains($html, 'class="beta px"'))->toBe($beta)
+        ->and(str_contains($text, 'change vite.'))->toBe($beta);
+})->with([
+    'lettre courante' => [false, false, true],
+    'première lettre' => [true, false, false],
+    'vous lisez toujours' => [false, true, false],
+]);
+
+it('s’envoie avec ce gabarit', function (): void {
+    [$view] = redesignRender();
+    $mail = new EditionMail($view);
+
+    $mail->assertSeeInHtml('Bonjour, au sommaire :', false)
+        ->assertSeeInText('———— SOCIAL ET TRAVAIL');
+});
+
+it('rend le message de pause refondu', function (): void {
+    $mail = new ReconfirmationPauseMail('La Crue', 'https://lacrue.media/reprendre/signe', 'https://lacrue.media/desinscription/signe',
+        'https://lacrue.media/preferences/cle', '25 février 2027', 'lecteur@example.org');
+
+    expect($mail->renderHtml())->toContain('Vos lettres sont en pause')
+        ->toContain('class="btn-primaire"')
+        ->toContain('la-crue-logo-inverse.png')
+        ->not->toContain('L’info indépendante sort de son lit.');
+});

@@ -1,0 +1,87 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Domain\Classification;
+
+/**
+ * Trouve les régions et les pays cités dans un texte, à partir de data/lieux.json.
+ *
+ * Les noms se reconnaissent en mots entiers, dans l'ordre, le plus long d'abord : une fois
+ * « Pays de la Loire » reconnu, ses mots ne servent plus, et « Loire » (le département,
+ * en Auvergne-Rhône-Alpes) ne se déclenche pas. Les noms qui sont aussi des mots courants
+ * doivent garder leur majuscule (« Tours », mais pas « des tours »).
+ */
+final class PlaceMatcher
+{
+    /** @var list<array{0: string, 1: ?string, 2: ?string}> nom normalisé, région (null : expression neutralisée), graphie exigée ; les plus longs d'abord */
+    private array $regionNames = [];
+
+    /** @var list<array{0: string, 1: ?string, 2: ?string}> nom normalisé, code pays (null : expression neutralisée), graphie exigée */
+    private array $countryNames = [];
+
+    public function __construct(RegionDirectory $directory, private readonly Normalizer $normalizer = new Normalizer)
+    {
+        $ignored = array_fill_keys($directory->ignoredNames(), null);
+        $this->regionNames = $this->prepare($directory->names() + $ignored, $directory);
+        $this->countryNames = $this->prepare($directory->countryNames() + $ignored, $directory);
+    }
+
+    /** @return list<string> slugs de régions, sans doublon */
+    public function regions(string $text): array
+    {
+        return $this->find($this->regionNames, $text);
+    }
+
+    /** @return list<string> codes pays, sans doublon */
+    public function countries(string $text): array
+    {
+        return $this->find($this->countryNames, $text);
+    }
+
+    /**
+     * @param  list<array{0: string, 1: ?string, 2: ?string}>  $names
+     * @return list<string>
+     */
+    private function find(array $names, string $text): array
+    {
+        $normalized = $this->normalizer->normalize($text);
+        if ($normalized === '') {
+            return [];
+        }
+
+        $haystack = ' '.$normalized.' ';
+        $found = [];
+        foreach ($names as [$name, $target, $spelling]) {
+            $needle = ' '.$name.' ';
+            if (! str_contains($haystack, $needle)) {
+                continue;
+            }
+            if ($spelling !== null && preg_match('/(?<![\p{L}\p{N}])'.preg_quote($spelling, '/').'(?![\p{L}\p{N}])/u', $text) !== 1) {
+                continue;
+            }
+            if ($target !== null) {
+                $found[$target] = true;
+            }
+            // Les mots reconnus (ou neutralisés) ne servent plus aux noms plus courts.
+            $haystack = str_replace($needle, ' | ', $haystack);
+        }
+
+        return array_keys($found);
+    }
+
+    /**
+     * @param  array<string, ?string>  $names  nom normalisé => cible (null : expression neutralisée)
+     * @return list<array{0: string, 1: ?string, 2: ?string}>
+     */
+    private function prepare(array $names, RegionDirectory $directory): array
+    {
+        $prepared = [];
+        foreach ($names as $name => $target) {
+            $prepared[] = [(string) $name, $target, $target === null ? null : $directory->caseSensitiveSpelling((string) $name)];
+        }
+        usort($prepared, static fn (array $a, array $b): int => substr_count($b[0], ' ') <=> substr_count($a[0], ' ') ?: strlen($b[0]) <=> strlen($a[0]));
+
+        return $prepared;
+    }
+}

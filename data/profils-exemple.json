@@ -1,0 +1,45 @@
+[
+  {
+    "nom": "Quotidien, deux thèmes",
+    "rythme": "quotidien",
+    "heures": ["07:00"],
+    "themes": ["ecologie-et-climat", "social-et-travail"],
+    "pays": ["FR"],
+    "regions": [],
+    "formats": ["article", "podcast", "revue"],
+    "seulement_enquetes": false,
+    "exclure_payants": false,
+    "volume_max": 20,
+    "medias_prioritaires": ["basta"],
+    "medias_exclus": []
+  },
+  {
+    "nom": "Biquotidien, une région",
+    "rythme": "biquotidien",
+    "heures": ["07:00", "18:30"],
+    "themes": ["luttes-et-mouvements", "politique-et-institutions"],
+    "pays": ["FR"],
+    "regions": ["auvergne-rhone-alpes"],
+    "formats": ["article", "video", "podcast", "revue"],
+    "seulement_enquetes": false,
+    "exclure_payants": false,
+    "volume_max": 10,
+    "medias_prioritaires": [],
+    "medias_exclus": []
+  },
+  {
+    "nom": "Hebdo, tout sauf payant",
+    "rythme": "hebdo",
+    "heures": ["08:00"],
+    "jour_hebdo": "samedi",
+    "themes": "tous",
+    "pays": ["FR", "BE", "CH", "QC"],
+    "regions": [],
+    "formats": ["article", "podcast", "revue"],
+    "seulement_enquetes": false,
+    "exclure_payants": true,
+    "volume_max": 30,
+    "medias_prioritaires": [],
+    "medias_exclus": ["mediapart"]
+  }
+]

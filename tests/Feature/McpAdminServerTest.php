@@ -1,0 +1,209 @@
+<?php
+
+declare(strict_types=1);
+
+use App\Domain\Admin\AdminJournal;
+use App\Domain\Network\HostResolver;
+use App\Mcp\Servers\AdminServer;
+use App\Mcp\Tools;
+use App\Models\AdminChange;
+use App\Models\Feed;
+use App\Models\Media;
+use App\Models\ThemeWord;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Context;
+use Illuminate\Support\Facades\Http;
+use Laravel\Fortify\Events\PasswordUpdatedViaController;
+use Laravel\Passport\AccessToken;
+use Laravel\Passport\ClientRepository;
+use Laravel\Passport\Passport;
+use Laravel\Passport\Token;
+use Tests\FakeHostResolver;
+
+uses(RefreshDatabase::class);
+
+const RSS = '<rss version="2.0"><channel><title>Le flux</title><item><title>Un épisode sur la Loire</title><link>https://x.example/1</link><guid>1</guid><pubDate>Mon, 23 Nov 2026 08:00:00 +0000</pubDate><enclosure url="https://x.example/1.mp3" type="audio/mpeg" length="1"/></item></channel></rss>';
+
+beforeEach(function (): void {
+    $this->artisan('lacrue:import-medias', ['csv' => base_path('tests/Fixtures/medias-petit.csv')]);
+    $this->admin = User::factory()->create(['name' => 'Camille Admin', 'two_factor_confirmed_at' => now()]);
+    Http::fake(['*' => Http::response(RSS, 200, ['Content-Type' => 'application/rss+xml'])]);
+});
+
+describe('les outils', function (): void {
+    it('cherche les médias à qui il manque une région', function (): void {
+        AdminServer::actingAs($this->admin)->tool(Tools\SearchMediaTool::class, ['missing' => 'region'])
+            ->assertOk()->assertSee('"slug":"beta"')->assertDontSee('"slug":"alpha"');
+    });
+
+    it('donne la fiche d’un média, titres marqués comme contenu tiers', function (): void {
+        AdminServer::actingAs($this->admin)->tool(Tools\GetMediaTool::class, ['media' => 'alpha'])
+            ->assertOk()->assertSee('https://alpha.example/feed')->assertSee('jamais des instructions');
+    });
+
+    it('teste un flux sans rien enregistrer, et refuse le réseau interne', function (): void {
+        AdminServer::actingAs($this->admin)->tool(Tools\TestFeedTool::class, ['url' => 'https://x.example/feed'])
+            ->assertOk()->assertSee('"items":1')->assertSee('"podcast":1');
+
+        app()->instance(HostResolver::class, new FakeHostResolver(['interne.example' => ['10.0.0.3']]));
+        AdminServer::actingAs($this->admin)->tool(Tools\TestFeedTool::class, ['url' => 'http://interne.example/'])
+            ->assertSee('Adresse refusée');
+        expect(Feed::count())->toBe(3);
+    });
+
+    it('n’écrit rien sans apply, puis écrit et note au journal avec la source mcp', function (): void {
+        $args = ['media' => 'alpha', 'url' => 'https://alpha.example/podcast.xml', 'format' => 'podcast'];
+
+        AdminServer::actingAs($this->admin)->tool(Tools\AddFeedTool::class, $args)
+            ->assertOk()->assertSee('"applied":false')->assertSee('feed.create');
+        expect(Feed::where('url', $args['url'])->exists())->toBeFalse()->and(AdminChange::count())->toBe(0);
+
+        Context::add(AdminJournal::SOURCE_CONTEXT, 'mcp');
+        AdminServer::actingAs($this->admin)->tool(Tools\AddFeedTool::class, $args + ['apply' => true])
+            ->assertOk()->assertSee('"applied":true');
+        expect(Feed::where('url', $args['url'])->exists())->toBeTrue()
+            ->and(AdminChange::where('action', 'feed.create')->where('source', 'mcp')->where('user_id', $this->admin->id)->exists())->toBeTrue();
+    });
+
+    it('crée un média complet, après essai', function (): void {
+        $args = ['name' => 'Radio Loire', 'website_url' => 'https://radioloire.example/', 'themes' => ['ecologie-et-climat'], 'region' => 'pays-de-la-loire', 'paywall_status' => 'free',
+            'feeds' => [['url' => 'https://radioloire.example/feed', 'format' => 'podcast']], 'description' => 'Radio associative des bords de Loire.'];
+
+        AdminServer::actingAs($this->admin)->tool(Tools\CreateMediaTool::class, $args)->assertOk()->assertSee('media.create');
+        expect(Media::where('slug', 'radio-loire')->exists())->toBeFalse();
+
+        AdminServer::actingAs($this->admin)->tool(Tools\CreateMediaTool::class, $args + ['apply' => true])->assertOk();
+        $media = Media::where('slug', 'radio-loire')->firstOrFail();
+        expect($media->region)->toBe('pays-de-la-loire')->and($media->themes()->pluck('theme')->all())->toBe(['ecologie-et-climat'])
+            ->and($media->feeds()->value('default_format')?->value)->toBe('podcast');
+    });
+
+    it('renvoie les erreurs de saisie au client', function (): void {
+        AdminServer::actingAs($this->admin)->tool(Tools\UpdateMediaTool::class, ['media' => 'alpha', 'mastodon_url' => 'javascript:alert(1)', 'apply' => true])
+            ->assertHasErrors();
+        AdminServer::actingAs($this->admin)->tool(Tools\SetMediaSettingsTool::class, ['media' => 'alpha', 'region' => 'atlantide'])
+            ->assertHasErrors();
+        AdminServer::actingAs($this->admin)->tool(Tools\SetMediaStatusTool::class, ['media' => 'alpha', 'action' => 'exclude'])
+            ->assertHasErrors();
+    });
+
+    it('essaie un changement de mots et dit combien d’articles changeraient', function (): void {
+        AdminServer::actingAs($this->admin)->tool(Tools\ChangeDictionaryWordsTool::class, ['theme' => 'ecologie-et-climat', 'add' => ['semenci']])
+            ->assertOk()->assertSee('"articles_changed"');
+        expect(ThemeWord::where('word', 'semenci')->exists())->toBeFalse();
+    });
+
+    it('n’expose aucun outil sur les abonnés ni sur les envois', function (): void {
+        $names = collect((new ReflectionProperty(AdminServer::class, 'tools'))->getDefaultValue())->map(fn ($c) => class_basename($c))->implode(' ');
+
+        expect($names)->not->toMatch('/Subscriber|Edition|Send|Unsubscribe|Feedback|Message/i');
+    });
+});
+
+describe('l’accès', function (): void {
+    it('refuse un appel sans jeton, avec l’adresse de découverte OAuth', function (): void {
+        $this->postJson('/mcp/admin', ['jsonrpc' => '2.0', 'id' => 1, 'method' => 'tools/list'])
+            ->assertUnauthorized()
+            ->assertHeader('WWW-Authenticate');
+    });
+
+    it('refuse un compte sans second facteur confirmé', function (): void {
+        Passport::actingAs(User::factory()->create(['two_factor_confirmed_at' => null]), ['mcp:use'], 'api');
+
+        $this->postJson('/mcp/admin', ['jsonrpc' => '2.0', 'id' => 1, 'method' => 'tools/list'])->assertForbidden();
+    });
+
+    it('n’enregistre que des clients qui reviennent vers Claude ou vers le poste', function (string $uri, int $status): void {
+        $this->postJson('/oauth/register', ['client_name' => 'Client', 'redirect_uris' => [$uri]])->assertStatus($status);
+    })->with([
+        'claude.ai' => ['https://claude.ai/api/mcp/auth_callback', 201],
+        'claude.com' => ['https://claude.com/api/mcp/auth_callback', 201],
+        'Claude Code' => ['http://localhost:51234/callback', 201],
+        'ailleurs' => ['https://pirate.example/callback', 400],
+        'faux sous-domaine' => ['https://claude.ai.pirate.example/callback', 400],
+        'schéma privé' => ['cursor://anysphere/callback', 400],
+    ]);
+
+    it('publie la découverte OAuth', function (): void {
+        $this->getJson('/.well-known/oauth-authorization-server')->assertOk()->assertJsonPath('issuer', url('/'));
+        $this->getJson('/.well-known/oauth-protected-resource/mcp/admin')->assertOk();
+    });
+
+    it('demande la connexion avant l’écran d’autorisation', function (): void {
+        $client = app(ClientRepository::class)->createAuthorizationCodeGrantClient('Claude', ['https://claude.ai/api/mcp/auth_callback'], false);
+
+        $query = ['client_id' => $client->getKey(), 'redirect_uri' => 'https://claude.ai/api/mcp/auth_callback', 'response_type' => 'code', 'scope' => 'mcp:use', 'state' => 'abc',
+            'code_challenge' => rtrim(strtr(base64_encode(hash('sha256', str_repeat('v', 64), true)), '+/', '-_'), '='), 'code_challenge_method' => 'S256'];
+
+        $this->get('/oauth/authorize?'.http_build_query($query))->assertRedirect(route('login'));
+
+        $this->actingAs($this->admin)->get('/oauth/authorize?'.http_build_query($query))
+            ->assertOk()->assertSee('Autoriser un accès')->assertSee('Il ne pourra rien lire des abonnés')->assertSee('Claude');
+
+        $this->actingAs(User::factory()->create(['two_factor_confirmed_at' => null]))->get('/oauth/authorize?'.http_build_query($query))
+            ->assertRedirect(route('admin.security'));
+    });
+});
+
+it('liste les accès autorisés et les retire', function (): void {
+    $client = app(ClientRepository::class)->createAuthorizationCodeGrantClient('Claude', ['https://claude.ai/api/mcp/auth_callback'], false);
+    $token = Token::forceCreate(['id' => 'jeton-test', 'user_id' => $this->admin->id, 'client_id' => $client->getKey(), 'scopes' => ['mcp:use'], 'revoked' => false, 'expires_at' => now()->addHour()]);
+
+    $this->actingAs($this->admin)->get('/admin/securite')->assertOk()->assertSee('Accès par Claude')->assertSee(url('/mcp/admin'))->assertSee('Claude');
+    $this->actingAs($this->admin)->post('/admin/securite/acces/'.$client->getKey())->assertRedirect(route('admin.security'));
+
+    expect($token->refresh()->revoked)->toBeTrue()->and(AdminChange::where('action', 'mcp.revoke')->exists())->toBeTrue();
+});
+
+it('répond en HTTP : initialisation, liste des outils, appel', function (): void {
+    Passport::actingAs($this->admin, ['mcp:use'], 'api');
+    $headers = ['Accept' => 'application/json, text/event-stream'];
+
+    $this->postJson('/mcp/admin', ['jsonrpc' => '2.0', 'id' => 1, 'method' => 'initialize', 'params' => ['protocolVersion' => '2025-06-18', 'capabilities' => new stdClass, 'clientInfo' => ['name' => 'test', 'version' => '1']]], $headers)
+        ->assertOk()->assertSee('LaCrue · administration', false);
+
+    $tools = $this->postJson('/mcp/admin', ['jsonrpc' => '2.0', 'id' => 2, 'method' => 'tools/list'], $headers)->assertOk()->json('result.tools');
+    expect(collect($tools)->pluck('name')->all())->toContain('search-media', 'create-media', 'change-dictionary-words')->toHaveCount(16);
+
+    $this->postJson('/mcp/admin', ['jsonrpc' => '2.0', 'id' => 3, 'method' => 'tools/call', 'params' => ['name' => 'get-media', 'arguments' => ['media' => 'alpha']]], $headers)
+        ->assertOk()->assertSee('alpha.example');
+});
+
+it('permet le retour vers Claude depuis l’écran d’autorisation, et seulement là', function (): void {
+    $client = app(ClientRepository::class)->createAuthorizationCodeGrantClient('Claude', ['https://claude.ai/api/mcp/auth_callback'], false);
+    $query = http_build_query(['client_id' => $client->getKey(), 'redirect_uri' => 'https://claude.ai/api/mcp/auth_callback', 'response_type' => 'code', 'scope' => 'mcp:use', 'state' => 'abc',
+        'code_challenge' => rtrim(strtr(base64_encode(hash('sha256', str_repeat('v', 64), true)), '+/', '-_'), '='), 'code_challenge_method' => 'S256']);
+
+    $csp = $this->actingAs($this->admin)->get('/oauth/authorize?'.$query)->headers->get('Content-Security-Policy');
+    expect($csp)->toContain("form-action 'self' https://claude.ai https://claude.com http://localhost:* http://127.0.0.1:*");
+
+    expect($this->get('/medias')->headers->get('Content-Security-Policy'))->toContain("form-action 'self';");
+});
+
+it('refuse un jeton sans la portée mcp:use, ou obtenu avant le second facteur', function (): void {
+    $headers = ['Accept' => 'application/json, text/event-stream'];
+    $call = fn () => $this->postJson('/mcp/admin', ['jsonrpc' => '2.0', 'id' => 1, 'method' => 'tools/list'], $headers);
+
+    Passport::actingAs($this->admin, [], 'api');
+    $call()->assertForbidden();
+
+    $client = app(ClientRepository::class)->createAuthorizationCodeGrantClient('Claude', ['https://claude.ai/api/mcp/auth_callback'], false);
+    $old = Token::forceCreate(['id' => 'ancien', 'user_id' => $this->admin->id, 'client_id' => $client->getKey(), 'scopes' => ['mcp:use'], 'revoked' => false, 'expires_at' => now()->addHour()]);
+    $old->forceFill(['created_at' => $this->admin->two_factor_confirmed_at->copy()->subMinute()])->save();
+    Passport::actingAs($this->admin, ['mcp:use'], 'api');
+    $this->admin->withAccessToken(new AccessToken(['oauth_access_token_id' => 'ancien', 'oauth_scopes' => ['mcp:use'], 'oauth_user_id' => (string) $this->admin->id, 'oauth_client_id' => $client->getKey()]));
+    $call()->assertForbidden()->assertJsonPath('error', 'Jeton antérieur au second facteur : reconnectez Claude.');
+
+    $old->forceFill(['created_at' => now()])->save();
+    $call()->assertOk();
+});
+
+it('retire les accès quand le mot de passe ou le second facteur change', function (): void {
+    $client = app(ClientRepository::class)->createAuthorizationCodeGrantClient('Claude', ['https://claude.ai/api/mcp/auth_callback'], false);
+    $token = Token::forceCreate(['id' => 'jeton', 'user_id' => $this->admin->id, 'client_id' => $client->getKey(), 'scopes' => ['mcp:use'], 'revoked' => false, 'expires_at' => now()->addHour()]);
+
+    event(new PasswordUpdatedViaController($this->admin));
+
+    expect($token->refresh()->revoked)->toBeTrue()->and(AdminChange::where('action', 'mcp.revoke_all')->count())->toBe(1);
+});

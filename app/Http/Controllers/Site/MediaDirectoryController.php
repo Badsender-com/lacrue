@@ -1,0 +1,210 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Http\Controllers\Site;
+
+use App\Domain\Classification\Dictionary;
+use App\Domain\Feeds\Diagnostic\Diagnostic;
+use App\Domain\Feeds\Diagnostic\DiagnosticLevel;
+use App\Domain\Feeds\Diagnostic\DiagnosticPresenter;
+use App\Domain\Feeds\Diagnostic\FeedReport;
+use App\Domain\Feeds\Diagnostic\MediaDiagnostic;
+use App\Domain\Feeds\Diagnostic\QualityScore;
+use App\Domain\Images\ImageLibrary;
+use App\Domain\Media\DirectoryEntry;
+use App\Domain\Media\DirectoryFilters;
+use App\Domain\Media\DirectoryQuestions;
+use App\Domain\Media\DirectoryStructuredData;
+use App\Domain\Media\MediaDirectory;
+use App\Domain\Reports\MediaReports;
+use App\Enums\ContentFormat;
+use App\Enums\FollowStatus;
+use App\Enums\MappingStatus;
+use App\Http\Controllers\Controller;
+use App\Models\CategoryMapping;
+use App\Models\Media;
+use Illuminate\Contracts\View\View;
+use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
+
+/** Pages publiques : la liste des médias et la fiche de chacun (T31). */
+final class MediaDirectoryController extends Controller
+{
+    public function index(Request $request, MediaDirectory $directory, DiagnosticPresenter $presenter, Dictionary $dictionary): View
+    {
+        $media = $directory->all();
+        $themes = $dictionary->themeLabels();
+        $regions = (array) config('lacrue.regions');
+
+        $reasons = [];
+        foreach ($media->where('follow_status', FollowStatus::ToFollow) as $item) {
+            $reason = $directory->diagnose($item)->mainReason;
+            if ($reason !== null) {
+                $criterion = $presenter->criterion($reason);
+                // Minuscule après les deux-points (typographie française).
+                $reasons[$item->id] = $criterion['label'].' : '.mb_strtolower(mb_substr($criterion['text'], 0, 1)).mb_substr($criterion['text'], 1);
+            }
+        }
+
+        $entries = $directory->entries($media, $themes, $regions, $reasons);
+        $filters = DirectoryFilters::fromInput(
+            $request->query(),
+            array_keys($themes),
+            array_keys(MediaDirectory::FORMAT_LABELS),
+            array_keys($regions),
+        );
+
+        // Seuls les thèmes, formats et régions présents dans la liste sont proposés au filtre.
+        $usedThemes = $usedFormats = $usedRegions = [];
+        foreach ($entries as $entry) {
+            $usedThemes += array_fill_keys(array_keys($entry->themes), true);
+            $usedFormats += array_fill_keys(array_keys($entry->formats), true);
+            if ($entry->region !== null) {
+                $usedRegions[$entry->region] = true;
+            }
+        }
+        $regionOptions = array_intersect_key($regions, $usedRegions);
+        asort($regionOptions, SORT_LOCALE_STRING);
+
+        $visible = array_filter($entries, $filters->matches(...));
+        $included = count(array_filter($entries, static fn ($e): bool => $e->included));
+
+        // Référencement (T44) : une seule adresse pour la page, quels que soient les filtres.
+        $siteUrl = rtrim((string) config('app.url'), '/');
+        $canonical = $siteUrl.'/medias';
+        $title = 'Annuaire des médias indépendants et alternatifs';
+        $description = 'Liste de '.$included.' médias indépendants et alternatifs francophones : presse locale, enquête, écologie, social. Pour chacun, sa fiche, son infolettre et son flux RSS.';
+        $questions = DirectoryQuestions::all();
+
+        return view('public.medias.index', [
+            'seo' => ['title' => $title, 'description' => $description, 'canonical' => $canonical],
+            'questions' => $questions,
+            'structuredData' => DirectoryStructuredData::build($entries, $questions, $canonical, $title, $description, (string) config('lacrue.instance_name'), $siteUrl.'/'),
+            'entries' => $entries,
+            'visible' => array_fill_keys(array_map(static fn ($e): int => $e->id, $visible), true),
+            'filters' => $filters,
+            'themeOptions' => array_intersect_key($themes, $usedThemes),
+            'formatOptions' => array_intersect_key(MediaDirectory::FORMAT_LABELS, $usedFormats),
+            'regionOptions' => $regionOptions,
+            'counts' => [
+                'included' => $included,
+                'not_yet' => count(array_filter($entries, static fn ($e): bool => ! $e->included)),
+                'visible' => count($visible),
+            ],
+        ]);
+    }
+
+    public function show(Media $media, MediaDiagnostic $mediaDiagnostic, DiagnosticPresenter $presenter, Dictionary $dictionary, QualityScore $quality, FeedReport $report, MediaReports $reports, ImageLibrary $images): View
+    {
+        $media->load(['feeds', 'themes' => fn ($q) => $q->orderBy('rank')]);
+        $themeLabels = $dictionary->themeLabels();
+
+        // Chaque flux a son diagnostic ; le média prend celui de son meilleur flux (MediaDiagnostic).
+        $perFeed = $mediaDiagnostic->perFeed($media);
+        $best = $mediaDiagnostic->best($perFeed, $media);
+        $diagnostic = $best['diagnostic'];
+        $score = $quality->score($diagnostic);
+
+        $feedBlocks = [];
+        foreach ($perFeed as $row) {
+            $feed = $row['feed'];
+            $label = self::feedLabel($feed->default_format, $feed->url);
+            $feedScore = $quality->score($row['diagnostic']);
+            $feedBlocks[] = [
+                'id' => $feed->id,
+                'url' => $feed->url,
+                'webUrl' => DirectoryEntry::webUrl($feed->url),
+                'label' => $label,
+                'active' => (bool) $feed->is_active,
+                'isBest' => $best['feed']?->id === $feed->id,
+                'status' => $presenter->status($row['diagnostic']),
+                'statusKey' => $row['diagnostic']->status->value,
+                'score' => $feedScore,
+                'criteria' => $this->groupCriteria($row['diagnostic'], $presenter),
+                'report' => $report->text($feed, $label),
+            ];
+        }
+
+        $grid = [];
+        foreach (QualityScore::WEIGHTS as $key => $points) {
+            $grid[] = ['label' => (string) __("diagnostic.criteria.{$key}.label"), 'points' => $points];
+        }
+
+        return view('public.medias.show', [
+            'media' => $media,
+            // Logo servi par l'instance (ADR 019) : sans copie, pas de logo, jamais l'adresse du média.
+            'logoPath' => $images->pagePath($media->logo_url),
+            'score' => $score,
+            'scoreLabel' => $quality->label($score),
+            'grid' => $grid,
+            'improveShare' => (int) round(QualityScore::IMPROVE_SHARE * 100),
+            'blockingCap' => QualityScore::BLOCKING_CAP,
+            'feeds' => MediaDirectory::publicFeeds($media)->map(fn ($f): array => [
+                'url' => $f->url,
+                'label' => self::feedLabel($f->default_format, $f->url),
+            ])->all(),
+            'feedBlocks' => $feedBlocks,
+            'diagnostic' => $diagnostic,
+            'status' => $presenter->status($diagnostic),
+            'criteria' => $this->groupCriteria($diagnostic, $presenter),
+            'levels' => [DiagnosticLevel::Blocking, DiagnosticLevel::Improve, DiagnosticLevel::Info, DiagnosticLevel::Good],
+            'themes' => $media->themes->map(fn ($t) => $themeLabels[$t->theme] ?? $t->theme)->all(),
+            'region' => $media->region === null ? null : ((array) config('lacrue.regions'))[$media->region] ?? null,
+            'recentCount' => $media->articles()->where('first_seen_at', '>=', now()->subDays(30))->count(),
+            'mappings' => $this->mappings($media, $themeLabels),
+            'contact' => (string) config('lacrue.contact_email'),
+            // Rapport mensuel (T38) : seulement pour un média repris dans les lettres.
+            'monthlyReport' => $media->follow_status === FollowStatus::Included ? $reports->forMedia($media->id, now()) : null,
+            'linksRetentionDays' => (int) config('lacrue.send.links_retention_days'),
+        ]);
+    }
+
+    /** @return Collection<array-key, Collection<int, array{key: string, level: string, level_label: string, label: string, text: string, advice: string}>> critères par niveau, les plus graves d’abord */
+    private function groupCriteria(Diagnostic $diagnostic, DiagnosticPresenter $presenter): Collection
+    {
+        return collect($diagnostic->criteria)
+            ->sortBy(fn ($c) => $c->level->rank())
+            ->map(fn ($c) => $presenter->criterion($c))
+            ->groupBy('level');
+    }
+
+    /**
+     * Règles de rangement par catégorie de ce média, publiques (sans le nom de qui les a décidées) :
+     * validées d'abord, puis ignorées, puis en attente ; les plus fréquentes d'abord.
+     *
+     * @param  array<string, string>  $themeLabels
+     * @return list<array{value: string, state: string, theme: ?string, articles: int}>
+     */
+    private function mappings(Media $media, array $themeLabels): array
+    {
+        $order = [MappingStatus::Validated->value => 0, MappingStatus::Rejected->value => 1, MappingStatus::Proposed->value => 2];
+
+        return CategoryMapping::query()
+            ->where('media_id', $media->id)
+            ->get(['value', 'normalized_value', 'theme', 'status', 'articles_count'])
+            ->sortBy([fn ($a, $b) => $order[$a->status->value] <=> $order[$b->status->value], ['articles_count', 'desc']])
+            ->map(fn (CategoryMapping $m): array => [
+                'value' => $m->value ?? $m->normalized_value,
+                'state' => $m->status->value,
+                'theme' => $m->status === MappingStatus::Validated && $m->theme !== null ? ($themeLabels[$m->theme] ?? $m->theme) : null,
+                'articles' => $m->articles_count,
+            ])
+            ->values()
+            ->all();
+    }
+
+    /** « Articles », « Podcast », « Vidéo · YouTube »… : la sorte du flux, et la plateforme quand elle est connue. */
+    private static function feedLabel(?ContentFormat $format, string $url): string
+    {
+        $label = MediaDirectory::FORMAT_LABELS[($format ?? ContentFormat::Article)->value];
+        $host = strtolower((string) parse_url($url, PHP_URL_HOST));
+        $platform = match (true) {
+            $host === 'youtube.com' || str_ends_with($host, '.youtube.com') => 'YouTube',
+            str_ends_with($host, 'substack.com') => 'Substack',
+            default => null,
+        };
+
+        return $platform === null ? $label : "{$label} · {$platform}";
+    }
+}

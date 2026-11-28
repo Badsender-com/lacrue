@@ -1,0 +1,58 @@
+# Dépendances
+/vendor/
+/node_modules/
+
+# Environnement
+.env
+.env.*
+!.env.example
+
+# Base locale
+database/*.sqlite
+database/*.sqlite-*
+
+# Laravel
+/storage/*.key
+/storage/pail
+/storage/previews/
+/storage/maquettes/
+/public/storage
+/public/hot
+/public/build
+
+# Outils
+.phpunit.result.cache
+/.phpunit.cache
+/.idea
+/.vscode
+/.zed
+/auth.json
+_ide_helper.php
+*.log
+.DS_Store
+Thumbs.db
+
+# Secrets et clés (ne jamais versionner)
+*.pem
+*.key
+*.p12
+*.pfx
+id_rsa*
+id_ed25519*
+.clever.json
+/.claude/settings.local.json
+
+# Bases et sauvegardes locales
+*.sqlite
+*.sqlite-*
+*.sql
+*.sql.gz
+*.dump
+
+# Rapports d'outils de sécurité
+*.sarif
+gitleaks-report.*
+semgrep-results*
+
+# Copies de travail des agents (Claude Code)
+/.claude/worktrees/

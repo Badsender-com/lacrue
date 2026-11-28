@@ -1,0 +1,32 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Domain\Classification;
+
+use App\Enums\ContentFormat;
+use App\Enums\Paywalled;
+
+/** Résultat du classement d'un article. */
+final readonly class Classification
+{
+    /**
+     * @param  list<ThemeAssignment>  $themes  un thème peut venir de plusieurs sources
+     * @param  list<string>  $regions
+     * @param  list<ProposedMapping>  $proposedMappings
+     */
+    public function __construct(
+        public array $themes,
+        public array $regions,
+        public bool $isInvestigation,
+        public Paywalled $paywalled,
+        public ContentFormat $format,
+        public array $proposedMappings,
+    ) {}
+
+    /** @return list<string> thèmes distincts, dans l'ordre d'attribution */
+    public function themeSlugs(): array
+    {
+        return array_values(array_unique(array_map(static fn (ThemeAssignment $t): string => $t->theme, $this->themes)));
+    }
+}

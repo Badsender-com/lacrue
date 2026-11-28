@@ -1,0 +1,116 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Domain\Classification;
+
+use InvalidArgumentException;
+
+/**
+ * Dictionnaire des thèmes : thèmes, genres, valeurs à ignorer et marqueurs de contenu payant viennent
+ * de data/dictionnaire.json ; les racines de mots des thèmes viennent de la base (table theme_words,
+ * ADR 016), amorcée depuis le fichier.
+ */
+final class Dictionary
+{
+    /** @var array<string, string> slug => libellé, dans l'ordre du fichier */
+    private array $labels = [];
+
+    /** @var array<string, string> libellé normalisé => slug */
+    private array $slugsByLabel = [];
+
+    /**
+     * @param  list<array{slug: string, label: string, mots: list<string>}>  $themes
+     * @param  array<string, list<string>>  $genres
+     * @param  list<string>  $noise
+     * @param  list<string>  $paywallMarkers
+     * @param  list<string>  $freeMarkers
+     * @param  list<string>  $noisePatterns  expressions régulières, comparées à la valeur normalisée
+     */
+    public function __construct(
+        private readonly array $themes,
+        public readonly array $genres,
+        public readonly array $noise,
+        public readonly array $paywallMarkers,
+        public readonly array $freeMarkers = [],
+        private readonly Normalizer $normalizer = new Normalizer,
+        public readonly array $noisePatterns = [],
+    ) {
+        foreach ($noisePatterns as $pattern) {
+            // Un motif invalide est une erreur du fichier : on s'arrête net plutôt que d'ignorer le motif.
+            set_error_handler(static fn (): bool => true);
+            try {
+                $valid = preg_match(self::pattern($pattern), '') !== false;
+            } finally {
+                restore_error_handler();
+            }
+            if (! $valid) {
+                throw new InvalidArgumentException("Motif de bruit invalide dans le dictionnaire : {$pattern}");
+            }
+        }
+        foreach ($themes as $theme) {
+            $this->labels[$theme['slug']] = $theme['label'];
+            $this->slugsByLabel[$this->normalizer->normalize($theme['label'])] = $theme['slug'];
+        }
+    }
+
+    /**
+     * @param  array<string, list<string>>|null  $words  racines par thème, lues en base (ADR 016) ; un thème
+     *                                                   absent garde les racines du fichier
+     */
+    public static function fromFile(string $path, ?array $words = null): self
+    {
+        $json = is_file($path) ? file_get_contents($path) : false;
+        if ($json === false) {
+            throw new InvalidArgumentException("Dictionnaire introuvable : {$path}");
+        }
+
+        /** @var array{themes: list<array{slug: string, label: string, mots: list<string>}>, genres?: array<string, list<string>>, bruit?: list<string>, bruit_motifs?: list<string>, payant?: list<string>, libre?: list<string>} $data */
+        $data = json_decode($json, true, flags: JSON_THROW_ON_ERROR);
+
+        $themes = $data['themes'];
+        if ($words !== null) {
+            foreach ($themes as $i => $theme) {
+                if (($words[$theme['slug']] ?? []) !== []) {
+                    $themes[$i]['mots'] = $words[$theme['slug']];
+                }
+            }
+        }
+
+        return new self($themes, $data['genres'] ?? [], $data['bruit'] ?? [], $data['payant'] ?? [], $data['libre'] ?? [], noisePatterns: $data['bruit_motifs'] ?? []);
+    }
+
+    /** Un motif du fichier, prêt pour preg_match (délimiteurs, Unicode). */
+    public static function pattern(string $pattern): string
+    {
+        return '~'.str_replace('~', '\\~', $pattern).'~u';
+    }
+
+    /** @return array<string, string> slug => libellé */
+    public function themeLabels(): array
+    {
+        return $this->labels;
+    }
+
+    /** @return array<string, list<string>> slug => racines de mots */
+    public function themeWords(): array
+    {
+        $words = [];
+        foreach ($this->themes as $theme) {
+            $words[$theme['slug']] = $theme['mots'];
+        }
+
+        return $words;
+    }
+
+    public function hasTheme(string $slug): bool
+    {
+        return isset($this->labels[$slug]);
+    }
+
+    /** Slug d'un thème à partir de son libellé (« Écologie et climat » → « ecologie-et-climat »). */
+    public function slugForLabel(string $label): ?string
+    {
+        return $this->slugsByLabel[$this->normalizer->normalize($label)] ?? null;
+    }
+}

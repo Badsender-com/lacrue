@@ -1,0 +1,108 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Domain\Feeds\Diagnostic;
+
+use App\Domain\Feeds\FeedObservation;
+use App\Enums\MappingStatus;
+use App\Enums\ThemeSource;
+use App\Models\ArticleCategory;
+use App\Models\Feed;
+use App\Models\Media;
+use Carbon\CarbonImmutable;
+use Illuminate\Support\Facades\DB;
+
+/** Prépare l'entrée du diagnostic d'un média à partir de la base (état du flux, articles récents). */
+final class DiagnosticInputFactory
+{
+    /** @var array<int, array{articles: int, by_category: int, with_category: int, stable: int, reviewed: int}>|null */
+    private ?array $recent = null;
+
+    /**
+     * Entrée du diagnostic d'un flux du média ; sans flux, celle d'un média qui n'en a pas.
+     * Les articles des 30 derniers jours sont comptés pour ce flux seul (MediaDiagnostic
+     * diagnostique chaque flux, puis retient le meilleur).
+     */
+    public function forFeed(Media $media, ?Feed $feed, ?CarbonImmutable $now = null): DiagnosticInput
+    {
+        $now ??= CarbonImmutable::now();
+        $none = ['articles' => 0, 'by_category' => 0, 'with_category' => 0, 'stable' => 0, 'reviewed' => 0];
+        $recent = $feed === null ? $none : ($this->recent($now)[$feed->id] ?? $none);
+
+        return new DiagnosticInput(
+            hasFeed: $feed !== null,
+            isActive: $feed !== null && $feed->is_active,
+            auditStatus: $feed?->audit_status,
+            consecutiveErrors: $feed === null ? 0 : (int) $feed->consecutive_errors,
+            lastError: $feed?->fetches()->latest('id')->value('error'),
+            lastHttpStatus: $feed?->last_http_status,
+            lastFetchedAt: $feed?->last_fetched_at,
+            lastPublishedAt: $feed?->last_published_at,
+            observation: $feed?->observation === null ? null : FeedObservation::fromArray($feed->observation),
+            articlesLast30Days: $recent['articles'],
+            categoryClassifiedShare: $recent['articles'] === 0 ? null : (int) round(100 * $recent['by_category'] / $recent['articles']),
+            mediaPaywall: $media->paywall_status,
+            hasNewsletter: (bool) $media->has_newsletter,
+            now: $now,
+            errorThreshold: (int) config('lacrue.fetch.error_threshold'),
+            silentAfterDays: (int) config('lacrue.fetch.silent_after_days'),
+            categoryStableShare: $recent['with_category'] === 0 ? null : (int) round(100 * $recent['stable'] / $recent['with_category']),
+            categoryReviewedShare: $recent['stable'] === 0 ? null : (int) round(100 * $recent['reviewed'] / $recent['stable']),
+        );
+    }
+
+    /**
+     * Articles des 30 derniers jours par flux : en tout, rangés grâce à une catégorie validée, portant
+     * une catégorie, une catégorie stable (vue sur au moins trois articles du média), une catégorie
+     * stable dont aucune catégorie stable n'attend plus de relecture.
+     * Calculé une fois pour tous les flux.
+     *
+     * @return array<int, array{articles: int, by_category: int, with_category: int, stable: int, reviewed: int}>
+     */
+    private function recent(CarbonImmutable $now): array
+    {
+        if ($this->recent !== null) {
+            return $this->recent;
+        }
+
+        $since = $now->subDays(30);
+        $recent = fn () => DB::table('articles')->where('first_seen_at', '>=', $since)->groupBy('feed_id')->selectRaw('feed_id, count(*) as n');
+        // Une catégorie de l'article, rapprochée de la correspondance du même média.
+        $mapped = fn ($q) => $q->from('article_categories')
+            ->join('category_mappings', fn ($j) => $j->on('category_mappings.normalized_value', '=', 'article_categories.normalized_value')
+                ->whereColumn('category_mappings.media_id', 'articles.media_id'))
+            ->where('article_categories.origin', ArticleCategory::ORIGIN_FEED) // le diagnostic juge le flux, pas les adresses
+            ->whereColumn('article_categories.article_id', 'articles.id');
+
+        $articles = $recent()->pluck('n', 'feed_id');
+        $byCategory = $recent()
+            ->whereExists(fn ($q) => $q->from('article_themes')->whereColumn('article_themes.article_id', 'articles.id')->where('source', ThemeSource::Category->value))
+            ->pluck('n', 'feed_id');
+        $withCategory = $recent()
+            ->whereExists(fn ($q) => $q->from('article_categories')->where('article_categories.origin', ArticleCategory::ORIGIN_FEED)->whereColumn('article_categories.article_id', 'articles.id'))
+            ->pluck('n', 'feed_id');
+        $stable = $recent()
+            ->whereExists(fn ($q) => $mapped($q)->where('category_mappings.articles_count', '>=', FeedDiagnostic::STABLE_CATEGORY_ARTICLES))
+            ->pluck('n', 'feed_id');
+        // Un article n'est « relu » que si aucune de ses catégories stables n'attend encore de relecture :
+        // une rubrique large déjà ignorée (« Actualités ») ne doit pas cacher une rubrique précise en attente.
+        $pending = $recent()
+            ->whereExists(fn ($q) => $mapped($q)->where('category_mappings.articles_count', '>=', FeedDiagnostic::STABLE_CATEGORY_ARTICLES)
+                ->where('category_mappings.status', MappingStatus::Proposed->value))
+            ->pluck('n', 'feed_id');
+
+        $this->recent = [];
+        foreach ($articles as $feedId => $count) {
+            $this->recent[(int) $feedId] = [
+                'articles' => (int) $count,
+                'by_category' => (int) ($byCategory[$feedId] ?? 0),
+                'with_category' => (int) ($withCategory[$feedId] ?? 0),
+                'stable' => (int) ($stable[$feedId] ?? 0),
+                'reviewed' => (int) ($stable[$feedId] ?? 0) - (int) ($pending[$feedId] ?? 0),
+            ];
+        }
+
+        return $this->recent;
+    }
+}

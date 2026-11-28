@@ -1,0 +1,219 @@
+<?php
+
+declare(strict_types=1);
+
+use App\Domain\Feeds\FeedCollector;
+use App\Domain\Feeds\FetchStatus;
+use App\Enums\FetchPace;
+use App\Models\Article;
+use App\Models\Feed;
+use App\Models\Media;
+use Carbon\CarbonImmutable;
+use Illuminate\Console\Scheduling\Schedule;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Client\Request;
+use Illuminate\Support\Facades\Http;
+
+uses(RefreshDatabase::class);
+
+const WP_URL = 'https://courrier-vallees.example/feed/';
+
+function makeFeed(string $url = WP_URL, array $attributes = []): Feed
+{
+    $media = Media::create(['slug' => 'courrier-'.md5($url), 'name' => 'Le Courrier', 'website_url' => 'https://courrier-vallees.example/']);
+
+    return $media->feeds()->create(['url' => $url] + $attributes)->refresh();
+}
+
+beforeEach(function (): void {
+    CarbonImmutable::setTestNow('2026-11-21 12:00:00');
+});
+
+afterEach(function (): void {
+    CarbonImmutable::setTestNow();
+});
+
+it('enregistre les nouveaux articles, leurs catégories et la lecture', function (): void {
+    Http::fake([WP_URL => Http::response(feedFixture('wordpress.xml'), 200, ['ETag' => '"v1"', 'Last-Modified' => 'Sat, 21 Nov 2026 07:57:33 GMT'])]);
+    $feed = makeFeed();
+
+    $result = app(FeedCollector::class)->collect($feed);
+
+    $article = Article::where('guid', 'https://courrier-vallees.example/?p=1042')->sole();
+    $fetch = $feed->fetches()->sole();
+    $feed->refresh();
+
+    expect($result->status)->toBe(FetchStatus::Ok)
+        ->and($result->newCount)->toBe(3)
+        ->and(Article::count())->toBe(3)
+        ->and($article->first_seen_at->toDateTimeString())->toBe('2026-11-21 07:54:35') // première lecture : sa date de publication (ADR 008)
+        ->and($article->url)->toBe('https://courrier-vallees.example/2026/11/21/greve-papeterie/')
+        ->and($article->excerpt)->not->toContain('appeared first on')
+        ->and($article->categories()->pluck('normalized_value')->all())->toBe(['social', 'greve', 'non classe'])
+        ->and(Article::where('format', 'podcast')->count())->toBe(1)
+        ->and($fetch->http_status)->toBe(200)
+        ->and($fetch->items_count)->toBe(3)
+        ->and($fetch->new_items_count)->toBe(3)
+        ->and($fetch->error)->toBeNull()
+        ->and($feed->etag)->toBe('"v1"')
+        ->and($feed->last_modified)->toBe('Sat, 21 Nov 2026 07:57:33 GMT')
+        ->and($feed->last_fetched_at?->toDateTimeString())->toBe('2026-11-21 12:00:00')
+        ->and($feed->last_published_at?->toDateTimeString())->toBe('2026-11-21 07:54:35')
+        ->and($feed->consecutive_errors)->toBe(0);
+});
+
+it('ne recrée aucun article à la lecture suivante', function (): void {
+    Http::fake([WP_URL => Http::response(feedFixture('wordpress.xml'))]);
+    $feed = makeFeed();
+
+    app(FeedCollector::class)->collect($feed);
+    CarbonImmutable::setTestNow('2026-11-21 12:30:00');
+    $second = app(FeedCollector::class)->collect($feed->refresh());
+
+    expect($second->newCount)->toBe(0)
+        ->and(Article::count())->toBe(3)
+        ->and(Article::where('guid', 'https://courrier-vallees.example/?p=1042')->first()?->first_seen_at->toDateTimeString())->toBe('2026-11-21 07:54:35')
+        ->and($feed->fetches()->count())->toBe(2);
+});
+
+it('date de l’heure de collecte un article apparu après la première lecture', function (): void {
+    $feed = makeFeed();
+    Http::fake([WP_URL => Http::sequence()
+        ->push(str_replace(['<item>', '</item>'], ['<!--', '-->'], explode('<item>', feedFixture('wordpress.xml'), 3)[0]).'<item>'.explode('<item>', feedFixture('wordpress.xml'), 3)[2])
+        ->push(feedFixture('wordpress.xml'))]);
+
+    app(FeedCollector::class)->collect($feed);
+    CarbonImmutable::setTestNow('2026-11-21 13:00:00');
+    app(FeedCollector::class)->collect($feed->refresh());
+
+    $late = Article::where('guid', 'https://courrier-vallees.example/?p=1042')->sole();
+    expect($late->first_seen_at->toDateTimeString())->toBe('2026-11-21 13:00:00');
+});
+
+it('garde l’heure de collecte à la première lecture quand la date est absente, future ou groupée', function (): void {
+    $feed = makeFeed();
+    Http::fake([WP_URL => Http::response(feedFixture('dates-desordonnees.xml'))]);
+
+    app(FeedCollector::class)->collect($feed);
+
+    expect(Article::where('guid', 'https://feuille-quartier.example/futur')->sole()->first_seen_at->toDateTimeString())->toBe('2026-11-21 12:00:00')
+        ->and(Article::where('guid', 'https://feuille-quartier.example/sans-date')->sole()->first_seen_at->toDateTimeString())->toBe('2026-11-21 12:00:00')
+        ->and(Article::where('guid', 'https://feuille-quartier.example/ancien')->sole()->first_seen_at->toDateTimeString())->toBe('2026-03-02 08:00:00');
+});
+
+it('garde l’intervalle de départ à la première lecture d’un flux lent', function (): void {
+    // wordpress.xml : 3 articles du 19/11 9 h au 21/11 7 h 54 ; on n'espace qu'après plusieurs lectures (T40).
+    Http::fake([WP_URL => Http::response(feedFixture('wordpress.xml'))]);
+    $feed = makeFeed();
+
+    $result = app(FeedCollector::class)->collect($feed);
+
+    expect($result->nextIntervalMinutes)->toBe(360)
+        ->and($feed->refresh()->next_fetch_at?->toDateTimeString())->toBe('2026-11-21 18:00:00');
+});
+
+it('rapproche la lecture quand aucun article n’est en commun avec la précédente', function (): void {
+    $feed = makeFeed(attributes: ['interval_minutes' => 360]);
+    $older = Article::create(['media_id' => $feed->media_id, 'feed_id' => $feed->id, 'guid' => 'ancien', 'url' => 'https://courrier-vallees.example/ancien', 'title' => 'Ancien', 'first_seen_at' => now()->subDay()]);
+    Http::fake([WP_URL => Http::response(feedFixture('wordpress.xml'))]);
+
+    $result = app(FeedCollector::class)->collect($feed);
+
+    // Relève adaptative (T40) : perte possible, un palier plus souvent au moins.
+    expect($older->exists)->toBeTrue()->and($result->nextIntervalMinutes)->toBe(240)
+        ->and($result->pace)->toBe(FetchPace::Loss)
+        ->and($feed->refresh()->fetch_pace)->toBe(FetchPace::Loss);
+});
+
+it('traite un 304 sans rien créer et remet les erreurs à zéro', function (): void {
+    Http::fake([WP_URL => Http::response('', 304)]);
+    $feed = makeFeed(attributes: ['etag' => '"v1"', 'consecutive_errors' => 2, 'interval_minutes' => 120]);
+
+    $result = app(FeedCollector::class)->collect($feed);
+    $feed->refresh();
+
+    expect($result->status)->toBe(FetchStatus::NotModified)
+        ->and(Article::count())->toBe(0)
+        ->and($feed->consecutive_errors)->toBe(0)
+        ->and($feed->etag)->toBe('"v1"')
+        ->and($feed->next_fetch_at?->toDateTimeString())->toBe('2026-11-21 14:00:00')
+        ->and($feed->fetches()->sole()->http_status)->toBe(304);
+    Http::assertSent(fn (Request $r): bool => $r->header('If-None-Match') === ['"v1"']);
+});
+
+it('compte les erreurs consécutives et espace les lectures', function (): void {
+    Http::fake([WP_URL => Http::response('Not Found', 404)]);
+    $feed = makeFeed(attributes: ['interval_minutes' => 60]);
+
+    app(FeedCollector::class)->collect($feed);
+    app(FeedCollector::class)->collect($feed->refresh());
+    $feed->refresh();
+
+    expect($feed->consecutive_errors)->toBe(2)
+        ->and($feed->last_http_status)->toBe(404)
+        ->and($feed->next_fetch_at?->toDateTimeString())->toBe('2026-11-21 14:00:00')
+        ->and($feed->fetches()->pluck('error')->unique()->all())->toBe(['Réponse HTTP 404']);
+});
+
+it('traite une page HTML comme une erreur propre', function (): void {
+    Http::fake([WP_URL => Http::response(feedFixture('page-html.html'), 200, ['Content-Type' => 'text/html'])]);
+    $feed = makeFeed();
+
+    $result = app(FeedCollector::class)->collect($feed);
+
+    expect($result->status)->toBe(FetchStatus::Error)
+        ->and($result->error)->toBe('Réponse HTML, pas un flux')
+        ->and($feed->refresh()->consecutive_errors)->toBe(1)
+        ->and(Article::count())->toBe(0);
+});
+
+describe('lacrue:fetch', function (): void {
+    beforeEach(function (): void {
+        Http::fake([
+            WP_URL => Http::response(feedFixture('wordpress.xml')),
+            'https://dauphin.example/*' => Http::response(feedFixture('atom.xml')),
+            'https://casse.example/*' => Http::response('', 500),
+        ]);
+    });
+
+    it('lit les flux dus, actifs, et ignore les autres', function (): void {
+        makeFeed();                                                                          // jamais lu : dû
+        makeFeed('https://dauphin.example/feed.xml', ['next_fetch_at' => now()->subMinute()]); // dû
+        makeFeed('https://pas-du.example/feed', ['next_fetch_at' => now()->addHour()]);       // pas dû
+        makeFeed('https://inactif.example/feed', ['is_active' => false]);                     // inactif
+
+        $this->artisan('lacrue:fetch')->assertSuccessful()->expectsOutputToContain('2 flux lus');
+
+        expect(Article::count())->toBe(5);
+        Http::assertSentCount(2);
+    });
+
+    it('ne crée aucun article à une seconde passe immédiate', function (): void {
+        makeFeed();
+        makeFeed('https://dauphin.example/feed.xml');
+
+        $this->artisan('lacrue:fetch')->assertSuccessful();
+        $this->artisan('lacrue:fetch')->assertSuccessful()->expectsOutputToContain('0 flux lus');
+        $this->artisan('lacrue:fetch', ['--all' => true])->assertSuccessful()->expectsOutputToContain('0 nouveaux articles');
+
+        expect(Article::count())->toBe(5);
+    });
+
+    it('continue la passe quand un flux est en erreur', function (): void {
+        makeFeed('https://casse.example/feed');
+        makeFeed();
+
+        $this->artisan('lacrue:fetch')->assertSuccessful()->expectsOutputToContain('1 en erreur');
+
+        expect(Article::count())->toBe(3);
+    });
+
+    it('est planifiée chaque minute, sans chevauchement', function (): void {
+        $event = collect(app(Schedule::class)->events())->first(fn ($e) => str_contains((string) $e->command, 'lacrue:fetch'));
+
+        expect($event)->not->toBeNull()
+            ->and($event->expression)->toBe('* * * * *')
+            ->and($event->withoutOverlapping)->toBeTrue()
+            ->and($event->onOneServer)->toBeTrue();
+    });
+});

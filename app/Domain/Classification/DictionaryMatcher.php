@@ -1,0 +1,204 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Domain\Classification;
+
+/**
+ * Reconnaît les racines du dictionnaire dans un texte (catégorie, titre, adresse).
+ *
+ * Règles, appliquées mot à mot après normalisation (minuscules, sans accents, ponctuation en espaces) :
+ * - une racine de plus de 3 lettres reconnaît les mots qui commencent par elle
+ *   (« ecolog » : « écologie », « écologiques ») ;
+ * - une racine de 3 lettres ou moins doit être le mot entier (« art » ne reconnaît pas « article ») ;
+ * - une racine de plusieurs mots se reconnaît dans cet ordre, chaque mot suivant les deux règles
+ *   (« mega bassine » : « méga-bassines »).
+ */
+final class DictionaryMatcher
+{
+    public const SHORT_ROOT_MAX = 3;
+
+    /** @var array<string, list<list<string>>> slug => racines découpées en mots */
+    private array $themeRoots = [];
+
+    /** @var array<string, list<list<string>>> genre => racines découpées en mots */
+    private array $genreRoots = [];
+
+    /** @var list<list<string>> */
+    private array $paywallRoots = [];
+
+    /** @var array<string, true> marqueurs d'accès libre, normalisés, comparés à la catégorie entière */
+    private array $freeMarkers = [];
+
+    /** @var array<string, true> valeurs normalisées à ignorer */
+    private array $noise = [];
+
+    /** @var list<string> motifs de valeurs à ignorer (dates d'édition, numéros…) */
+    private array $noisePatterns = [];
+
+    public function __construct(Dictionary $dictionary, private readonly Normalizer $normalizer = new Normalizer)
+    {
+        foreach ($dictionary->themeWords() as $slug => $roots) {
+            $this->themeRoots[$slug] = $this->split($roots);
+        }
+        foreach ($dictionary->genres as $genre => $roots) {
+            $this->genreRoots[$genre] = $this->split($roots);
+        }
+        $this->paywallRoots = $this->split($dictionary->paywallMarkers);
+        foreach ($dictionary->freeMarkers as $marker) {
+            $this->freeMarkers[$this->normalizer->normalize($marker)] = true;
+        }
+        foreach ($dictionary->noise as $value) {
+            $this->noise[$this->normalizer->normalize($value)] = true;
+        }
+        $this->noisePatterns = array_map(Dictionary::pattern(...), $dictionary->noisePatterns);
+    }
+
+    /**
+     * Valeur sans valeur de classement : « Non classé », « À la une »… (comparée en entier), ou une
+     * rubrique qui change à chaque numéro ou chaque jour (« Edition du 2026-11-24 », « Numéro 23 »).
+     */
+    public function isNoise(string $value): bool
+    {
+        $normalized = $this->normalizer->normalize($value);
+        if ($normalized === '' || isset($this->noise[$normalized])) {
+            return true;
+        }
+        foreach ($this->noisePatterns as $pattern) {
+            if (preg_match($pattern, $normalized) === 1) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * Thèmes reconnus dans un texte, avec les racines qui les ont déclenchés.
+     *
+     * @return array<string, list<string>> slug => racines reconnues
+     */
+    public function themes(string $text): array
+    {
+        $words = $this->words($text);
+        if ($words === []) {
+            return [];
+        }
+
+        $found = [];
+        foreach ($this->themeRoots as $slug => $roots) {
+            $matched = $this->matchingRoots($roots, $words);
+            if ($matched !== []) {
+                $found[$slug] = $matched;
+            }
+        }
+
+        return $found;
+    }
+
+    public function hasGenre(string $genre, string $text): bool
+    {
+        return $this->matchingRoots($this->genreRoots[$genre] ?? [], $this->words($text)) !== [];
+    }
+
+    public function hasPaywallMarker(string $text): bool
+    {
+        return $this->matchingRoots($this->paywallRoots, $this->words($text)) !== [];
+    }
+
+    /**
+     * Une catégorie dit-elle que l'article est en accès libre ? Comparaison à la valeur entière
+     * (« Accès libre »), pour ne pas prendre « transports gratuits » pour un marqueur.
+     *
+     * @param  list<string>  $categories
+     */
+    public function hasFreeMarker(array $categories): bool
+    {
+        foreach ($categories as $category) {
+            if (isset($this->freeMarkers[$this->normalizer->normalize($category)])) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * Texte à comparer tiré d'une adresse : les segments du chemin seulement, sans le nom de
+     * domaine, l'extension ni les paramètres (« /ecologie/la-zad-resiste.html » → « ecologie la zad resiste »).
+     */
+    public function pathText(string $url): string
+    {
+        $path = (string) (parse_url($url, PHP_URL_PATH) ?? '');
+        $path = (string) preg_replace('/\.(?:html?|php|aspx?)$/i', '', rawurldecode($path));
+
+        return $this->normalizer->normalize($path);
+    }
+
+    /**
+     * @param  list<list<string>>  $roots
+     * @param  list<string>  $words
+     * @return list<string>
+     */
+    private function matchingRoots(array $roots, array $words): array
+    {
+        $matched = [];
+        foreach ($roots as $root) {
+            if ($this->containsSequence($words, $root)) {
+                $matched[] = implode(' ', $root);
+            }
+        }
+
+        return $matched;
+    }
+
+    /**
+     * @param  list<string>  $words
+     * @param  list<string>  $root
+     */
+    private function containsSequence(array $words, array $root): bool
+    {
+        $last = count($words) - count($root);
+        for ($start = 0; $start <= $last; $start++) {
+            foreach ($root as $offset => $part) {
+                if (! $this->wordMatches($words[$start + $offset], $part)) {
+                    continue 2;
+                }
+            }
+
+            return true;
+        }
+
+        return false;
+    }
+
+    private function wordMatches(string $word, string $root): bool
+    {
+        return strlen($root) <= self::SHORT_ROOT_MAX ? $word === $root : str_starts_with($word, $root);
+    }
+
+    /** @return list<string> */
+    private function words(string $text): array
+    {
+        $normalized = $this->normalizer->normalize($text);
+
+        return $normalized === '' ? [] : explode(' ', $normalized);
+    }
+
+    /**
+     * @param  list<string>  $roots
+     * @return list<list<string>>
+     */
+    private function split(array $roots): array
+    {
+        $split = [];
+        foreach ($roots as $root) {
+            $normalized = $this->normalizer->normalize($root);
+            if ($normalized !== '') {
+                $split[] = explode(' ', $normalized);
+            }
+        }
+
+        return $split;
+    }
+}

@@ -1,0 +1,37 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Domain\Feeds\Diagnostic;
+
+use App\Domain\Feeds\FeedObservation;
+use App\Enums\AuditStatus;
+use App\Enums\PaywallStatus;
+use DateTimeInterface;
+
+/** Ce que le diagnostic sait d'un média et de son flux. Aucune donnée sur les lecteurs. */
+final readonly class DiagnosticInput
+{
+    public function __construct(
+        public bool $hasFeed,
+        public bool $isActive,
+        public ?AuditStatus $auditStatus,
+        public int $consecutiveErrors,
+        public ?string $lastError,
+        public ?int $lastHttpStatus,
+        public ?DateTimeInterface $lastFetchedAt,
+        public ?DateTimeInterface $lastPublishedAt,
+        public ?FeedObservation $observation,
+        public int $articlesLast30Days,
+        public ?int $categoryClassifiedShare,
+        public ?PaywallStatus $mediaPaywall,
+        public bool $hasNewsletter,
+        public DateTimeInterface $now,
+        public int $errorThreshold = 3,
+        public int $silentAfterDays = 183,
+        /** Part des articles récents à catégorie dont une catégorie revient sur au moins trois articles. */
+        public ?int $categoryStableShare = null,
+        /** Parmi les articles récents à catégorie stable, part dont aucune catégorie stable n'attend de relecture. */
+        public ?int $categoryReviewedShare = null,
+    ) {}
+}

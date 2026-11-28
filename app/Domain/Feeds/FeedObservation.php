@@ -1,0 +1,54 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Domain\Feeds;
+
+/**
+ * Ce qu'une lecture complète d'un flux révèle de sa qualité, article par article,
+ * avant tout nettoyage. Enregistré avec le flux (feeds.observation) pour le diagnostic (T29).
+ */
+final readonly class FeedObservation
+{
+    public function __construct(
+        public int $items,
+        public int $emptyExcerpts,
+        public int $fullTexts,
+        public int $withCategories,
+        public int $distinctCategories,
+        public int $withImage,
+        public int $withGuid,
+        public int $trackingLinks,
+        public int $missingDates,
+        public int $futureDates,
+        public int $outOfOrder,
+        public int $largestSameDate,
+        public int $paywallMarked,
+        public int $freeMarked,
+        public int $audio,
+        public int $video,
+        public bool $hasEtag,
+        public bool $hasLastModified,
+        public bool $hasLogo,
+    ) {}
+
+    /** @return array<string, int|bool> */
+    public function toArray(): array
+    {
+        return get_object_vars($this);
+    }
+
+    /** @param  array<string, mixed>  $data */
+    public static function fromArray(array $data): self
+    {
+        $int = static fn (string $key): int => (int) ($data[$key] ?? 0);
+        $bool = static fn (string $key): bool => (bool) ($data[$key] ?? false);
+
+        return new self(
+            $int('items'), $int('emptyExcerpts'), $int('fullTexts'), $int('withCategories'), $int('distinctCategories'),
+            $int('withImage'), $int('withGuid'), $int('trackingLinks'), $int('missingDates'), $int('futureDates'),
+            $int('outOfOrder'), $int('largestSameDate'), $int('paywallMarked'), $int('freeMarked'), $int('audio'), $int('video'),
+            $bool('hasEtag'), $bool('hasLastModified'), $bool('hasLogo'),
+        );
+    }
+}

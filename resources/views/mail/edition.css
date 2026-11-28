@@ -1,0 +1,68 @@
+/*
+ * Lettre refondue (T45a), d'après le design system « La Crue ». Mis en ligne (style="…") au rendu :
+ * beaucoup de messageries ignorent <style>. Les polices web, le mobile et le mode sombre sont dans
+ * le <style> du gabarit (non mis en ligne).
+ * Couleurs : nuit #241B3B, rosée #F7EFEA, limon #7FA898, limon clair #CFE0D6, latérite #E0703F,
+ * latérite foncée #A8461F, gris #5E5670, filet #E3E8E5.
+ */
+body { margin: 0; padding: 0; background-color: #FFFFFF; }
+.outer { background-color: #FFFFFF; }
+.sheet { background-color: #FFFFFF; }
+
+/* Police du texte posée sur les cellules (.px, .art) et héritée par les paragraphes : la répéter sur chacun ferait passer une lettre de 30 articles au-delà des 102 Ko de Gmail. */
+.px, .art { font-family: 'Schibsted Grotesk', 'Helvetica Neue', Arial, sans-serif; color: #241B3B; }
+
+/* Typographie : Space Grotesk (titres, libellés, boutons), Schibsted Grotesk (texte). */
+.t-titre { font-family: 'Space Grotesk', 'Helvetica Neue', Arial, sans-serif; }
+.text { font-size: 16px; line-height: 25px; color: #241B3B; margin: 0; }
+.small { font-size: 14px; line-height: 21px; color: #241B3B; margin: 0; }
+.libelle { font-family: 'Space Grotesk', 'Helvetica Neue', Arial, sans-serif; font-size: 12px; line-height: 17px; font-weight: 500; letter-spacing: 1px; text-transform: uppercase; color: #5E5670; margin: 0; }
+.libelle-encre { color: #241B3B; }
+.libelle-local { color: #A8461F; font-weight: 600; }
+.h1 { font-family: 'Space Grotesk', 'Helvetica Neue', Arial, sans-serif; font-size: 32px; line-height: 37px; font-weight: 700; letter-spacing: -0.3px; color: #241B3B; margin: 0; }
+.rubrique { font-family: 'Space Grotesk', 'Helvetica Neue', Arial, sans-serif; font-size: 16px; line-height: 20px; font-weight: 700; letter-spacing: 0.6px; text-transform: uppercase; color: #241B3B; margin: 0; }
+.rubrique-b { font-size: 18px; line-height: 22px; }
+.compte { font-family: 'Space Grotesk', 'Helvetica Neue', Arial, sans-serif; font-size: 13px; line-height: 20px; color: #5E5670; white-space: nowrap; }
+.titre-article { font-size: 20px; line-height: 25px; font-weight: 700; color: #241B3B; margin: 0; }
+/* Titre cliquable sans soulignement : « Lire sur… », souligné, reste le lien signalé juste en dessous. */
+.titre-lien { color: #241B3B; text-decoration: none; }
+.h2 { font-family: 'Space Grotesk', 'Helvetica Neue', Arial, sans-serif; font-size: 22px; line-height: 27px; font-weight: 700; color: #241B3B; margin: 0; }
+.h2-petit { font-size: 20px; line-height: 25px; }
+
+/* Liens : toujours soulignés. */
+a { color: #241B3B; text-decoration: underline; }
+.lien-action { font-family: 'Space Grotesk', 'Helvetica Neue', Arial, sans-serif; font-size: 16px; line-height: 24px; font-weight: 600; color: #A8461F; text-decoration: underline; }
+.lien-discret { color: #5E5670; }
+.sep { color: #5E5670; }
+
+/* Repère : le triangle latérite qui précède l'information (caractère, pas d'image). */
+.repere { color: #E0703F; font-size: 14px; }
+
+/* Boutons à angles droits. Primaire : latérite, texte nuit (5,1:1), 52 px. */
+.btn-primaire-cell { background-color: #E0703F; }
+.btn-primaire { font-family: 'Space Grotesk', 'Helvetica Neue', Arial, sans-serif; font-size: 17px; line-height: 20px; font-weight: 600; color: #241B3B; text-decoration: none; display: inline-block; padding: 16px 24px; }
+.btn-secondaire-cell { border: 2px solid #241B3B; }
+.btn-secondaire { font-family: 'Space Grotesk', 'Helvetica Neue', Arial, sans-serif; font-size: 16px; line-height: 20px; font-weight: 600; color: #241B3B; text-decoration: none; display: inline-block; padding: 10px 18px; }
+.btn-bandeau-cell { border: 2px solid #F7EFEA; }
+.btn-bandeau { font-family: 'Space Grotesk', 'Helvetica Neue', Arial, sans-serif; font-size: 16px; line-height: 20px; font-weight: 600; color: #F7EFEA; text-decoration: none; display: inline-block; padding: 10px 16px; }
+
+/* Blocs */
+.beta { background-color: #E0703F; }
+.beta-text { font-size: 15px; line-height: 22px; color: #241B3B; margin: 0; }
+.beta-link { color: #241B3B; font-weight: 600; text-decoration: underline; }
+.accent { background-color: #F7EFEA; }
+.choisi { background-color: #CFE0D6; }
+/* Encart de bienvenue : sur le vert du bloc titre, la latérite foncée tombe à 4,3:1 ; un ton plus sombre tient 5,3:1. */
+.choisi .libelle-local, .choisi .lien-action { color: #923C1A; }
+.bandeau { background-color: #241B3B; }
+.edition { font-size: 14px; line-height: 21px; color: #241B3B; margin: 0; }
+.edition-compte { font-family: 'Space Grotesk', 'Helvetica Neue', Arial, sans-serif; font-size: 15px; font-weight: 700; }
+.filet { border-top: 1px solid #E3E8E5; }
+.trait { background-color: #7FA898; }
+.surligne { box-shadow: inset 0 -9px 0 #CFE0D6; }
+.etiquette { font-family: 'Space Grotesk', 'Helvetica Neue', Arial, sans-serif; font-size: 11px; line-height: 14px; font-weight: 600; letter-spacing: 0.6px; text-transform: uppercase; color: #241B3B; border: 1px solid #5E5670; padding: 1px 6px; white-space: nowrap; }
+.lead-image { display: block; width: 100%; max-width: 536px; height: auto; border: 0; }
+.jauge-fond { background-color: #CFE0D6; }
+.jauge-niveau { background-color: #7FA898; }
+.regle { border-top: 2px solid #241B3B; }
+.pied-filet { border-top: 1px solid #E3E8E5; }

@@ -1,0 +1,24 @@
+#!/bin/sh
+# Bloque un commit qui contient un secret (clé, mot de passe, jeton).
+# Activation, une fois par clone : git config core.hooksPath .githooks
+# Utilise gitleaks s'il est installé, sinon son image Docker (épinglée par empreinte).
+# Contourner pour un faux positif avéré : ajouter l'empreinte dans .gitleaksignore.
+set -eu
+
+IMAGE="ghcr.io/gitleaks/gitleaks:v8.30.1@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f"
+ROOT=$(git rev-parse --show-toplevel)
+
+if command -v gitleaks >/dev/null 2>&1; then
+    exec gitleaks git --pre-commit --staged --redact --no-banner "$ROOT"
+fi
+
+if command -v docker >/dev/null 2>&1; then
+    exec docker run --rm --network none \
+        --user "$(id -u):$(id -g)" \
+        -v "$ROOT:/repo" -w /repo \
+        "$IMAGE" git --pre-commit --staged --redact --no-banner /repo
+fi
+
+echo "pre-commit : ni gitleaks ni Docker ; impossible de vérifier l'absence de secret." >&2
+echo "Installez l'un des deux, ou validez avec --no-verify en connaissance de cause." >&2
+exit 1

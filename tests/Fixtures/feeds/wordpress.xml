@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0"
+	xmlns:content="http://purl.org/rss/1.0/modules/content/"
+	xmlns:wfw="http://wellformedweb.org/CommentAPI/"
+	xmlns:dc="http://purl.org/dc/elements/1.1/"
+	xmlns:atom="http://www.w3.org/2005/Atom"
+	xmlns:sy="http://purl.org/rss/1.0/modules/syndication/"
+	xmlns:slash="http://purl.org/rss/1.0/modules/slash/"
+	>
+<channel>
+	<title>Le Courrier des Vallées</title>
+	<atom:link href="https://courrier-vallees.example/feed/" rel="self" type="application/rss+xml" />
+	<link>https://courrier-vallees.example/</link>
+	<description>L&#039;info des vallées, sans détour</description>
+	<lastBuildDate>Sat, 21 Nov 2026 07:57:33 +0000</lastBuildDate>
+	<language>fr-FR</language>
+	<sy:updatePeriod>hourly</sy:updatePeriod>
+	<generator>https://wordpress.org/?v=6.9</generator>
+	<image>
+		<url>https://courrier-vallees.example/wp-content/uploads/logo.png</url>
+		<title>Le Courrier des Vallées</title>
+		<link>https://courrier-vallees.example/</link>
+	</image>
+	<item>
+		<title>Grève à la papeterie : la direction recule</title>
+		<link>https://courrier-vallees.example/2026/11/21/greve-papeterie/?utm_source=rss&#038;utm_medium=rss&#038;utm_campaign=greve-papeterie</link>
+		<comments>https://courrier-vallees.example/2026/11/21/greve-papeterie/#respond</comments>
+		<dc:creator><![CDATA[Rédaction]]></dc:creator>
+		<pubDate>Sat, 21 Nov 2026 07:54:35 +0000</pubDate>
+		<category><![CDATA[Social]]></category>
+		<category><![CDATA[Grève]]></category>
+		<category><![CDATA[Non classé]]></category>
+		<guid isPermaLink="false">https://courrier-vallees.example/?p=1042</guid>
+		<description><![CDATA[<p><img width="150" height="150" src="https://courrier-vallees.example/wp-content/uploads/2026/11/papeterie-150x150.jpg" class="attachment-thumbnail" alt="" /></p><p>Après neuf jours de grève, les salariés obtiennent le maintien des primes. Récit d&#8217;une mobilisation&#8230;</p>
+<p>The post <a href="https://courrier-vallees.example/2026/11/21/greve-papeterie/">Grève à la papeterie : la direction recule</a> appeared first on <a href="https://courrier-vallees.example">Le Courrier des Vallées</a>.</p>]]></description>
+		<content:encoded><![CDATA[<p>Après neuf jours de grève, les salariés obtiennent le maintien des primes.</p><p>Texte intégral de l'article, sur plusieurs paragraphes, que la lettre ne doit jamais reprendre.</p>]]></content:encoded>
+		<wfw:commentRss>https://courrier-vallees.example/2026/11/21/greve-papeterie/feed/</wfw:commentRss>
+		<slash:comments>0</slash:comments>
+	</item>
+	<item>
+		<title>Les rivières à sec, les bassines pleines</title>
+		<link>https://courrier-vallees.example/2026/11/20/rivieres-bassines/</link>
+		<dc:creator><![CDATA[Camille Martin]]></dc:creator>
+		<pubDate>Fri, 20 Nov 2026 16:10:00 +0000</pubDate>
+		<category><![CDATA[Écologie]]></category>
+		<category><![CDATA[Eau]]></category>
+		<guid isPermaLink="false">https://courrier-vallees.example/?p=1039</guid>
+		<description><![CDATA[<p>Enquête sur la gestion de l’eau dans la vallée. [&#8230;]</p>]]></description>
+		<content:encoded><![CDATA[<p>Enquête sur la gestion de l’eau dans la vallée.</p>]]></content:encoded>
+	</item>
+	<item>
+		<title>Podcast : la voix des saisonniers</title>
+		<link>https://courrier-vallees.example/2026/11/19/podcast-saisonniers/</link>
+		<dc:creator><![CDATA[Rédaction]]></dc:creator>
+		<pubDate>Thu, 19 Nov 2026 09:00:00 +0000</pubDate>
+		<category><![CDATA[Podcast]]></category>
+		<guid isPermaLink="false">https://courrier-vallees.example/?p=1031</guid>
+		<description><![CDATA[<p>Trente minutes avec celles et ceux qui font tourner les stations.</p>]]></description>
+		<enclosure url="https://courrier-vallees.example/wp-content/uploads/2026/11/saisonniers.mp3" length="28311000" type="audio/mpeg" />
+	</item>
+</channel>
+</rss>

@@ -1,0 +1,233 @@
+<?php
+
+declare(strict_types=1);
+
+use App\Domain\Feeds\FeedParser;
+use App\Domain\Feeds\InvalidFeedException;
+use App\Domain\Feeds\ParsedFeed;
+use App\Enums\ContentFormat;
+
+function parseFixture(string $name): ParsedFeed
+{
+    return (new FeedParser)->parse(feedFixture($name));
+}
+
+describe('WordPress', function (): void {
+    it('lit le flux et ses articles dans l’ordre', function (): void {
+        $feed = parseFixture('wordpress.xml');
+
+        expect($feed->title)->toBe('Le Courrier des Vallées')
+            ->and($feed->link)->toBe('https://courrier-vallees.example/')
+            ->and($feed->logoUrl)->toBe('https://courrier-vallees.example/wp-content/uploads/logo.png')
+            ->and($feed->items)->toHaveCount(3)
+            ->and($feed->items[0]->title)->toBe('Grève à la papeterie : la direction recule');
+    });
+
+    it('lit guid, lien, date, catégories, extrait et contenu', function (): void {
+        $item = parseFixture('wordpress.xml')->items[0];
+
+        expect($item->guid)->toBe('https://courrier-vallees.example/?p=1042')
+            ->and($item->link)->toContain('/2026/11/21/greve-papeterie/')
+            ->and($item->link)->toContain('utm_source=rss')
+            ->and($item->publishedAt?->format(DATE_ATOM))->toBe('2026-11-21T07:54:35+00:00')
+            ->and($item->categories)->toBe(['Social', 'Grève', 'Non classé'])
+            ->and($item->summary)->toContain('appeared first on')
+            ->and($item->content)->toContain('Texte intégral');
+    });
+
+    it('prend l’image de l’extrait quand il n’y a pas de fichier joint', function (): void {
+        expect(parseFixture('wordpress.xml')->items[0]->imageUrl)
+            ->toBe('https://courrier-vallees.example/wp-content/uploads/2026/11/papeterie-150x150.jpg');
+    });
+
+    it('reconnaît un podcast à son fichier audio', function (): void {
+        $items = parseFixture('wordpress.xml')->items;
+
+        expect($items[2]->enclosures)->toHaveCount(1)
+            ->and($items[2]->enclosures[0]->type)->toBe('audio/mpeg')
+            ->and($items[2]->formatFromEnclosures())->toBe(ContentFormat::Podcast)
+            ->and($items[2]->imageUrl)->toBeNull()
+            ->and($items[1]->formatFromEnclosures())->toBeNull();
+    });
+});
+
+describe('SPIP', function (): void {
+    it('lit dc:subject et dc:date, et décode les entités simples', function (): void {
+        $item = parseFixture('spip.xml')->items[0];
+
+        expect($item->title)->toBe('Comprendre le logement chère en ville')
+            ->and($item->guid)->toBe('https://revue-tribord.example/Comprendre-le-logement-cher')
+            ->and($item->publishedAt?->format(DATE_ATOM))->toBe('2026-11-17T15:37:30+00:00')
+            ->and($item->categories)->toContain('Logement', 'Justice et droits sociaux', 'À découvrir');
+    });
+
+    it('laisse au nettoyage les entités encodées deux fois', function (): void {
+        // SimplePie rend du texte HTML : « & » devient « &amp; ». ArticleNormalizer (T06) décode deux fois.
+        expect(parseFixture('spip.xml')->items[0]->categories)->toContain('F&amp;#233;minisme');
+    });
+
+    it('préfère l’image jointe à celle du contenu', function (): void {
+        expect(parseFixture('spip.xml')->items[0]->imageUrl)->toBe('https://revue-tribord.example/IMG/jpg/logement-grand.jpg');
+    });
+
+    it('garde l’extrait HTML pour le nettoyage', function (): void {
+        $item = parseFixture('spip.xml')->items[0];
+
+        expect($item->summary)->toContain('<p>')->toContain('(…)')
+            ->and(parseFixture('spip.xml')->items[1]->imageUrl)->toBeNull();
+    });
+});
+
+describe('Atom', function (): void {
+    it('lit id, lien, dates publiée et mise à jour, catégories par leur libellé', function (): void {
+        $feed = parseFixture('atom.xml');
+        $item = $feed->items[0];
+
+        expect($feed->logoUrl)->toBe('https://dauphin.example/logo.png')
+            ->and($item->guid)->toBe('tag:dauphin.example,2026:publication/enquete-42')
+            ->and($item->link)->toBe('https://dauphin.example/enquetes/marches-eau')
+            ->and($item->publishedAt?->format(DATE_ATOM))->toBe('2026-11-18T17:40:00+00:00')
+            ->and($item->updatedAt?->format(DATE_ATOM))->toBe('2026-11-18T17:41:14+00:00')
+            ->and($item->categories)->toBe(['Enquête', 'Eau'])
+            ->and($item->summary)->toBe('Trois ans de contrats passés au crible.')
+            ->and($item->imageUrl)->toBe('https://dauphin.example/images/marches-eau.jpg');
+    });
+
+    it('lit l’élément image non standard et convertit le fuseau', function (): void {
+        $item = parseFixture('atom.xml')->items[1];
+
+        expect($item->guid)->toBe('2218')
+            ->and($item->imageUrl)->toBe('https://dauphin.example/images/article/abysses-750x480.png')
+            ->and($item->publishedAt?->getTimestamp())->toBe((new DateTimeImmutable('2026-11-16T15:02:00Z'))->getTimestamp())
+            ->and($item->categories)->toBe([]);
+    });
+});
+
+describe('Flux sans catégories', function (): void {
+    it('prend le lien comme guid et l’image de media:content', function (): void {
+        $item = parseFixture('sans-categories.xml')->items[0];
+
+        expect($item->guid)->toBe('https://radio-mistral.example/luttes-paysannes')
+            ->and($item->categories)->toBe([])
+            ->and($item->imageUrl)->toBe('https://radio-mistral.example/img/luttes.jpg');
+    });
+
+    it('reconnaît une vidéo et prend sa vignette comme image', function (): void {
+        $item = parseFixture('sans-categories.xml')->items[1];
+
+        expect($item->formatFromEnclosures())->toBe(ContentFormat::Video)
+            ->and($item->imageUrl)->toBe('https://radio-mistral.example/video/debat.jpg')
+            ->and($item->summary)->toBeNull();
+    });
+});
+
+describe('Dates désordonnées', function (): void {
+    it('garde l’ordre du flux, sans trier par date', function (): void {
+        $titles = array_map(fn ($i) => $i->title, parseFixture('dates-desordonnees.xml')->items);
+
+        expect($titles)->toBe(['Article ancien remonté', 'Article daté dans le futur', 'Article récent', 'Article sans date', 'Article à la date illisible']);
+    });
+
+    it('garde une date dans le futur et laisse vides les dates absentes ou illisibles', function (): void {
+        $items = parseFixture('dates-desordonnees.xml')->items;
+
+        expect($items[1]->publishedAt?->format('Y-m-d'))->toBe('2027-01-01')
+            ->and($items[3]->publishedAt)->toBeNull()
+            ->and($items[4]->publishedAt)->toBeNull();
+    });
+});
+
+describe('Réparations', function (): void {
+    it('lit un flux précédé de lignes vides avant la déclaration XML', function (): void {
+        expect((new FeedParser)->parse("\n\n  ".feedFixture('wordpress.xml'))->items)->toHaveCount(3);
+    });
+
+    it('lit un flux qui contient des caractères de contrôle', function (): void {
+        $broken = str_replace('Grève à la papeterie', "Grève\x0B à la\x02 papeterie", feedFixture('wordpress.xml'));
+
+        expect((new FeedParser)->parse($broken)->items[0]->title)->toBe('Grève à la papeterie : la direction recule');
+    });
+});
+
+describe('Erreurs', function (): void {
+    it('ne télécharge jamais rien lui-même', function (): void {
+        // Le corps vient de FeedFetcher ; le parseur ne doit faire aucune requête réseau.
+        $feed = (new FeedParser)->parse(feedFixture('wordpress.xml'));
+
+        expect($feed->items)->toHaveCount(3);
+    });
+
+    it('refuse une page HTML', function (): void {
+        (new FeedParser)->parse(feedFixture('page-html.html'));
+    })->throws(InvalidFeedException::class, 'Réponse HTML, pas un flux');
+
+    it('refuse un corps vide', function (): void {
+        (new FeedParser)->parse("  \n ");
+    })->throws(InvalidFeedException::class, 'Flux vide');
+
+    it('refuse un XML cassé sans laisser passer de notice PHP', function (): void {
+        (new FeedParser)->parse('<?xml version="1.0"?><rss version="2.0"><channel><title>Cassé</titre></channel></rss>');
+    })->throws(InvalidFeedException::class, 'Flux illisible : XML invalide : Mismatched tag');
+
+    it('lit un flux suivi d’un script ajouté après la fin du document (Cloudflare)', function (): void {
+        $body = '<?xml version="1.0"?><rss version="2.0"><channel><title>Vox</title><link>https://vox.example/</link>'
+            .'<item><title>Un</title><link>https://vox.example/un</link><guid>un</guid><pubDate>Tue, 24 Nov 2026 11:40:00 +0000</pubDate></item>'
+            .'</channel></rss>'."\n".'<script>(function(){window.__CF$cv$params={r:"x"};})();</script>';
+
+        expect((new FeedParser)->parse($body)->items)->toHaveCount(1);
+    });
+
+    it('ne coupe pas un flux Atom qui cite « </rss> » dans un article', function (): void {
+        $body = '<?xml version="1.0"?><feed xmlns="http://www.w3.org/2005/Atom"><title>A</title><id>a</id><updated>2026-11-24T00:00:00Z</updated>'
+            .'<entry><title>Balise</title><id>e1</id><link href="https://a.example/1"/><updated>2026-11-24T00:00:00Z</updated><summary><![CDATA[Fermer avec </rss> ou </feed>]]></summary></entry>'
+            .'<entry><title>Deux</title><id>e2</id><link href="https://a.example/2"/><updated>2026-11-23T00:00:00Z</updated></entry>'
+            .'</feed>';
+
+        expect((new FeedParser)->parse($body)->items)->toHaveCount(2);
+    });
+
+    it('écarte un article dont le lien mène à une machine locale', function (): void {
+        $body = '<?xml version="1.0"?><rss version="2.0"><channel><title>Aut</title><link>https://aut.example/</link>'
+            .'<item><title>Local</title><link>http://127.0.0.1:8000/20261123/local</link><guid>http://127.0.0.1:8000/20261123/local</guid></item>'
+            .'<item><title>Public</title><link>https://aut.example/public</link><guid>p</guid></item>'
+            .'</channel></rss>';
+
+        $items = (new FeedParser)->parse($body)->items;
+        expect($items)->toHaveCount(1)->and($items[0]->link)->toBe('https://aut.example/public');
+    });
+
+    it('refuse un XML qui n’est pas un flux', function (): void {
+        (new FeedParser)->parse('<?xml version="1.0"?><note><to>personne</to></note>');
+    })->throws(InvalidFeedException::class);
+});
+
+describe('Liens dangereux', function (): void {
+    $rss = static fn (string $items): string => '<?xml version="1.0"?><rss version="2.0" xmlns:media="http://search.yahoo.com/mrss/"><channel><title>Piège</title><link>https://piege.example/</link>'.$items.'</channel></rss>';
+
+    it('écarte un article dont le lien n’est pas une adresse web', function () use ($rss): void {
+        $feed = (new FeedParser)->parse($rss(
+            '<item><title>Script</title><link>javascript:alert(1)</link><guid>a</guid></item>'
+            .'<item><title>Encodé</title><link>javascript&amp;colon;alert(1)</link><guid>b</guid></item>'
+            .'<item><title>Données</title><link>data:text/html;base64,PHNjcmlwdD4=</link><guid>c</guid></item>'
+            .'<item><title>Tabulation</title><link>java&#x09;script:alert(1)</link><guid>d</guid></item>'
+            .'<item><title>Correct</title><link>https://piege.example/article</link><guid>e</guid></item>'
+        ));
+
+        $titles = array_map(fn ($item) => $item->title, $feed->items);
+
+        // Les variantes encodées sont lues par SimplePie comme des adresses relatives au site.
+        expect($titles)->not->toContain('Script')->not->toContain('Données')->toContain('Correct');
+        foreach ($feed->items as $item) {
+            expect($item->link)->toStartWith('https://piege.example/');
+        }
+    });
+
+    it('ignore une image qui n’est pas une adresse web', function () use ($rss): void {
+        $feed = (new FeedParser)->parse($rss(
+            '<item><title>Image piégée</title><link>https://piege.example/a</link><guid>a</guid>'
+            .'<media:content url="javascript:alert(1)" medium="image" type="image/jpeg"/></item>'
+        ));
+
+        expect($feed->items[0]->imageUrl)->toBeNull();
+    });
+});

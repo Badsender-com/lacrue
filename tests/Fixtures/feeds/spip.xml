@@ -1,0 +1,52 @@
+<?xml
+version="1.0" encoding="utf-8"?>
+<?xml-stylesheet title="XSL formatting" type="text/xsl" href="https://revue-babord.example/spip.php?page=backend.xslt" ?>
+<rss version="2.0"
+	xmlns:dc="http://purl.org/dc/elements/1.1/"
+	xmlns:content="http://purl.org/rss/1.0/modules/content/"
+	xmlns:atom="http://www.w3.org/2005/Atom"
+>
+<channel xml:lang="fr">
+	<title>Revue Tribord &#233;dition web</title>
+	<link>https://revue-tribord.example/</link>
+	<description>Publication ind&#233;pendante.</description>
+	<language>fr</language>
+	<generator>SPIP - www.spip.net</generator>
+	<atom:link href="https://revue-tribord.example/spip.php?page=backend" rel="self" type="application/rss+xml" />
+	<image>
+		<title>Revue Tribord</title>
+		<url>https://revue-tribord.example/local/cache-vignettes/L144xH53/siteon0.png?1729015892</url>
+		<link>https://revue-tribord.example/</link>
+	</image>
+	<item xml:lang="fr">
+		<title>Comprendre le logement ch&#232;re en ville</title>
+		<link>https://revue-tribord.example/Comprendre-le-logement-cher</link>
+		<guid isPermaLink="true">https://revue-tribord.example/Comprendre-le-logement-cher</guid>
+		<dc:date>2026-11-17T15:37:30Z</dc:date>
+		<dc:format>text/html</dc:format>
+		<dc:language>fr</dc:language>
+		<dc:creator>Alex Durand</dc:creator>
+		<dc:subject>Logement</dc:subject>
+		<dc:subject>Justice et droits sociaux</dc:subject>
+		<dc:subject>Durand, Alex</dc:subject>
+		<dc:subject>&#192; d&#233;couvrir</dc:subject>
+		<dc:subject>F&amp;#233;minisme</dc:subject>
+		<description>
+&lt;p&gt;&#171; Un toit pour toutes et tous &#187;, r&#233;clament les associations. Propos recueillis par Alex Durand. &lt;br class='autobr' /&gt;
+Que demandez-vous ? (&#8230;)&lt;/p&gt;
+-
+&lt;a href="https://revue-tribord.example/-No-109-Automne-2026-" rel="directory"&gt;No 109 - Automne 2026&lt;/a&gt;
+		</description>
+		<content:encoded>&lt;img src="https://revue-tribord.example/IMG/logo/logement.jpg?1791988540" class="spip_logo spip_logo_right" width="150" height="100" alt="" /&gt;&lt;div class="texte"&gt;&lt;p&gt;Texte int&#233;gral.&lt;/p&gt;&lt;/div&gt;</content:encoded>
+		<enclosure url="https://revue-tribord.example/IMG/jpg/logement-grand.jpg" length="120000" type="image/jpeg" />
+	</item>
+	<item xml:lang="fr">
+		<title>Br&#232;ves de novembre</title>
+		<link>https://revue-tribord.example/Breves-de-novembre</link>
+		<guid isPermaLink="true">https://revue-tribord.example/Breves-de-novembre</guid>
+		<dc:date>2026-11-15T08:00:00Z</dc:date>
+		<dc:subject>Br&#232;ves</dc:subject>
+		<description>&lt;p&gt;Quelques nouvelles du mois.&lt;/p&gt;</description>
+	</item>
+</channel>
+</rss>

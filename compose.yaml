@@ -1,0 +1,82 @@
+# Développement local : `docker compose up -d`
+#   application  http://localhost:8080
+#   Mailpit      http://localhost:8025
+# Le code est monté depuis le poste ; la base SQLite vit dans le volume « lacrue-data ».
+
+x-lacrue: &lacrue
+  build:
+    context: .
+    args:
+      UID: ${UID:-1000}
+      GID: ${GID:-1000}
+  image: lacrue:dev
+  volumes:
+    - .:/var/www/html
+    - lacrue-data:/data
+  environment: &lacrue-env
+    DB_CONNECTION: sqlite
+    DB_DATABASE: /data/lacrue.sqlite
+    MAIL_MAILER: smtp
+    MAIL_HOST: mailpit
+    MAIL_PORT: 1025
+    MAIL_SCHEME: smtp
+    APP_URL: http://localhost:8080
+    HOME: /tmp                        # tinker et Composer écrivent leur configuration ici
+  restart: unless-stopped
+
+services:
+  app:
+    <<: *lacrue
+    environment:
+      <<: *lacrue-env
+      LACRUE_PREPARE: "1"
+    ports:
+      - "8080:80"
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost/up"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+      start_period: 60s
+    depends_on:
+      - mailpit
+
+  scheduler:
+    <<: *lacrue
+    user: www-data
+    command: ["php", "artisan", "schedule:work"]
+    depends_on:
+      app:
+        condition: service_healthy
+
+  worker:
+    <<: *lacrue
+    user: www-data
+    command: ["php", "artisan", "queue:work", "--sleep=3", "--tries=3", "--max-time=3600"]
+    depends_on:
+      app:
+        condition: service_healthy
+
+  # Copie de la production, pour répéter une opération de masse (docs/operations-de-masse.md).
+  # Démarrée seulement à la demande : docker compose --profile copie-prod up -d prodcopy
+  # Joignable depuis les autres conteneurs uniquement (aucun port publié sur le poste).
+  prodcopy:
+    image: postgres:18-alpine   # même version majeure que l'add-on Clever Cloud (pg_restore)
+    profiles: ["copie-prod"]
+    environment:
+      POSTGRES_DB: lacrue
+      POSTGRES_USER: lacrue
+      POSTGRES_HOST_AUTH_METHOD: trust   # réseau interne de compose seulement
+    volumes:
+      - lacrue-prodcopy:/var/lib/postgresql   # emplacement attendu par l'image 18
+    restart: "no"
+
+  mailpit:
+    image: axllent/mailpit:v1.27
+    ports:
+      - "8025:8025"
+    restart: unless-stopped
+
+volumes:
+  lacrue-data:
+  lacrue-prodcopy:

@@ -1,0 +1,985 @@
+{
+  "_note": "Lieux reconnus dans les articles (T11) et dans la colonne pays de medias.csv (T04). Liste maison : 18 régions, leurs départements et préfectures, des villes et des territoires (alias), et les pays proposés au lecteur. Les noms sont comparés après normalisation (minuscules, sans accents, ponctuation en espaces), en mots entiers ; le nom le plus long l'emporte (« Pays de la Loire » n'est pas le département de la Loire).",
+  "_note_casse": "Noms qui sont aussi des mots courants (« des tours », « la manche », « en berne ») : reconnus seulement écrits avec leur majuscule.",
+  "sensibles_a_la_casse": [
+    "Tours",
+    "Nice",
+    "Angers",
+    "Nord",
+    "Lot",
+    "Cher",
+    "Manche",
+    "Somme",
+    "Allier",
+    "Creuse",
+    "Landes",
+    "Aube",
+    "Var",
+    "Ain",
+    "Orne",
+    "Orange",
+    "Gap",
+    "Lens",
+    "Laval",
+    "Tulle",
+    "Mâcon",
+    "Vannes",
+    "Moulins",
+    "Alès",
+    "Cannes",
+    "Cayenne",
+    "Berne",
+    "Rabat",
+    "Constantine",
+    "Sens",
+    "Dole",
+    "Flers",
+    "Bure",
+    "Calvi",
+    "Rochefort",
+    "Agde"
+  ],
+  "_note_ignores": "Noms et expressions qui ne désignent pas un lieu français, retirés du texte avant la recherche : noms trop ambigus seuls (Vienne : département, ville de l'Isère et capitale de l'Autriche ; Saint-Denis : Seine-Saint-Denis et préfecture de La Réunion ; Valence : aussi en Espagne ; Loire : le fleuve plus souvent que le département), et expressions où un nom de département n'est pas un lieu (« Nord-Sud », « Corée du Nord »). Les formes longues restent reconnues (Haute-Vienne, Seine-Saint-Denis, Loire-Atlantique).",
+  "ignores": [
+    "Vienne",
+    "Saint-Denis",
+    "Valence",
+    "Loire",
+    "Nord-Sud",
+    "Sud-Nord",
+    "Afrique du Nord",
+    "Corée du Nord",
+    "Amérique du Nord",
+    "Irlande du Nord",
+    "Macédoine du Nord",
+    "mer du Nord",
+    "pôle Nord",
+    "Grand Nord",
+    "hémisphère Nord",
+    "Nord Stream"
+  ],
+  "regions": [
+    {
+      "slug": "auvergne-rhone-alpes",
+      "label": "Auvergne-Rhône-Alpes",
+      "departements": [
+        {
+          "code": "01",
+          "nom": "Ain",
+          "prefecture": "Bourg-en-Bresse"
+        },
+        {
+          "code": "03",
+          "nom": "Allier",
+          "prefecture": "Moulins"
+        },
+        {
+          "code": "07",
+          "nom": "Ardèche",
+          "prefecture": "Privas"
+        },
+        {
+          "code": "15",
+          "nom": "Cantal",
+          "prefecture": "Aurillac"
+        },
+        {
+          "code": "26",
+          "nom": "Drôme",
+          "prefecture": "Valence"
+        },
+        {
+          "code": "38",
+          "nom": "Isère",
+          "prefecture": "Grenoble"
+        },
+        {
+          "code": "42",
+          "nom": "Loire",
+          "prefecture": "Saint-Étienne"
+        },
+        {
+          "code": "43",
+          "nom": "Haute-Loire",
+          "prefecture": "Le Puy-en-Velay"
+        },
+        {
+          "code": "63",
+          "nom": "Puy-de-Dôme",
+          "prefecture": "Clermont-Ferrand"
+        },
+        {
+          "code": "69",
+          "nom": "Rhône",
+          "prefecture": "Lyon"
+        },
+        {
+          "code": "73",
+          "nom": "Savoie",
+          "prefecture": "Chambéry"
+        },
+        {
+          "code": "74",
+          "nom": "Haute-Savoie",
+          "prefecture": "Annecy"
+        }
+      ],
+      "villes": [
+        "Villeurbanne",
+        "Vénissieux",
+        "Roanne",
+        "Montluçon",
+        "Vichy",
+        "Annemasse",
+        "Bourgoin-Jallieu",
+        "Romans-sur-Isère",
+        "Montélimar"
+      ],
+      "alias": [
+        "Pays viennois",
+        "Auvergne",
+        "Rhône-Alpes",
+        "Vercors",
+        "Chartreuse",
+        "Beaujolais"
+      ]
+    },
+    {
+      "slug": "bourgogne-franche-comte",
+      "label": "Bourgogne-Franche-Comté",
+      "departements": [
+        {
+          "code": "21",
+          "nom": "Côte-d'Or",
+          "prefecture": "Dijon"
+        },
+        {
+          "code": "25",
+          "nom": "Doubs",
+          "prefecture": "Besançon"
+        },
+        {
+          "code": "39",
+          "nom": "Jura",
+          "prefecture": "Lons-le-Saunier"
+        },
+        {
+          "code": "58",
+          "nom": "Nièvre",
+          "prefecture": "Nevers"
+        },
+        {
+          "code": "70",
+          "nom": "Haute-Saône",
+          "prefecture": "Vesoul"
+        },
+        {
+          "code": "71",
+          "nom": "Saône-et-Loire",
+          "prefecture": "Mâcon"
+        },
+        {
+          "code": "89",
+          "nom": "Yonne",
+          "prefecture": "Auxerre"
+        },
+        {
+          "code": "90",
+          "nom": "Territoire de Belfort",
+          "prefecture": "Belfort"
+        }
+      ],
+      "villes": [
+        "Chalon-sur-Saône",
+        "Montbéliard",
+        "Le Creusot",
+        "Sens",
+        "Dole",
+        "Pontarlier"
+      ],
+      "alias": [
+        "Bourgogne",
+        "Franche-Comté",
+        "Morvan"
+      ]
+    },
+    {
+      "slug": "bretagne",
+      "label": "Bretagne",
+      "departements": [
+        {
+          "code": "22",
+          "nom": "Côtes-d'Armor",
+          "prefecture": "Saint-Brieuc"
+        },
+        {
+          "code": "29",
+          "nom": "Finistère",
+          "prefecture": "Quimper"
+        },
+        {
+          "code": "35",
+          "nom": "Ille-et-Vilaine",
+          "prefecture": "Rennes"
+        },
+        {
+          "code": "56",
+          "nom": "Morbihan",
+          "prefecture": "Vannes"
+        }
+      ],
+      "villes": [
+        "Brest",
+        "Lorient",
+        "Saint-Malo",
+        "Lannion",
+        "Concarneau",
+        "Morlaix",
+        "Fougères"
+      ],
+      "alias": [
+        "Centre Bretagne",
+        "Kreiz Breizh"
+      ]
+    },
+    {
+      "slug": "centre-val-de-loire",
+      "label": "Centre-Val de Loire",
+      "departements": [
+        {
+          "code": "18",
+          "nom": "Cher",
+          "prefecture": "Bourges"
+        },
+        {
+          "code": "28",
+          "nom": "Eure-et-Loir",
+          "prefecture": "Chartres"
+        },
+        {
+          "code": "36",
+          "nom": "Indre",
+          "prefecture": "Châteauroux"
+        },
+        {
+          "code": "37",
+          "nom": "Indre-et-Loire",
+          "prefecture": "Tours"
+        },
+        {
+          "code": "41",
+          "nom": "Loir-et-Cher",
+          "prefecture": "Blois"
+        },
+        {
+          "code": "45",
+          "nom": "Loiret",
+          "prefecture": "Orléans"
+        }
+      ],
+      "villes": [
+        "Dreux",
+        "Vierzon",
+        "Montargis"
+      ],
+      "alias": [
+        "Berry",
+        "Touraine",
+        "Sologne"
+      ]
+    },
+    {
+      "slug": "corse",
+      "label": "Corse",
+      "departements": [
+        {
+          "code": "2A",
+          "nom": "Corse-du-Sud",
+          "prefecture": "Ajaccio"
+        },
+        {
+          "code": "2B",
+          "nom": "Haute-Corse",
+          "prefecture": "Bastia"
+        }
+      ],
+      "villes": [
+        "Corte",
+        "Porto-Vecchio",
+        "Calvi"
+      ],
+      "alias": []
+    },
+    {
+      "slug": "grand-est",
+      "label": "Grand Est",
+      "departements": [
+        {
+          "code": "08",
+          "nom": "Ardennes",
+          "prefecture": "Charleville-Mézières"
+        },
+        {
+          "code": "10",
+          "nom": "Aube",
+          "prefecture": "Troyes"
+        },
+        {
+          "code": "51",
+          "nom": "Marne",
+          "prefecture": "Châlons-en-Champagne"
+        },
+        {
+          "code": "52",
+          "nom": "Haute-Marne",
+          "prefecture": "Chaumont"
+        },
+        {
+          "code": "54",
+          "nom": "Meurthe-et-Moselle",
+          "prefecture": "Nancy"
+        },
+        {
+          "code": "55",
+          "nom": "Meuse",
+          "prefecture": "Bar-le-Duc"
+        },
+        {
+          "code": "57",
+          "nom": "Moselle",
+          "prefecture": "Metz"
+        },
+        {
+          "code": "67",
+          "nom": "Bas-Rhin",
+          "prefecture": "Strasbourg"
+        },
+        {
+          "code": "68",
+          "nom": "Haut-Rhin",
+          "prefecture": "Colmar"
+        },
+        {
+          "code": "88",
+          "nom": "Vosges",
+          "prefecture": "Épinal"
+        }
+      ],
+      "villes": [
+        "Reims",
+        "Mulhouse",
+        "Thionville",
+        "Forbach",
+        "Saint-Dié-des-Vosges",
+        "Haguenau",
+        "Verdun",
+        "Bure"
+      ],
+      "alias": [
+        "Alsace",
+        "Lorraine",
+        "Champagne",
+        "Champagne-Ardenne"
+      ]
+    },
+    {
+      "slug": "hauts-de-france",
+      "label": "Hauts-de-France",
+      "departements": [
+        {
+          "code": "02",
+          "nom": "Aisne",
+          "prefecture": "Laon"
+        },
+        {
+          "code": "59",
+          "nom": "Nord",
+          "prefecture": "Lille"
+        },
+        {
+          "code": "60",
+          "nom": "Oise",
+          "prefecture": "Beauvais"
+        },
+        {
+          "code": "62",
+          "nom": "Pas-de-Calais",
+          "prefecture": "Arras"
+        },
+        {
+          "code": "80",
+          "nom": "Somme",
+          "prefecture": "Amiens"
+        }
+      ],
+      "villes": [
+        "Roubaix",
+        "Tourcoing",
+        "Dunkerque",
+        "Calais",
+        "Villeneuve-d'Ascq",
+        "Saint-Quentin",
+        "Boulogne-sur-Mer",
+        "Lens",
+        "Douai",
+        "Valenciennes",
+        "Compiègne",
+        "Creil",
+        "Maubeuge"
+      ],
+      "alias": [
+        "Picardie",
+        "Nord-Pas-de-Calais",
+        "Flandre française"
+      ]
+    },
+    {
+      "slug": "ile-de-france",
+      "label": "Île-de-France",
+      "departements": [
+        {
+          "code": "75",
+          "nom": "Paris",
+          "prefecture": "Paris"
+        },
+        {
+          "code": "77",
+          "nom": "Seine-et-Marne",
+          "prefecture": "Melun"
+        },
+        {
+          "code": "78",
+          "nom": "Yvelines",
+          "prefecture": "Versailles"
+        },
+        {
+          "code": "91",
+          "nom": "Essonne",
+          "prefecture": "Évry-Courcouronnes"
+        },
+        {
+          "code": "92",
+          "nom": "Hauts-de-Seine",
+          "prefecture": "Nanterre"
+        },
+        {
+          "code": "93",
+          "nom": "Seine-Saint-Denis",
+          "prefecture": "Bobigny"
+        },
+        {
+          "code": "94",
+          "nom": "Val-de-Marne",
+          "prefecture": "Créteil"
+        },
+        {
+          "code": "95",
+          "nom": "Val-d'Oise",
+          "prefecture": "Cergy"
+        }
+      ],
+      "villes": [
+        "Montreuil",
+        "Argenteuil",
+        "Vitry-sur-Seine",
+        "Aubervilliers",
+        "Boulogne-Billancourt",
+        "Colombes",
+        "Ivry-sur-Seine",
+        "Pantin",
+        "Sevran",
+        "Clichy-sous-Bois",
+        "Évry",
+        "Pontoise",
+        "Meaux",
+        "Mantes-la-Jolie",
+        "Gennevilliers",
+        "Bagnolet"
+      ],
+      "alias": [
+        "Région parisienne",
+        "Grand Paris"
+      ]
+    },
+    {
+      "slug": "normandie",
+      "label": "Normandie",
+      "departements": [
+        {
+          "code": "14",
+          "nom": "Calvados",
+          "prefecture": "Caen"
+        },
+        {
+          "code": "27",
+          "nom": "Eure",
+          "prefecture": "Évreux"
+        },
+        {
+          "code": "50",
+          "nom": "Manche",
+          "prefecture": "Saint-Lô"
+        },
+        {
+          "code": "61",
+          "nom": "Orne",
+          "prefecture": "Alençon"
+        },
+        {
+          "code": "76",
+          "nom": "Seine-Maritime",
+          "prefecture": "Rouen"
+        }
+      ],
+      "villes": [
+        "Le Havre",
+        "Cherbourg-en-Cotentin",
+        "Cherbourg",
+        "Dieppe",
+        "Lisieux",
+        "Coutances",
+        "Fécamp",
+        "Flers"
+      ],
+      "alias": [
+        "Cotentin",
+        "Pays de Caux"
+      ]
+    },
+    {
+      "slug": "nouvelle-aquitaine",
+      "label": "Nouvelle-Aquitaine",
+      "departements": [
+        {
+          "code": "16",
+          "nom": "Charente",
+          "prefecture": "Angoulême"
+        },
+        {
+          "code": "17",
+          "nom": "Charente-Maritime",
+          "prefecture": "La Rochelle"
+        },
+        {
+          "code": "19",
+          "nom": "Corrèze",
+          "prefecture": "Tulle"
+        },
+        {
+          "code": "23",
+          "nom": "Creuse",
+          "prefecture": "Guéret"
+        },
+        {
+          "code": "24",
+          "nom": "Dordogne",
+          "prefecture": "Périgueux"
+        },
+        {
+          "code": "33",
+          "nom": "Gironde",
+          "prefecture": "Bordeaux"
+        },
+        {
+          "code": "40",
+          "nom": "Landes",
+          "prefecture": "Mont-de-Marsan"
+        },
+        {
+          "code": "47",
+          "nom": "Lot-et-Garonne",
+          "prefecture": "Agen"
+        },
+        {
+          "code": "64",
+          "nom": "Pyrénées-Atlantiques",
+          "prefecture": "Pau"
+        },
+        {
+          "code": "79",
+          "nom": "Deux-Sèvres",
+          "prefecture": "Niort"
+        },
+        {
+          "code": "86",
+          "nom": "Vienne",
+          "prefecture": "Poitiers"
+        },
+        {
+          "code": "87",
+          "nom": "Haute-Vienne",
+          "prefecture": "Limoges"
+        }
+      ],
+      "villes": [
+        "Mérignac",
+        "Pessac",
+        "Bayonne",
+        "Biarritz",
+        "Brive-la-Gaillarde",
+        "Brive",
+        "Anglet",
+        "Bergerac",
+        "Châtellerault",
+        "Rochefort",
+        "Sainte-Soline"
+      ],
+      "alias": [
+        "Limousin",
+        "Poitou-Charentes",
+        "Poitou",
+        "Aquitaine",
+        "Pays basque",
+        "Béarn",
+        "Périgord",
+        "Plateau de Millevaches",
+        "Millevaches"
+      ]
+    },
+    {
+      "slug": "occitanie",
+      "label": "Occitanie",
+      "departements": [
+        {
+          "code": "09",
+          "nom": "Ariège",
+          "prefecture": "Foix"
+        },
+        {
+          "code": "11",
+          "nom": "Aude",
+          "prefecture": "Carcassonne"
+        },
+        {
+          "code": "12",
+          "nom": "Aveyron",
+          "prefecture": "Rodez"
+        },
+        {
+          "code": "30",
+          "nom": "Gard",
+          "prefecture": "Nîmes"
+        },
+        {
+          "code": "31",
+          "nom": "Haute-Garonne",
+          "prefecture": "Toulouse"
+        },
+        {
+          "code": "32",
+          "nom": "Gers",
+          "prefecture": "Auch"
+        },
+        {
+          "code": "34",
+          "nom": "Hérault",
+          "prefecture": "Montpellier"
+        },
+        {
+          "code": "46",
+          "nom": "Lot",
+          "prefecture": "Cahors"
+        },
+        {
+          "code": "48",
+          "nom": "Lozère",
+          "prefecture": "Mende"
+        },
+        {
+          "code": "65",
+          "nom": "Hautes-Pyrénées",
+          "prefecture": "Tarbes"
+        },
+        {
+          "code": "66",
+          "nom": "Pyrénées-Orientales",
+          "prefecture": "Perpignan"
+        },
+        {
+          "code": "81",
+          "nom": "Tarn",
+          "prefecture": "Albi"
+        },
+        {
+          "code": "82",
+          "nom": "Tarn-et-Garonne",
+          "prefecture": "Montauban"
+        }
+      ],
+      "villes": [
+        "Béziers",
+        "Narbonne",
+        "Sète",
+        "Alès",
+        "Castres",
+        "Millau",
+        "Lourdes",
+        "Lunel",
+        "Agde"
+      ],
+      "alias": [
+        "Midi-Pyrénées",
+        "Languedoc",
+        "Languedoc-Roussillon",
+        "Cévennes",
+        "Larzac",
+        "Catalogne nord"
+      ]
+    },
+    {
+      "slug": "pays-de-la-loire",
+      "label": "Pays de la Loire",
+      "departements": [
+        {
+          "code": "44",
+          "nom": "Loire-Atlantique",
+          "prefecture": "Nantes"
+        },
+        {
+          "code": "49",
+          "nom": "Maine-et-Loire",
+          "prefecture": "Angers"
+        },
+        {
+          "code": "53",
+          "nom": "Mayenne",
+          "prefecture": "Laval"
+        },
+        {
+          "code": "72",
+          "nom": "Sarthe",
+          "prefecture": "Le Mans"
+        },
+        {
+          "code": "85",
+          "nom": "Vendée",
+          "prefecture": "La Roche-sur-Yon"
+        }
+      ],
+      "villes": [
+        "Saint-Nazaire",
+        "Cholet",
+        "Saumur",
+        "Les Sables-d'Olonne",
+        "Notre-Dame-des-Landes"
+      ],
+      "alias": [
+        "Sarthe, Mayenne"
+      ]
+    },
+    {
+      "slug": "provence-alpes-cote-d-azur",
+      "label": "Provence-Alpes-Côte d'Azur",
+      "departements": [
+        {
+          "code": "04",
+          "nom": "Alpes-de-Haute-Provence",
+          "prefecture": "Digne-les-Bains"
+        },
+        {
+          "code": "05",
+          "nom": "Hautes-Alpes",
+          "prefecture": "Gap"
+        },
+        {
+          "code": "06",
+          "nom": "Alpes-Maritimes",
+          "prefecture": "Nice"
+        },
+        {
+          "code": "13",
+          "nom": "Bouches-du-Rhône",
+          "prefecture": "Marseille"
+        },
+        {
+          "code": "83",
+          "nom": "Var",
+          "prefecture": "Toulon"
+        },
+        {
+          "code": "84",
+          "nom": "Vaucluse",
+          "prefecture": "Avignon"
+        }
+      ],
+      "villes": [
+        "Aix-en-Provence",
+        "Antibes",
+        "Cannes",
+        "Arles",
+        "Fréjus",
+        "Martigues",
+        "Orange",
+        "Hyères",
+        "Grasse",
+        "Briançon",
+        "Manosque",
+        "Digne"
+      ],
+      "alias": [
+        "Provence",
+        "Côte d'Azur",
+        "Alpes du Sud",
+        "Camargue"
+      ]
+    },
+    {
+      "slug": "guadeloupe",
+      "label": "Guadeloupe",
+      "departements": [
+        {
+          "code": "971",
+          "nom": "Guadeloupe",
+          "prefecture": "Basse-Terre"
+        }
+      ],
+      "villes": [
+        "Pointe-à-Pitre",
+        "Les Abymes"
+      ],
+      "alias": []
+    },
+    {
+      "slug": "martinique",
+      "label": "Martinique",
+      "departements": [
+        {
+          "code": "972",
+          "nom": "Martinique",
+          "prefecture": "Fort-de-France"
+        }
+      ],
+      "villes": [
+        "Le Lamentin"
+      ],
+      "alias": []
+    },
+    {
+      "slug": "guyane",
+      "label": "Guyane",
+      "departements": [
+        {
+          "code": "973",
+          "nom": "Guyane",
+          "prefecture": "Cayenne"
+        }
+      ],
+      "villes": [
+        "Saint-Laurent-du-Maroni",
+        "Kourou"
+      ],
+      "alias": []
+    },
+    {
+      "slug": "la-reunion",
+      "label": "La Réunion",
+      "departements": [
+        {
+          "code": "974",
+          "nom": "La Réunion",
+          "prefecture": "Saint-Denis"
+        }
+      ],
+      "villes": [
+        "Saint-Pierre de La Réunion",
+        "Le Tampon"
+      ],
+      "alias": [
+        "Réunion",
+        "île de La Réunion"
+      ]
+    },
+    {
+      "slug": "mayotte",
+      "label": "Mayotte",
+      "departements": [
+        {
+          "code": "976",
+          "nom": "Mayotte",
+          "prefecture": "Mamoudzou"
+        }
+      ],
+      "villes": [],
+      "alias": []
+    }
+  ],
+  "pays": [
+    {
+      "code": "BE",
+      "label": "Belgique",
+      "alias": [
+        "Bruxelles",
+        "Wallonie",
+        "Flandre",
+        "Liège",
+        "Namur",
+        "Charleroi",
+        "Anvers",
+        "Gand",
+        "Mons",
+        "Louvain-la-Neuve"
+      ]
+    },
+    {
+      "code": "CH",
+      "label": "Suisse",
+      "alias": [
+        "Genève",
+        "Lausanne",
+        "Berne",
+        "Zurich",
+        "Neuchâtel",
+        "Fribourg",
+        "Valais",
+        "Vaud",
+        "Bienne"
+      ]
+    },
+    {
+      "code": "QC",
+      "label": "Québec",
+      "alias": [
+        "Montréal",
+        "Gatineau",
+        "Sherbrooke",
+        "Trois-Rivières",
+        "Saguenay",
+        "Rimouski"
+      ]
+    },
+    {
+      "code": "TN",
+      "label": "Tunisie",
+      "alias": [
+        "Tunis",
+        "Sfax",
+        "Sousse",
+        "Gafsa",
+        "Kairouan"
+      ]
+    },
+    {
+      "code": "MA",
+      "label": "Maroc",
+      "alias": [
+        "Rabat",
+        "Casablanca",
+        "Marrakech",
+        "Fès",
+        "Tanger",
+        "Agadir"
+      ]
+    },
+    {
+      "code": "DZ",
+      "label": "Algérie",
+      "alias": [
+        "Alger",
+        "Oran",
+        "Constantine",
+        "Annaba",
+        "Kabylie"
+      ]
+    }
+  ]
+}

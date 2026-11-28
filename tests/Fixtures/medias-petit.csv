@@ -1,0 +1,4 @@
+slug,nom,site,pays,reseau,infolettre,flux,format,cms,etat_audit,intervalle_releve_min,articles_dans_flux,age_dernier_article_jours,theme_defaut_propose,statut_payant,note
+alpha,Alpha,https://alpha.example/,FR (Grenoble),Mutu,oui,https://alpha.example/feed,RSS 2.0,WordPress,ok,15,10,0.5,Écologie et climat,,
+beta,Beta,https://beta.example/,BE,,non,https://beta.example/rss,Atom,inconnu,en_sommeil,360,10,200,,,
+gamma,Gamma,https://gamma.example/,FR,,oui,https://gamma.example/feed,HTML,inconnu,casse,360,0,,Social et travail,,le flux renvoie une page HTML

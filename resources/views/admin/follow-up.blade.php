@@ -1,0 +1,158 @@
+@extends('admin.layout')
+
+@section('title', 'Suivi des médias')
+
+@push('styles')
+<style>
+    .tabs { display: flex; flex-wrap: wrap; gap: .5rem; padding: 0; margin: 1rem 0; list-style: none; }
+    .tabs a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 .9rem; border: 1px solid var(--rule); background: var(--sheet); text-decoration: none; color: var(--ink); font: 700 .95rem/1 var(--titre); }
+    .tabs a[aria-current="page"] { border: 2px solid var(--ink); }
+    .cards { list-style: none; margin: 0; padding: 0; display: grid; gap: .75rem; }
+    .card { background: var(--sheet); border: 1px solid var(--rule); padding: 1rem; display: grid; gap: 1rem; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); scroll-margin-top: 1rem; }
+    .card > * { min-width: 0; }
+    .card h2 { font: 700 1.15rem/1.3 var(--titre); margin: 0 0 .25rem; }
+    .badge { display: inline-block; padding: .1rem .5rem; border: 2px solid currentColor; font: 700 .8rem/1.4 var(--titre); text-transform: uppercase; }
+    .badge-to_follow { color: var(--stamp); }
+    .badge-included { color: var(--ok); }
+    .badge-excluded { color: var(--muted); border-style: dashed; }
+    .reason { margin: .5rem 0 0; }
+    .reason strong { display: block; }
+    .advice { color: var(--muted); font-size: .95rem; margin: .25rem 0 0; }
+    .card form { display: grid; gap: .6rem; }
+    .card label { display: grid; gap: .25rem; font: 700 .85rem/1.2 var(--titre); }
+    .card textarea { font: 400 1rem/1.4 var(--texte); min-height: 4.5rem; padding: .4rem .5rem; border: 1px solid var(--muted); background: #fff; }
+    .check { display: flex !important; align-items: center; gap: .5rem; min-height: 44px; }
+    .check input { width: 1.2rem; height: 1.2rem; min-height: 0; }
+    .feeds { margin-top: .75rem; }
+    .feeds summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; font: 700 .95rem/1 var(--titre); }
+    .feed-form { border-top: 1px solid var(--rule); padding-top: .6rem; margin-top: .6rem; }
+    .new-media { background: var(--sheet); border: 1px solid var(--rule); padding: 1rem; margin: 1rem 0; }
+    .new-media form { display: grid; gap: .6rem; grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr)); align-items: end; }
+    .new-media label { display: grid; gap: .25rem; font: 700 .85rem/1.2 var(--titre); }
+    @media (max-width: 800px) { .card { grid-template-columns: minmax(0, 1fr); } }
+</style>
+@endpush
+
+@section('content')
+    <h1>Suivi des médias</h1>
+    <p class="muted">
+        Un média est « à suivre » quand on ne peut pas reprendre ses articles : pas de flux, flux cassé, vide ou muet. Le statut se met à jour seul
+        après chaque collecte : un flux qui redevient lisible repasse « repris ». La raison et le conseil viennent du diagnostic, et seront publiés sur la fiche du média.
+        La note de l’équipe n’est jamais publiée.
+    </p>
+
+    @if (session('status'))
+        <p class="status" role="status">{{ session('status') }}</p>
+    @endif
+    @if ($errors->any())
+        <div class="errors" role="alert"><ul>@foreach ($errors->all() as $error)<li>{{ $error }}</li>@endforeach</ul></div>
+    @endif
+
+    <p><a href="{{ route('admin.follow-up.export') }}">Télécharger la liste de tous les médias (CSV, pour un tableur)</a> · <a href="{{ route('media.index') }}">Voir la page publique</a></p>
+
+    <details class="new-media">
+        <summary>Ajouter un média</summary>
+        <form method="post" action="{{ route('admin.follow-up.store') }}">
+            @csrf
+            <label for="new-name">Nom <input id="new-name" name="name" required maxlength="150" value="{{ old('name') }}"></label>
+            <label for="new-site">Site <input type="url" id="new-site" name="website_url" required placeholder="https://…" value="{{ old('website_url') }}"></label>
+            <label for="new-country">Pays
+                <select id="new-country" name="country">
+                    @foreach ((array) config('lacrue.country_labels') as $code => $label)<option value="{{ $code }}" @selected(old('country', 'FR') === $code)>{{ $label }}</option>@endforeach
+                </select>
+            </label>
+            <label for="new-feed">Flux RSS (facultatif) <input type="url" id="new-feed" name="feed_url" placeholder="https://…" value="{{ old('feed_url') }}"></label>
+            <div><button type="submit">Ajouter</button></div>
+        </form>
+    </details>
+
+    <ul class="tabs" aria-label="Filtrer par statut">
+        @foreach (['to_follow' => 'À suivre', 'excluded' => 'Écartés', 'included' => 'Repris', 'tous' => 'Tous'] as $value => $label)
+            <li><a href="{{ route('admin.follow-up', ['statut' => $value]) }}" @if ($filter === $value) aria-current="page" @endif>
+                {{ $label }} ({{ $value === 'tous' ? $counts->sum() : ($counts[$value] ?? 0) }})
+            </a></li>
+        @endforeach
+    </ul>
+
+    @if ($media->isEmpty())
+        <p>Aucun média avec ce statut.</p>
+    @else
+        <ol class="cards">
+            @foreach ($media as $item)
+                @php($reason = $reasons[$item->id] ?? null)
+                <li class="card" id="media-{{ $item->id }}">
+                    <div>
+                        <h2><a href="{{ $item->website_url }}">{{ $item->name }}</a> <a href="{{ route('media.show', $item) }}" class="muted" style="font-size: .85rem">fiche publique</a></h2>
+                        <span class="badge badge-{{ $item->follow_status?->value }}">{{ $item->follow_status?->label() ?? 'Non évalué' }}</span>
+                        <span class="badge">Score {{ $scores[$item->id] ?? 0 }}/100</span>
+                        <span class="muted">{{ $item->country }}{{ $item->network ? ' · '.$item->network : '' }}{{ $item->has_newsletter ? ' · infolettre' : '' }}</span>
+                        @if ($item->follow_status === App\Enums\FollowStatus::Excluded)
+                            <p class="reason"><strong>Écarté :</strong> {{ $item->excluded_reason }}</p>
+                        @elseif ($reason)
+                            <p class="reason"><strong>{{ $reason['level_label'] }} · {{ $reason['label'] }}</strong> {{ $reason['text'] }}</p>
+                            @if ($reason['advice'] !== '')<p class="advice">{{ $reason['advice'] }}</p>@endif
+                        @endif
+                        <details class="feeds" @if ($item->feeds->isEmpty()) open @endif>
+                            <summary>Flux ({{ $item->feeds->count() }})</summary>
+                            @foreach ($item->feeds as $feed)
+                                <form method="post" action="{{ route('admin.feeds.update', $feed) }}" class="feed-form">
+                                    @csrf
+                                    <label for="feed-url-{{ $feed->id }}">Adresse
+                                        <input type="url" id="feed-url-{{ $feed->id }}" name="url" value="{{ $feed->url }}" required>
+                                    </label>
+                                    <label for="feed-format-{{ $feed->id }}">Format par défaut
+                                        <select id="feed-format-{{ $feed->id }}" name="default_format">
+                                            @foreach ($formats as $value => $label)<option value="{{ $value }}" @selected(($feed->default_format?->value ?? '') === $value)>{{ $label }}</option>@endforeach
+                                        </select>
+                                    </label>
+                                    <label class="check"><input type="checkbox" name="is_active" value="1" @checked($feed->is_active)> Lu par la collecte</label>
+                                    <div><button type="submit">Enregistrer ce flux</button></div>
+                                </form>
+                            @endforeach
+                            <form method="post" action="{{ route('admin.feeds.store', $item) }}" class="feed-form">
+                                @csrf
+                                <label for="new-feed-{{ $item->id }}">Ajouter un flux (podcast, vidéo, autre rubrique)
+                                    <input type="url" id="new-feed-{{ $item->id }}" name="url" required placeholder="https://…" inputmode="url">
+                                </label>
+                                <label for="new-format-{{ $item->id }}">Format par défaut
+                                    <select id="new-format-{{ $item->id }}" name="default_format">
+                                        @foreach ($formats as $value => $label)<option value="{{ $value }}">{{ $label }}</option>@endforeach
+                                    </select>
+                                </label>
+                                <div><button type="submit">Tester et ajouter</button></div>
+                            </form>
+                        </details>
+                    </div>
+                    <form method="post" action="{{ route('admin.follow-up.update', $item) }}">
+                        @csrf
+                        <label for="description-{{ $item->id }}">Présentation du média (publiée, 300 caractères au plus)
+                            <textarea id="description-{{ $item->id }}" name="description" maxlength="300">{{ $item->description }}</textarea>
+                        </label>
+                        <label for="newsletter-{{ $item->id }}">Inscription à son infolettre (adresse)
+                            <input type="url" id="newsletter-{{ $item->id }}" name="newsletter_url" value="{{ $item->newsletter_url }}" inputmode="url">
+                        </label>
+                        <label for="mastodon-{{ $item->id }}">Compte Mastodon (adresse)
+                            <input type="url" id="mastodon-{{ $item->id }}" name="mastodon_url" value="{{ $item->mastodon_url }}" inputmode="url" placeholder="https://instance/@compte">
+                        </label>
+                        <label for="logo-{{ $item->id }}">Logo (adresse d’une image JPEG, PNG, WebP ou GIF)
+                            <small id="logo-hint-{{ $item->id }}">Copié et allégé par l’instance dans les minutes qui suivent, puis affiché sur la fiche publique depuis l’instance : le site du média ne voit pas les visiteurs.</small>
+                            <input type="url" id="logo-{{ $item->id }}" name="logo_url" value="{{ $item->logo_url }}" inputmode="url" aria-describedby="logo-hint-{{ $item->id }}">
+                        </label>
+                        <label for="note-{{ $item->id }}">Note de l’équipe (non publiée)
+                            <small id="note-hint-{{ $item->id }}">Ne nommez personne : écrivez « la rédaction », « la personne chargée des partenariats »… (registre vie privée).</small>
+                            <textarea id="note-{{ $item->id }}" name="team_note" aria-describedby="note-hint-{{ $item->id }}">{{ old('team_note', $item->team_note) }}</textarea>
+                        </label>
+                        <label for="contact-{{ $item->id }}">Dernier contact avec le média
+                            <input type="date" id="contact-{{ $item->id }}" name="last_contacted_at" value="{{ $item->last_contacted_at?->format('Y-m-d') }}" max="{{ now()->format('Y-m-d') }}">
+                        </label>
+                        <label class="check"><input type="checkbox" name="exclude" value="1" @checked($item->follow_status === App\Enums\FollowStatus::Excluded)> Écarter ce média</label>
+                        <label for="excluded-{{ $item->id }}">Raison de l’écart (publiée sur la fiche)
+                            <textarea id="excluded-{{ $item->id }}" name="excluded_reason">{{ $item->excluded_reason }}</textarea>
+                        </label>
+                        <div><button type="submit">Enregistrer</button></div>
+                    </form>
+                </li>
+            @endforeach
+        </ol>
+    @endif
+@endsection

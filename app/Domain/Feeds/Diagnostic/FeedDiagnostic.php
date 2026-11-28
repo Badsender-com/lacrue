@@ -1,0 +1,289 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Domain\Feeds\Diagnostic;
+
+use App\Domain\Feeds\FeedObservation;
+use App\Enums\AuditStatus;
+use App\Enums\PaywallStatus;
+
+/**
+ * Diagnostic du flux d'un média (T29), sans base de données : ce qui marche, ce qui
+ * empêche de le reprendre, ce qu'il faudrait améliorer. Sert à la fiche publique du média
+ * (T31) et à la campagne de contact.
+ */
+final class FeedDiagnostic
+{
+    public const FEW_ITEMS = 5;
+
+    public const STALE_DAYS = 60;
+
+    /** Une catégorie « stable » revient sur au moins ce nombre d'articles du média. */
+    public const STABLE_CATEGORY_ARTICLES = 3;
+
+    public function diagnose(DiagnosticInput $in): Diagnostic
+    {
+        if (! $in->hasFeed) {
+            $criterion = new Criterion('feed', DiagnosticLevel::Blocking, 'missing');
+
+            return new Diagnostic(DiagnosticStatus::NotIncluded, $criterion, [$criterion]);
+        }
+
+        $obs = $in->observation;
+
+        // Flux lu mais vide : les critères article par article n'ont pas d'objet.
+        if ($obs !== null && $obs->items === 0) {
+            $criteria = [
+                $this->readable($in),
+                ...$this->inactive($in),
+                $this->alive($in),
+                $this->conditional($obs),
+                new Criterion('newsletter', $in->hasNewsletter ? DiagnosticLevel::Good : DiagnosticLevel::Info, $in->hasNewsletter ? 'ok' : 'none'),
+            ];
+
+            return $this->conclude($criteria);
+        }
+
+        $criteria = [
+            $this->readable($in),
+            ...$this->inactive($in),
+            $this->alive($in),
+            $obs === null ? $this->notObserved('depth') : $this->depth($obs),
+            $obs === null ? $this->notObserved('excerpt') : $this->excerpt($obs),
+            $obs === null ? $this->notObserved('categories') : $this->categories($obs, $in),
+            $obs === null ? $this->notObserved('image') : $this->image($obs),
+            $obs === null ? $this->notObserved('dates') : $this->dates($obs),
+            $obs === null ? $this->notObserved('guid') : $this->guid($obs),
+            $obs === null ? $this->notObserved('tracking') : $this->tracking($obs),
+            $this->paywall($in->mediaPaywall, $obs),
+            $obs === null ? $this->notObserved('conditional') : $this->conditional($obs),
+            new Criterion('newsletter', $in->hasNewsletter ? DiagnosticLevel::Good : DiagnosticLevel::Info, $in->hasNewsletter ? 'ok' : 'none'),
+        ];
+
+        return $this->conclude($criteria);
+    }
+
+    /** @param  list<Criterion>  $criteria */
+    private function conclude(array $criteria): Diagnostic
+    {
+        $blocking = array_values(array_filter($criteria, static fn (Criterion $c): bool => $c->level === DiagnosticLevel::Blocking));
+        if ($blocking !== []) {
+            return new Diagnostic(DiagnosticStatus::NotIncluded, $blocking[0], $criteria);
+        }
+
+        $improve = array_values(array_filter($criteria, static fn (Criterion $c): bool => $c->level === DiagnosticLevel::Improve));
+
+        return new Diagnostic(
+            $improve === [] ? DiagnosticStatus::Included : DiagnosticStatus::IncludedWithIssues,
+            $improve[0] ?? null,
+            $criteria,
+        );
+    }
+
+    /**
+     * Un flux désactivé n'est plus lu : ses articles ne peuvent plus entrer dans les lettres. Placé
+     * après la lisibilité, pour qu'un flux désactivé parce que cassé garde la panne comme raison.
+     *
+     * @return list<Criterion>
+     */
+    private function inactive(DiagnosticInput $in): array
+    {
+        return $in->isActive ? [] : [new Criterion('feed', DiagnosticLevel::Blocking, 'inactive')];
+    }
+
+    private function readable(DiagnosticInput $in): Criterion
+    {
+        // Un flux désactivé car cassé à l'audit reste en panne tant qu'une lecture n'a pas réussi.
+        $brokenAtAudit = ! $in->isActive && $in->auditStatus === AuditStatus::Broken
+            && ($in->consecutiveErrors > 0 || $in->lastFetchedAt === null);
+        $broken = $in->consecutiveErrors >= max($in->errorThreshold, 1) || $brokenAtAudit;
+
+        if ($broken) {
+            return new Criterion('readable', DiagnosticLevel::Blocking, $this->errorCause($in->lastError, $in->lastHttpStatus), [
+                'errors' => $in->consecutiveErrors,
+                'status' => $in->lastHttpStatus ?? 0,
+            ]);
+        }
+        if ($in->consecutiveErrors > 0) {
+            return new Criterion('readable', DiagnosticLevel::Improve, 'intermittent', ['errors' => $in->consecutiveErrors]);
+        }
+        if ($in->lastFetchedAt === null) {
+            return new Criterion('readable', DiagnosticLevel::Info, 'not_read');
+        }
+
+        return new Criterion('readable', DiagnosticLevel::Good, 'ok');
+    }
+
+    /** Cause d'une panne, d'après le dernier message d'erreur de la collecte. */
+    private function errorCause(?string $error, ?int $status): string
+    {
+        $error = (string) $error;
+
+        return match (true) {
+            str_contains($error, 'HTML') => 'html_page',
+            in_array($status, [404, 410], true) || str_contains($error, 'HTTP 404') || str_contains($error, 'HTTP 410') => 'not_found',
+            str_contains($error, 'Flux vide') => 'empty_body',
+            str_contains($error, 'XML') || str_contains($error, 'illisible') => 'invalid_xml',
+            in_array($status, [401, 403], true) => 'forbidden',
+            str_contains($error, 'Connexion impossible') || ($status !== null && $status >= 500) => 'unreachable',
+            default => 'other',
+        };
+    }
+
+    private function alive(DiagnosticInput $in): Criterion
+    {
+        if ($in->lastPublishedAt === null) {
+            if ($in->observation !== null && $in->observation->items === 0) {
+                return new Criterion('alive', DiagnosticLevel::Blocking, 'empty');
+            }
+
+            return new Criterion('alive', DiagnosticLevel::Info, 'unknown');
+        }
+
+        $days = intdiv(max(0, $in->now->getTimestamp() - $in->lastPublishedAt->getTimestamp()), 86400);
+        $params = ['days' => $days, 'last' => $in->lastPublishedAt->format('d/m/Y'), 'count' => $in->articlesLast30Days];
+
+        return match (true) {
+            $days > $in->silentAfterDays => new Criterion('alive', DiagnosticLevel::Blocking, 'silent', $params),
+            $days > self::STALE_DAYS => new Criterion('alive', DiagnosticLevel::Improve, 'slow', $params),
+            default => new Criterion('alive', DiagnosticLevel::Good, 'ok', $params),
+        };
+    }
+
+    private function depth(FeedObservation $obs): Criterion
+    {
+        return match (true) {
+            $obs->items === 0 => new Criterion('depth', DiagnosticLevel::Blocking, 'none'),
+            $obs->items <= self::FEW_ITEMS => new Criterion('depth', DiagnosticLevel::Improve, 'few', ['items' => $obs->items]),
+            default => new Criterion('depth', DiagnosticLevel::Good, 'ok', ['items' => $obs->items]),
+        };
+    }
+
+    private function excerpt(FeedObservation $obs): Criterion
+    {
+        $params = ['items' => $obs->items, 'empty' => $obs->emptyExcerpts, 'full' => $obs->fullTexts];
+
+        return match (true) {
+            $obs->items === 0 => $this->notObserved('excerpt'),
+            $this->share($obs->emptyExcerpts, $obs->items) >= 50 => new Criterion('excerpt', DiagnosticLevel::Improve, 'empty', $params),
+            // Le texte intégral dans le flux est un choix du média : nous n'en reprenons que 200 caractères.
+            $this->share($obs->fullTexts, $obs->items) >= 50 => new Criterion('excerpt', DiagnosticLevel::Info, 'full_text', $params),
+            default => new Criterion('excerpt', DiagnosticLevel::Good, 'ok', $params),
+        };
+    }
+
+    /**
+     * Ce qui compte, c'est l'usage réel : la part des articles récents rangés grâce à une catégorie
+     * validée. La présence de catégories ne suffit pas. Une catégorie stable que nous n'avons pas
+     * encore relue est notre retard, pas un défaut du média : ce cas n'est pas noté (QualityScore).
+     */
+    private function categories(FeedObservation $obs, DiagnosticInput $in): Criterion
+    {
+        $share = $this->share($obs->withCategories, $obs->items);
+        $params = [
+            'items' => $obs->items,
+            'with' => $obs->withCategories,
+            'share' => $share,
+            'distinct' => $obs->distinctCategories,
+            'classified' => $in->categoryClassifiedShare ?? 0,
+            'stable' => $in->categoryStableShare ?? 0,
+        ];
+
+        return match (true) {
+            $obs->items === 0 => $this->notObserved('categories'),
+            $obs->withCategories === 0 => new Criterion('categories', DiagnosticLevel::Improve, 'none', $params),
+            $share < 50 => new Criterion('categories', DiagnosticLevel::Improve, 'partial', $params),
+            // Pas d'article à catégorie ces 30 jours : rien pour juger de l'usage.
+            $in->categoryStableShare === null => new Criterion('categories', DiagnosticLevel::Info, 'no_recent', $params),
+            $in->categoryStableShare < 50 => new Criterion('categories', DiagnosticLevel::Improve, 'scattered', $params),
+            ($in->categoryClassifiedShare ?? 0) >= 50 => new Criterion('categories', DiagnosticLevel::Good, 'ok', $params),
+            ($in->categoryReviewedShare ?? 0) < 50 => new Criterion('categories', DiagnosticLevel::Info, 'pending_review', $params),
+            default => new Criterion('categories', DiagnosticLevel::Improve, 'unmatched', $params),
+        };
+    }
+
+    private function image(FeedObservation $obs): Criterion
+    {
+        $share = $this->share($obs->withImage, $obs->items);
+        $params = ['items' => $obs->items, 'with' => $obs->withImage, 'share' => $share];
+
+        return match (true) {
+            $obs->items === 0 => $this->notObserved('image'),
+            // Une image est un plus, pas une condition : à savoir, sans juger.
+            $obs->withImage === 0 => new Criterion('image', DiagnosticLevel::Info, 'none', $params),
+            $share < 30 => new Criterion('image', DiagnosticLevel::Info, 'rare', $params),
+            default => new Criterion('image', DiagnosticLevel::Good, 'ok', $params),
+        };
+    }
+
+    private function dates(FeedObservation $obs): Criterion
+    {
+        $params = ['missing' => $obs->missingDates, 'future' => $obs->futureDates, 'unordered' => $obs->outOfOrder, 'same' => $obs->largestSameDate, 'items' => $obs->items];
+
+        return match (true) {
+            $obs->items === 0 => $this->notObserved('dates'),
+            $obs->missingDates > 0 => new Criterion('dates', DiagnosticLevel::Improve, 'missing', $params),
+            $obs->futureDates > 0 => new Criterion('dates', DiagnosticLevel::Improve, 'future', $params),
+            $obs->largestSameDate >= 3 => new Criterion('dates', DiagnosticLevel::Improve, 'grouped', $params),
+            $obs->outOfOrder > 0 => new Criterion('dates', DiagnosticLevel::Improve, 'unordered', $params),
+            default => new Criterion('dates', DiagnosticLevel::Good, 'ok', $params),
+        };
+    }
+
+    private function guid(FeedObservation $obs): Criterion
+    {
+        $params = ['items' => $obs->items, 'with' => $obs->withGuid, 'without' => $obs->items - $obs->withGuid];
+
+        return match (true) {
+            $obs->items === 0 => $this->notObserved('guid'),
+            $obs->withGuid < $obs->items => new Criterion('guid', DiagnosticLevel::Improve, 'missing', $params),
+            default => new Criterion('guid', DiagnosticLevel::Good, 'ok', $params),
+        };
+    }
+
+    private function tracking(FeedObservation $obs): Criterion
+    {
+        return $obs->trackingLinks > 0
+            ? new Criterion('tracking', DiagnosticLevel::Improve, 'present', ['count' => $obs->trackingLinks, 'items' => $obs->items])
+            : new Criterion('tracking', DiagnosticLevel::Good, 'ok');
+    }
+
+    /**
+     * Contenu payant : pour un média mixte, chaque article devrait dire s'il est réservé aux
+     * abonnés ou en accès libre ; c'est ce qui permet de respecter le choix des lecteurs qui
+     * écartent les contenus payants.
+     */
+    private function paywall(?PaywallStatus $status, ?FeedObservation $obs): Criterion
+    {
+        $paid = $obs === null ? 0 : $obs->paywallMarked;
+        $free = $obs === null ? 0 : $obs->freeMarked;
+        $params = ['paid' => $paid, 'free' => $free, 'items' => $obs === null ? 0 : $obs->items];
+
+        return match (true) {
+            $status === PaywallStatus::Free => new Criterion('paywall', DiagnosticLevel::Good, 'free_media'),
+            $obs === null => $this->notObserved('paywall'),
+            $paid + $free > 0 => new Criterion('paywall', DiagnosticLevel::Good, 'marked', $params),
+            $status === PaywallStatus::Mixed => new Criterion('paywall', DiagnosticLevel::Improve, 'mixed_unmarked', $params),
+            $status === PaywallStatus::Paid => new Criterion('paywall', DiagnosticLevel::Info, 'paid_media', $params),
+            default => new Criterion('paywall', DiagnosticLevel::Info, 'unknown', $params),
+        };
+    }
+
+    private function conditional(FeedObservation $obs): Criterion
+    {
+        return $obs->hasEtag || $obs->hasLastModified
+            ? new Criterion('conditional', DiagnosticLevel::Good, 'ok')
+            : new Criterion('conditional', DiagnosticLevel::Improve, 'none');
+    }
+
+    private function notObserved(string $key): Criterion
+    {
+        return new Criterion($key, DiagnosticLevel::Info, 'not_observed');
+    }
+
+    private function share(int $part, int $total): int
+    {
+        return $total === 0 ? 0 : (int) round(100 * $part / $total);
+    }
+}

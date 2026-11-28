@@ -1,0 +1,91 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Models;
+
+use App\Enums\FollowStatus;
+use App\Enums\PaywallStatus;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Carbon;
+
+/**
+ * Un média de la liste (relevé Communivers pour l'instance La Crue).
+ *
+ * @property bool $has_newsletter
+ * @property PaywallStatus|null $paywall_status
+ * @property bool $is_active
+ * @property FollowStatus|null $follow_status
+ * @property Carbon|null $follow_updated_at
+ * @property Carbon|null $last_contacted_at
+ */
+class Media extends Model
+{
+    protected $table = 'media';
+
+    protected $guarded = ['id'];
+
+    /**
+     * @return array<string, string>
+     */
+    protected function casts(): array
+    {
+        return [
+            'has_newsletter' => 'boolean',
+            'paywall_status' => PaywallStatus::class,
+            'is_active' => 'boolean',
+            'follow_status' => FollowStatus::class,
+            'follow_updated_at' => 'datetime',
+            'last_contacted_at' => 'date',
+        ];
+    }
+
+    /**
+     * @return HasMany<MediaTheme, $this>
+     */
+    public function themes(): HasMany
+    {
+        return $this->hasMany(MediaTheme::class);
+    }
+
+    /**
+     * @return HasMany<Feed, $this>
+     */
+    public function feeds(): HasMany
+    {
+        return $this->hasMany(Feed::class);
+    }
+
+    /**
+     * @return HasMany<Article, $this>
+     */
+    public function articles(): HasMany
+    {
+        return $this->hasMany(Article::class);
+    }
+
+    /**
+     * @return HasMany<CategoryMapping, $this>
+     */
+    public function categoryMappings(): HasMany
+    {
+        return $this->hasMany(CategoryMapping::class);
+    }
+
+    /**
+     * @return HasMany<MediaExposure, $this>
+     */
+    public function exposures(): HasMany
+    {
+        return $this->hasMany(MediaExposure::class);
+    }
+
+    /**
+     * @return HasMany<ClickCount, $this>
+     */
+    public function clickCounts(): HasMany
+    {
+        return $this->hasMany(ClickCount::class);
+    }
+}

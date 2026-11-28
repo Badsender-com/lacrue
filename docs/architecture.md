@@ -1,0 +1,248 @@
+# Analyse technique
+
+## Vue d'ensemble
+
+Une seule application PHP qui fait tout : collecte des flux, classement, inscription et préférences, composition et envoi, comptage des clics. Une base SQLite. Un cron qui tourne toutes les minutes. Un SMTP au choix de l'hébergeur.
+
+```
+            ┌────────────┐   toutes les minutes   ┌──────────────┐
+  flux RSS ─┤  Collecte  ├───────────────────────►│   Articles   │
+            └────────────┘                        └──────┬───────┘
+                                                         │ classement (listes de mots)
+                                                         ▼
+  lecteur ──► Inscription / préférences ──► Abonnés   Articles classés
+                                              │          │
+                                              ▼          ▼
+                                     ┌─────────────────────────┐
+                                     │  Composition (par heure │
+                                     │  d'envoi, par abonné)   │
+                                     └───────────┬─────────────┘
+                                                 ▼
+                                      File d'envoi ──► SMTP
+                                                 │
+                       clic ──► /r/{lien} ──► compteur média/jour ──► site du média
+```
+
+## Choix du socle
+
+Décisions détaillées dans `docs/decisions/`.
+
+- **PHP 8.3 ou plus** (choix de l'équipe : s'héberge partout, y compris sur un mutualisé).
+- **Laravel** comme cadre (ADR 002). Il apporte d'origine tout ce dont le POC a besoin : migrations, planificateur (une seule ligne de cron), files d'attente sur la base de données (pas de Redis), envoi d'emails par Symfony Mailer, gabarits Blade, protection CSRF, limitation de débit, URL signées. Ça évite de réécrire de la plomberie. Contrepartie : un cadre plus lourd qu'un micro-framework, mais qui tourne sans problème sur un petit serveur.
+- **SQLite** par défaut, PostgreSQL ou MySQL en option. Rien dans le code ne doit dépendre d'une fonction propre à SQLite.
+- **Lecture des flux** : client HTTP de Laravel (Guzzle) pour les requêtes conditionnelles, puis **SimplePie** pour lire RSS et Atom (catégories multiples, `media:`, fichiers joints, dates).
+- **Aucun service externe obligatoire**, aucune dépendance Node en production. Le CSS est intégré en ligne dans l'email au moment du rendu (`tijsverkoyen/css-to-inline-styles`, déjà présent avec Laravel).
+- **Installation** : un `docker compose up` (image PHP + cron + SQLite dans un volume), ou à la main : `composer install`, `php artisan migrate --seed`, une ligne de cron. L'instance La Crue tourne sur Clever Cloud avec PostgreSQL (ADR 005).
+
+## Organisation du code
+
+```
+app/
+  Domain/
+    Feeds/          collecte : FeedFetcher, FeedParser, ArticleNormalizer
+    Classification/ Normalizer, DictionaryMatcher, CategoryMapper, PlaceMatcher, Classifier
+    Selection/      DiversityPicker, EditionComposer
+    Mail/           EditionMailable, LetterTexts, LinkRewriter
+    Subscribers/    SubscriptionService, PreferenceTokens
+  Console/Commands/ lacrue:fetch, lacrue:classify, lacrue:send-due, lacrue:reconfirmations, lacrue:import-medias, lacrue:preview
+  Http/Controllers/ SubscribeController, PreferencesController, RedirectController, UnsubscribeController
+config/lacrue.php  configuration de l'instance (nom, thèmes, territoires, identité, domaine d'envoi)
+data/                  fichiers de départ issus de l'audit (médias, dictionnaire, correspondances)
+resources/views/mail/  gabarit email (HTML + texte)
+```
+
+La logique métier vit dans `app/Domain`, sans dépendre des contrôleurs : elle doit se tester seule.
+
+## Modèle de données
+
+| Table | Rôle | Champs principaux |
+|---|---|---|
+| `media` | un média de la liste | slug, nom, site, pays, région, réseau, url_inscription_infolettre, a_infolettre, statut_payant (gratuit, mixte, payant), logo, actif |
+| `media_themes` | thèmes par défaut | media_id, theme (slug), rang |
+| `feeds` | un flux d'un média | media_id, url, format, intervalle_min, prochaine_lecture, etag, last_modified, dernier_statut, erreurs_consecutives, derniere_publication |
+| `feed_fetches` | journal des lectures | feed_id, date, statut_http, duree_ms, nb_articles, nb_nouveaux, erreur |
+| `articles` | un article collecté | media_id, feed_id, guid, url (nettoyée), titre, extrait (nettoyé, coupé), image_url, format (article, podcast, video), date_publication (déclarée), premiere_vue, payant (oui, non, inconnu), enquete (booléen), langue |
+| `article_categories` | catégories brutes | article_id, valeur, valeur_normalisee |
+| `article_themes` | résultat du classement | article_id, theme, source (defaut_media, categorie, mots, lieu), poids |
+| `article_places` | régions rattachées | article_id, region |
+| `category_mappings` | correspondance par média | media_id, valeur_normalisee, theme (ou null si ignorée), statut (propose, valide, rejete), nb_articles, valide_par, valide_le |
+| `subscribers` | un abonné | email, statut (en_attente, actif, pause, desinscrit), cle_preferences, inscrit_le, confirme_le (ADR 007), ip_inscription (purgée après N jours), consentement_clics, derniere_reconfirmation |
+| `subscriber_preferences` | réglages | subscriber_id, rythme, heures (JSON, heure locale du lecteur), jour_hebdo, fuseau (identifiant IANA, ADR 022), themes (JSON ordonné), pays (JSON), regions (JSON), formats (JSON), seulement_enquetes, exclure_payants, medias_locaux_ailleurs, volume_max |
+| `subscriber_media` | médias suivis ou exclus | subscriber_id, media_id, mode (prioritaire, exclu) |
+| `editions` | un envoi composé | subscriber_id, prevu_le, periode_debut, periode_fin, statut (compose, envoye, vide, erreur), objet, nb_articles, nb_medias |
+| `edition_items` | contenu d'un envoi | edition_id, article_id, rubrique, position |
+| `media_exposure` | pour la rotation | media_id, theme, date_edition (sert à faire passer en premier les médias absents) |
+| `links` | liens de redirection | code (court, aléatoire), url_cible, media_id ; un code par article et par jour, partagé entre tous les abonnés |
+| `click_counts` | mesure anonyme | media_id, date, nb_clics, nb_clics_inscription |
+| `media_monthly_stats` | rapport mensuel aux médias (T38, ADR 020) | media_id, mois, nb_lettres (lettres envoyées où le média est paru, comptées à l'envoi) |
+| `project_messages` | mot de La Crue | texte, publie_le, actif |
+| `project_message_deliveries` | une seule fois par abonné | message_id, subscriber_id |
+
+### Noms dans le code
+
+Les migrations (`database/migrations/2026_11_21_*`) et les modèles (`app/Models`) traduisent ce tableau en anglais. Les valeurs à choix fermé sont des enums PHP (`app/Enums`), stockées en texte (pas de type `enum` propre à un moteur).
+
+| Ici | Dans le code |
+|---|---|
+| `media` (modèle `Media`) | slug, name, website_url, country, region, network, has_newsletter, newsletter_url, paywall_status (`free`, `mixed`, `paid`), logo_url, is_active |
+| `media_themes` | media_id, theme, rank |
+| `feeds` | media_id, url, format, cms, default_format, audit_status (`ok`, `broken`, `dormant`), is_active, interval_minutes, fetch_pace (`loss`, `busy`, `steady`, `calm`), slower_reads, next_fetch_at, last_fetched_at, etag, last_modified, last_http_status, consecutive_errors, last_published_at |
+| `feed_fetches` | feed_id, fetched_at, http_status, duration_ms, items_count, new_items_count, error |
+| `articles` | media_id, feed_id, guid, url, title, excerpt, image_url, format (`article`, `video`, `podcast`, `magazine`), published_at, first_seen_at, paywalled (`yes`, `no`, `unknown`), is_investigation, language |
+| `article_categories` | article_id, value, normalized_value, origin (`feed` : lue dans le flux ; `url` : rubrique de l'adresse, ADR 023) |
+| `article_themes` | article_id, theme, source (`media_default`, `category`, `keywords`, `place`), weight |
+| `article_places` | article_id, region |
+| `category_mappings` | media_id, value, normalized_value, theme, status (`proposed`, `validated`, `rejected`), articles_count, validated_by, validated_at |
+| `subscribers` | email, status (`pending`, `active` ; `pending` par défaut, ADR 007 ; `paused` et `unsubscribed` existent dans l'énumération mais ne sont plus écrits : la pause passe par `paused_until`, la désinscription efface l'abonné), preferences_key, subscribed_at, confirmed_at, signup_ip (non rempli : ADR 009), clicks_consent, paused_until, last_reconfirmed_at, reconfirmation_asked_at (première lettre avec le bandeau « Vous lisez toujours ? »), reconfirmation_paused_at (pause faute de réponse, distincte de `paused_until`) : T36, ADR 018 ; welcome_steps_sent (encarts du programme de bienvenue déjà envoyés) |
+| `delivery_stats` | day (heure de Paris), hard_bounces, soft_bounces, complaints, sender_side, erased : compteurs globaux des rebonds et plaintes, rien d'individuel (T35) |
+| `subscriber_soft_bounces` | subscriber_id, day : jours de refus passager d'un abonné, effacés au-delà de 30 jours et avec lui (T35) |
+| `signup_stats` | day (heure de Paris), signups (lettres de bienvenue envoyées), confirmed, expired, welcome_unsubscribes, reconfirmed, reconfirm_paused, reconfirm_erased : compteurs globaux, rien d'individuel (ADR 007, T20, T36) |
+| `subscriber_preferences` | subscriber_id, frequency (`daily`, `twice_daily`, `weekly`), send_times, weekly_day (1 = lundi), timezone (IANA, fuseau de l'instance par défaut, T41), themes, countries, regions, formats, investigations_only, exclude_paywalled, other_local_media, max_items |
+| `subscriber_media` | subscriber_id, media_id, mode (`priority`, `excluded`) |
+| `editions` | subscriber_id, scheduled_for, period_start, period_end, status (`composed`, `sent`, `empty`, `failed`), subject, items_count, media_count |
+| `edition_items` | edition_id, article_id, section, position |
+| `media_exposures` | media_id, theme, edition_date |
+| `links` | code, kind (`article`, `newsletter`), media_id, article_id, valid_on, target_url |
+| `click_counts` | media_id, date, clicks, newsletter_clicks |
+| `media_monthly_stats` | media_id, month (« AAAA-MM », heure de Paris), letters : tenu à l'envoi, survit à l'effacement des éditions, rien d'individuel (T38, ADR 020) |
+| `project_messages` | body, published_at, is_active |
+| `project_message_deliveries` | project_message_id, subscriber_id, delivered_at |
+| `image_copies` | hash (SHA-256 de l'adresse d'origine, clé), source_url, mime_type, width, height, size, content (octets en base64), attempts, failure, attempted_at, last_used_at : copies allégées des images de tête et des logos, rien sur les abonnés (T39, ADR 019) |
+
+Colonnes ajoutées en T03 par rapport au tableau du haut : `feeds.cms`, `default_format` (flux marqué podcast ou vidéo), `audit_status` et `is_active` (flux cassés ou en sommeil, T04), `last_fetched_at` (page d'état, T08) ; `category_mappings.value` (valeur affichée à la validation) ; `subscribers.paused_until` (pause, T21) ; `links.kind`, `article_id` et `valid_on` (un code par article et par jour, clics d'inscription à part).
+
+Points d'attention :
+
+- `media_exposures` garde une ligne par média, thème et date d'édition. La rotation ne lit que les dates **strictement antérieures** à l'édition en cours : sinon le premier abonné composé changerait l'ordre des suivants, et deux lecteurs aux mêmes réglages n'auraient plus la même sélection.
+- `editions(subscriber_id, scheduled_for)` est unique : relancer `lacrue:send-due` ne crée pas de second envoi.
+- Supprimer un abonné supprime en cascade ses réglages, ses médias, ses éditions et leurs éléments, et la trace des mots de La Crue reçus. Les liens et les compteurs de clics n'en dépendent pas.
+
+- `articles.guid` + `media_id` en clé unique. À défaut de guid, l'url nettoyée.
+- `premiere_vue` sert au tri et aux périodes d'envoi, parce que les dates des flux ne sont pas fiables (dates dans le futur, ordre faux, imports groupés vus à l'audit).
+- `links` ne contient jamais d'identifiant d'abonné. C'est une contrainte du concept, pas une optimisation.
+- `subscribers.cle_preferences` : jeton aléatoire long, qui donne accès au centre de préférences sans mot de passe. Les liens de désinscription utilisent une URL signée.
+
+## Collecte
+
+Commande `lacrue:fetch`, lancée chaque minute par le planificateur. Elle lit les flux dont `prochaine_lecture` est passée.
+
+1. Requête GET avec `If-None-Match` / `If-Modified-Since` si on a un ETag ou un Last-Modified. User-agent qui nomme le projet et donne une adresse de contact (`LaCrue/0.1 (+https://lacrue.media; contact@lacrue.media)`, réglable dans `config/lacrue.php`). Délai maximum 20 s, redirections suivies (5 au plus), corps limité à 10 Mo. Classe `FeedFetcher`.
+2. Réponse 304 : rien à faire. Erreur : `erreurs_consecutives` + 1 ; au-delà d'un seuil, le flux est signalé dans l'administration. Une réponse en erreur qui porte un en-tête `Retry-After` (429, 503) donne l'attente demandée par le serveur.
+3. Lecture avec SimplePie (`FeedParser`), sans découverte automatique ni tri par date : l'ordre du flux est gardé. Une page HTML, un corps vide ou un XML cassé donnent une erreur propre (`InvalidFeedException`). Les textes sortent en HTML (entités, « & » en « &amp; ») et sont décodés au nettoyage. Pour chaque item : guid, lien, titre, dates, catégories (`category`, `dc:subject`, `term` Atom), extrait, contenu, image (`media:content`, `media:thumbnail`, enclosure image, première image du contenu), fichier joint audio ou vidéo.
+4. Normalisation (`ArticleNormalizer`) : décodage des entités HTML en deux passes (entités numériques et doubles encodages vus pendant l'audit), suppression des balises, des « Lire la suite », « The post … appeared first on … », « L'article … est apparu en premier sur … », de la signature du média et des rubriques et mots-clés ajoutés par SPIP, coupe à 200 caractères sur une fin de mot avec « … ». L'extrait vient de la description, à défaut du contenu ; s'il ne reste rien (ou seulement le titre), l'article n'a pas d'extrait et la lettre montre le titre seul. Retrait des paramètres `utm_*`, `fbclid`, `xtor`, `at_*` et autres paramètres de suivi des liens. Sans guid, l'adresse nettoyée sert de clé.
+5. Insertion des nouveaux articles avec `premiere_vue = maintenant`, puis classement (étape suivante) dans la foulée.
+6. Relève adaptative (T40, ADR 021), calcul pur dans `FetchInterval`, réglages dans `FetchPolicy` (`fetch.interval` de `config/lacrue.php`) :
+   - **paliers** : 15 min, 30 min, 1 h, 2 h, 4 h, 6 h, 12 h (24 h possible), seuls ceux compris entre la borne basse (15 min, jamais sous 5 min) et la borne haute (12 h) servent ;
+   - **palier cible** : sur les articles du flux collectés pendant les 7 derniers jours (`history_days`), avec pour chacun sa date de publication, ou son heure de collecte si la date manque ou tombe plus d'une heure après (`FetchInterval::moment`), on compte le plus grand nombre d'articles parus dans une même fenêtre de la durée de chaque palier ; le palier cible est le plus long pour lequel ce nombre ne dépasse pas la moitié des articles que le flux affiche. Une rafale (articles parus dans la durée du plus petit palier) relève ce plafond : lire plus souvent ne la verrait pas mieux. Flux vide ou sans historique : la borne haute ;
+   - **perte** : quand aucun article d'une lecture complète n'était déjà connu, on va droit au palier cible, et au moins un palier plus bas (`fetch_pace = loss`) ;
+   - **plus souvent** : palier cible plus court, ou plus de la moitié du flux renouvelée depuis la lecture précédente : un palier plus bas par lecture (`busy`). Première lecture d'un flux : droit au palier cible s'il est plus court que l'intervalle de départ (`initial_minutes`, 6 h) ;
+   - **moins souvent** (hystérésis) : seulement après 3 lectures de suite dont le palier cible est plus long (`slower_after_reads`, compteur `feeds.slower_reads`), et d'un seul palier (`calm`) ;
+   - un 304 compte comme une lecture : le rythme se lit dans l'historique, la taille du flux dans la dernière lecture complète (`feeds.observation`) ;
+   - **erreurs** : l'intervalle normal ne bouge pas, seule la prochaine lecture est repoussée : l'attente double à chaque échec, jusqu'à 6 h (`error_max_minutes`, ou l'intervalle normal s'il est plus long) ; un `Retry-After` est respecté jusqu'à 24 h (`retry_after_max_minutes`). Les éléments `ttl` et `sy:updatePeriod` des flux ne sont pas lus.
+   La migration T40 garde l'intervalle des flux existants, ramené au palier le plus proche, et leur prochaine lecture. L'intervalle et son état sont affichés dans `/admin/flux` et l'outil MCP `feed-health` ; « La règle » donne les bornes, les paliers et les seuils lus dans la configuration. Chaque lecture est journalisée dans `feed_fetches`.
+
+L'audit (`docs/audit-flux.md`) montre que 170 flux sur 177 se contentent d'une lecture toutes les 6 heures. La charge est donc minime ; la relève adaptative espace encore les flux lents (jusqu'à 12 h) et ne rapproche que les flux rapides.
+
+## Classement
+
+`Classifier::classify(Article)`, pur et testable, sans base de données dans le cœur de l'algorithme.
+
+1. **Normalisation** de chaque valeur : minuscules, sans accents, ponctuation remplacée par des espaces.
+2. **Bruit** : les valeurs de la liste `bruit` (« non classe », « a la une »…) sont ignorées, ainsi que celles qui répondent à un motif de `bruit_motifs` (expressions régulières sur la valeur normalisée) : dates d'édition, numéros, codes de mise en page, des rubriques qui changent à chaque numéro ou chaque jour et ne demandent donc pas de relecture.
+3. **Catégories et rubriques d'adresse** (ADR 023) : à la collecte, les segments de l'adresse placés avant le dernier (`UrlSections` : quatre au plus, sans les dates, les numéros ni les segments de moins de 3 caractères) sont enregistrés à côté des catégories du flux, avec leur origine (`article_categories.origin` : `feed` ou `url`) et écrits « /monde/ ». Chaque valeur passe par `category_mappings` du média. Valeur validée : thème retenu. Valeur inconnue : on la crée avec le statut `propose` et le thème suggéré par le dictionnaire, pour la relecture humaine. Seules les valeurs validées comptent pour le classement.
+4. **Mots du titre, de l'extrait et du dernier segment de l'adresse**, lus même quand une catégorie est validée (ADR 024 et 025) : le dictionnaire (`data/dictionnaire.json`) compare des racines aux mots normalisés. Une racine de 3 lettres ou moins doit correspondre à un mot entier (sinon « art » attrape « article »). De l'adresse, on ne lit que le dernier segment du chemin, celui qui reprend le titre : ni le nom de domaine, ni les rubriques.
+5. **Thème par défaut** du média, seulement si ni les catégories ni les mots n'ont donné de thème (source `defaut_media`).
+6. **Lieux**, à part des thèmes : un dictionnaire de lieux (régions, départements, grandes villes) rattache l'article à une ou plusieurs régions. Pour un média local, sa région est toujours ajoutée.
+7. **Genres et formats** : `enquete` si le titre, les catégories ou l'adresse correspondent au genre enquête ; format podcast ou vidéo si un fichier joint audio ou vidéo est présent, si le flux est marqué podcast dans la liste, ou si une catégorie ou un segment d'adresse le dit (« podcast », « émission », « vidéo »).
+8. **Payant** : statut du média (`payant` → oui, `gratuit` → non, `mixte` → selon les marqueurs du flux, sinon inconnu).
+
+Catégories validées et mots s'additionnent, deux thèmes au plus (`Classifier::MAX_THEMES`, ADR 024, qui révise l'ADR 017) : d'abord les thèmes que donnent les deux sources, puis ceux des mots (le plus de racines reconnues d'abord ; celles du titre et celles de l'extrait sont comptées chacune, ADR 025), puis ceux des catégories ; à égalité, l'ordre alphabétique des identifiants. Le thème du média ne sert que si ni catégorie ni mot ne range l'article. Une catégorie ignorée ne compte pas. C'est la composition qui place l'article dans une seule rubrique. Un thème donné par les deux sources a deux lignes. Chaque thème est enregistré avec sa source et un poids (catégorie 3, mots 2, thème du média 1). Le cœur (`Classifier`) est pur ; `ArticleClassifier` lit la base, écrit le résultat et crée les correspondances proposées. Le classement est appelé à la collecte ; `lacrue:classify` classe les articles jamais classés, `--all` reclasse tout.
+
+Le dictionnaire est un fichier de données, pas du code. L'enrichissement par une analyse IA ponctuelle se fait hors du logiciel, et produit une nouvelle version de ce fichier, relue par un humain.
+
+## Diagnostic des flux
+
+`FeedObserver` mesure chaque lecture complète d'un flux (articles sans résumé, texte intégral, catégories, images, dates, identifiants, liens avec paramètres de suivi, marqueurs payants et d'accès libre, en-têtes ETag et Last-Modified) et l'enregistre dans `feeds.observation`. `FeedDiagnostic` (pur) en tire une liste de critères « bon », « à améliorer », « bloquant » ou « à savoir », et un statut : repris, repris avec des points à améliorer, pas encore repris. Les textes (constat et conseil) sont dans `lang/fr/diagnostic.php`, pour être relus et adaptés par chaque instance. Sert à la fiche publique de chaque média (T31) et à la campagne de contact.
+
+Le critère « Rubriques et catégories » juge l'usage réel, pas la seule présence : sur les articles des 30 derniers jours du flux, il faut qu'au moins la moitié de ceux qui portent une catégorie en aient une stable (vue sur au moins trois articles du média, `FeedDiagnostic::STABLE_CATEGORY_ARTICLES`), sinon les mots-clés sont « éparpillés » ; il est « bon » quand au moins la moitié des articles sont rangés grâce à une catégorie validée. Des catégories stables que l'équipe n'a pas encore relues ne comptent pas dans le score (`QualityScore::UNSCORED_OUTCOMES`) : ce retard est le nôtre, pas un défaut du média.
+
+Un média qui a plusieurs flux (articles, podcast, vidéo) : `MediaDiagnostic` diagnostique chaque flux à part (les articles des 30 derniers jours sont comptés par flux) et donne au média le diagnostic de son meilleur flux actif, d'après le statut puis le score ; sans flux actif, on regarde ses flux désactivés. Un média est donc repris dès qu'un de ses flux marche, et le choix ne dépend pas de l'ordre de la base (flux pris dans l'ordre d'ajout à qualité égale). La fiche publique montre un diagnostic par flux, un relevé technique en texte brut à copier (`FeedReport` : les chiffres de la dernière lecture, sans interprétation) et les correspondances de catégories du média (validées, ignorées, en attente ; sans le nom de qui les a décidées).
+
+## Pages publiques
+
+`/medias` et `/medias/{slug}` (T31) : une liste alphabétique des médias repris (et, sur demande, de ceux pas encore repris, avec leur raison), chacun avec ses étiquettes (trois premiers thèmes, formats déduits des articles des 90 derniers jours, région, pays hors France, statut payant) et ses liens pour le suivre (site, infolettre, flux RSS principal, flux du podcast s'il est distinct, Mastodon ; adresses http ou https seulement) ; recherche par nom et filtres lus dans l'adresse (GET, `App\Domain\Media\DirectoryFilters`), appliqués par le serveur puis à la volée par un script en ligne quand JavaScript est là ; fiche de chaque média avec tous ses flux actifs (bouton « Copier » pour chaque adresse), le diagnostic de chaque flux, son relevé technique et ses correspondances de catégories. Ces pages publiques passent sans session ni cookie (middlewares de session, de cookies et anti-falsification retirés), sans ressource extérieure ni mesure d'audience. Gabarit `resources/views/public/layout.blade.php`, repris par l'inscription et le centre de préférences.
+
+## Composition
+
+Commande `lacrue:send-due`, chaque minute. Elle prend les abonnés actifs et confirmés (ADR 007) dont une heure d'envoi tombe dans la minute écoulée, lue dans le fuseau de l'abonné (T41, ADR 022 : `SendSlots`, `SendPlan` ; jamais plus de lettres par jour local que le rythme n'en prévoit ; le jour d'un changement de fuseau ou d'heure, l'heure du jour déjà passée part si la journée n'a rien reçu), et pour chacun :
+
+1. **Fenêtre de fraîcheur** (ADR 008) : articles dont la date effective (publication, à défaut collecte) date de moins de 3 jours (10 pour l'hebdomadaire). À la première lecture d'un flux, ses archives gardent leur date de publication comme date de collecte.
+2. **Candidats** : articles de la période (par `premiere_vue`) qui passent ses filtres : thèmes, pays, régions, formats, seulement enquêtes, payants exclus, médias exclus.
+3. **Rubriques** : une par thème choisi, plus une par région choisie. Un article va dans la première rubrique, dans l'ordre du lecteur, où il a sa place.
+4. **Répartition du volume** : `volume_max` réparti entre rubriques au prorata des articles disponibles, avec un minimum d'un par rubrique non vide.
+5. **Règle de diversité** (`DiversityPicker`), par rubrique :
+   - grouper les candidats par média ;
+   - médias prioritaires du lecteur d'abord, tous leurs articles dans la limite de la rubrique ;
+   - puis les autres médias, ceux qui ont un article jamais paru dans la rubrique d'abord, puis triés par date de dernière exposition dans ce thème (les plus anciens d'abord), un article chacun, tiré au sort avec une graine `date d'édition + thème + média` (date et heure de l'envoi en heure de l'instance, quel que soit le fuseau du lecteur : elle ne dépend que de l'instant d'envoi) et un poids qui favorise les plus récents (demi-vie de 24 h) : deux lecteurs qui ont les mêmes réglages reçoivent la même sélection ;
+   - tri final par date dans la rubrique.
+6. **Article de tête** : le premier article avec une image (adresse donnée par le flux), déplacé en tête de sa rubrique et en tête de l'envoi. Le choix ne dépend pas de la copie de l'image : sans copie, l'article reste en tête, sans image (ADR 019).
+7. **Découvrir un média** : un média des thèmes du lecteur, qui a une infolettre, que le lecteur ne suit pas en priorité et n'a pas exclu, choisi par rotation.
+8. **Envoi vide** : on enregistre l'édition avec le statut `vide` et on n'envoie rien.
+9. L'édition et ses éléments sont enregistrés, puis un job d'envoi part dans la file.
+
+Commande `lacrue:preview {email|profil}` : compose sans envoyer et écrit le HTML dans `storage/previews`. C'est l'outil principal pour juger de la qualité pendant le POC.
+
+## Email
+
+- Gabarit Blade en tableaux, une colonne, 600 px, CSS intégré en ligne, version texte générée. Structure : voir les wireframes (lien dans `docs/references.md`).
+- Gabarit d'après le design system « La Crue » (T45a, `resources/views/mail/edition.blade.php` et `edition.css`) : polices Space Grotesk et Schibsted Grotesk servies par l'instance (`public/fonts`, en-tête `Access-Control-Allow-Origin`), repli Helvetica Neue puis Arial ; logo en PNG servi par l'instance (`public/img`). Une seule image d'article : celle de l'article de tête, toujours une copie servie par l'instance. Mode sombre et point de rupture mobile dans le `<style>` (non mis en ligne). HTML minifié entre balises : une lettre de 30 articles reste sous les 102 Ko de Gmail. Maquettes : `lacrue:maquette-lettre`.
+- Images servies par l'instance (T39, ADR 019) : `lacrue:cache-images` (toutes les 5 minutes) copie à l'avance les images des articles de la fenêtre de fraîcheur la plus longue et les logos des médias. Téléchargement par `ImageDownloader` (garde-fou réseau à chaque saut de redirection, IP épinglée, délai de 10 s, 5 Mo au plus coupés pendant le transfert, pas de décompression) ; type vérifié sur les octets (`ImageInspector` : JPEG, PNG, WebP, GIF ; SVG refusé ; dimensions démesurées refusées) ; allègement par `ImageSlimmer` (avec GD : 1040 px de large au plus, première image d'un GIF, orientation EXIF appliquée, fond de la lettre sous la transparence, JPEG progressif qualité 80, sans métadonnées ; sans GD : JPEG ou PNG de 300 Ko au plus, métadonnées retirées par `MetadataStripper`). Copies en base (`image_copies`), servies par `GET /i/{empreinte}.{jpg|png|webp|gif}` (sans session ni cookie, type exact, `nosniff`, cache d'un an, `sandbox`), adresse absolue sur `APP_URL` dans la lettre (`ImageLibrary`). La composition et l'envoi ne téléchargent jamais rien : sans copie, pas d'image. Échec noté, retenté après 6 heures, 3 essais au plus ; un hôte qui ne répond pas laisse ses autres images à la passe suivante. `lacrue:purge-images` (chaque jour à 4 h 20) efface les copies inutilisées depuis `images.retention_days` jours (90, comme les éditions), sauf les logos affichés.
+- Objet et préentête (`LetterTexts`, d'après le cadre des écrits, revus le 28 novembre 2026) : objet « Mediapart, Narval et 14 autres médias », médias tirés au sort par `EditionViewFactory` (graine : créneau et articles de l'édition, jamais le lecteur), 50 caractères visés, un nom au moins ; préentête « Écologie, social et local : 34 articles ». Titre 1 : « Le niveau monte : 16 médias à lire chez eux ». Le bandeau d'édition donne le nombre d'articles. Sommaire : une phrase, quatre rubriques nommées au plus puis « et N autres ».
+- En-tête de lettre : un bouton « Partager », à droite du nom (`ShareLink`, `mailto:` sans destinataire, objet et texte déjà écrits, encodés selon la RFC 6068), qui ne mène qu'à la page d'inscription : aucun identifiant, rien n'est compté. Dans la version texte, « Partager … : » et l'adresse de la page d'inscription, en tête.
+- En-têtes : `List-Unsubscribe` (lien et mailto), `List-Unsubscribe-Post: List-Unsubscribe=One-Click`, `Expires` calé sur l'envoi suivant. Pour Sweego (ADR 006) : `x-swg-dis-t-o: yes` et des étiquettes sans identifiant d'abonné, ajoutés par configuration.
+- Liens d'articles : réécrits en `/r/{code}`, code partagé par article et par jour, sans identifiant d'abonné. Paramètres UTM ajoutés à l'url finale (`utm_source=lacrue&utm_medium=email`).
+- Lien « Personnaliser ma lettre » : `/preferences/{cle}`. Lien de désinscription : URL signée.
+- Lissage : les envois sont étalés naturellement par les heures choisies ; la file limite en plus le débit par minute (configurable).
+
+## Inscription et préférences
+
+- Formulaire : email, rythme et heures, thèmes, régions, médias payants, médias à écarter, consentement au comptage des clics.
+- Protection contre les robots : champ piège, délai minimum de remplissage, limite par IP, refus des domaines jetables (liste locale), vérification MX du domaine.
+- La lettre de bienvenue confirme l'inscription (ADR 007) : l'abonné est créé « en attente », la lettre de bienvenue, composée selon ses choix, part tout de suite avec un bouton « Confirmer mon inscription ». Aucune autre lettre tant qu'il n'a pas confirmé, par un bouton sur une page du site (POST, jamais à l'ouverture ni à la visite du lien). Sans confirmation sous 7 jours, l'abonné et ses préférences sont supprimés. Pas de seconde lettre de bienvenue avant 24 heures pour une même adresse en attente. La lettre de bienvenue reprend l'édition du dernier créneau d'envoi des réglages choisis (vide : composée à l'instant) ; rien n'est enregistré à l'envoi ; à la confirmation, ses articles sont enregistrés dans `article_exposures` pour ce créneau, jamais dans `media_exposures` (ADR 012).
+- Centre de préférences sans mot de passe via la clé ; mêmes réglages, plus pause, désinscription et suppression des données.
+- Programme de bienvenue (`WelcomeProgram`, pur) : les lettres planifiées qui suivent la confirmation portent un encart à la place du titre 1, dans l'ordre annuaire, partager, réseaux (sauté sans compte dans `lacrue.social`), réglages. L'étape vient de `subscribers.welcome_steps_sent`, que `SendEdition` incrémente dans la transaction qui marque l'édition envoyée (une lettre vide ou en échec ne compte pas). Une lettre qui porte « Vous lisez toujours ? » n'a pas d'encart. `lacrue:preview --etape=N` montre un encart. La sélection n'en dépend pas.
+- Reconfirmation (T36, ADR 018) : `ReconfirmationCalendar` (pur, jours du calendrier de Paris) dit si le bandeau s'affiche, s'il faut mettre en pause, s'il faut effacer. Bandeau en tête des lettres planifiées à partir du 60e jour après la dernière confirmation (`last_reconfirmed_at`, ou `confirmed_at`) ; lien signé `/je-lis-toujours/{abonné}` vers une page à bouton (POST), comme l'ADR 007. `lacrue:send-due` note la première lettre qui pose la question (`reconfirmation_asked_at`) ; `lacrue:reconfirmations`, chaque jour à 5 h, met en pause 30 jours après (`reconfirmation_paused_at`, dernier message par la file `SendReconfirmationPause`) et efface 6 mois après le début de la pause. Toute action enregistrée par un bouton du centre de préférences vaut réponse. Ni la lettre de bienvenue ni `lacrue:preview` ne portent le bandeau ; la sélection n'en dépend pas.
+
+## Mesure
+
+`GET /r/{code}` : incrémente `click_counts` (média, jour), puis redirige en 302 vers l'url cible. Aucun cookie, aucun journal d'IP conservé au-delà des journaux techniques du serveur. Les clics des robots de sécurité des messageries sont filtrés au mieux, sans rien rattacher à un abonné : signatures de robots connues dans le user-agent, préchargements (en-têtes `Sec-Purpose`, `Purpose`, `X-Moz`) et toute requête autre que GET (`ClickCounter::countable`) ; aucune liste d'adresses IP.
+
+Rapport mensuel aux médias (T38, ADR 020) : la fiche publique de chaque média repris (`/medias/{slug}#rapport`) donne, par mois civil en heure de Paris (`media_report.months`, 6 par défaut, le mois en cours marqué « en cours »), les clics vers ses articles et vers son infolettre (somme de `click_counts`) et le nombre de lettres envoyées où il est paru (`media_monthly_stats`, tenu par `App\Domain\Reports\MonthlyLetterCounter` dans la transaction qui marque l'édition envoyée, une fois par lettre et par média). Sous `media_report.min_count` (10 par défaut), un nombre s'affiche « moins de 10 », zéro compris ; aucun total n'est publié. Calcul sans base dans `MonthlyReportBuilder` ; lecture des compteurs dans `MediaReports` ; liste de tous les médias pour un mois et liens à envoyer dans `/admin/rapports`.
+
+## Configuration d'une instance
+
+`config/lacrue.php` (surchargé par `.env`) : nom de l'instance, adresse d'expédition, domaine des liens, thèmes et leur ordre, pays et régions proposés, volumes proposés, couleurs et logos, textes du mot d'accueil. La liste des médias s'amorce depuis un CSV (`lacrue:import-medias data/medias.csv`) ; ensuite la base fait foi (ADR 014) : relancé, l'import crée les médias absents et ne remplit qu'un champ vide des autres, en signalant les désaccords. `lacrue:export-medias` réécrit le fichier depuis la base. Chaque modification (administration, serveur MCP, commande) passe par `MediaEditor`, `MediaSettings` ou `FeedEditor` et est notée dans le journal `admin_changes`. Toute requête sortante passe le garde-fou `App\Domain\Network\OutboundUrlGuard`. Serveur MCP d'administration (ADR 015) : `routes/ai.php`, `app/Mcp` (serveur, outils, guides), OAuth par Passport ; les outils appellent les mêmes services que l'administration, et écrivent à blanc sans `apply=true`. Mots du dictionnaire en base (`theme_words`, ADR 016). Logo d'un média : adresse d'image (`logo_url`, administration « Suivi » et outil MCP `update-media`), copiée et servie par l'instance sur sa fiche publique (ADR 019). Opérations de masse : `docs/operations-de-masse.md`.
+
+## Tests
+
+- Tests unitaires sur le cœur : normalisation, classement, règle de diversité, construction de l'objet. Le tirage doit être déterministe pour une graine donnée.
+- Tests de collecte sur des flux enregistrés (fixtures) : un WordPress, un SPIP, un Atom, un flux sans catégories, un flux aux dates désordonnées.
+- Un test de bout en bout : import, collecte sur fixtures, inscription, composition, envoi vers un faux SMTP (Mailpit en local).
+
+## Déploiement du POC
+
+L'instance La Crue est déployée sur **Clever Cloud**, sous le domaine **lacrue.media** (ADR 005, détail dans `docs/deploiement-clever-cloud.md`) :
+
+- application PHP native de Clever Cloud (pas de Docker en production), webroot `public/` ;
+- base **PostgreSQL** (add-on Clever Cloud) : le disque d'une application Clever Cloud est effacé à chaque déploiement, et SQLite en mode WAL ne fonctionne pas sur un disque réseau ;
+- planificateur par `clevercloud/cron.json` et `clevercloud/cron.sh` (chaque minute, environnement chargé par `bash -l`), worker de file par `CC_WORKER_COMMAND` (relancé après chaque arrêt), migrations et données de départ en fin de build ;
+- journaux sur la sortie d'erreur, sessions, cache et file en base ;
+- un sous-domaine d'envoi dédié de lacrue.media avec SPF, DKIM et DMARC alignés, Sweego en relais SMTP (ADR 006), suivi Sweego désactivé.
+
+SQLite reste la base par défaut du logiciel : une autre instance sur un serveur de base s'installe avec Docker (`docker compose up`) ou à la main. Mailpit pour le développement.
+
+## Questions encore ouvertes côté technique
+
+- Sous-domaine d'envoi exact sous lacrue.media, et adresse d'expédition.
+- Licence : AGPL envisagée, à confirmer avant de publier le dépôt.
+- Dictionnaire de lieux : liste maison retenue pour le POC (`data/lieux.json`, T11). Les données ouvertes de l'INSEE resteraient possibles pour les communes, au prix d'homonymes nombreux.

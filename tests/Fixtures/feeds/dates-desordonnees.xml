@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0">
+<channel>
+	<title>La Feuille du Quartier</title>
+	<link>https://feuille-quartier.example/</link>
+	<description>Journal de quartier</description>
+	<item>
+		<title>Article ancien remonté</title>
+		<link>https://feuille-quartier.example/ancien</link>
+		<guid>https://feuille-quartier.example/ancien</guid>
+		<pubDate>Mon, 02 Mar 2026 09:00:00 +0100</pubDate>
+	</item>
+	<item>
+		<title>Article daté dans le futur</title>
+		<link>https://feuille-quartier.example/futur</link>
+		<guid>https://feuille-quartier.example/futur</guid>
+		<pubDate>Fri, 01 Jan 2027 09:00:00 +0100</pubDate>
+	</item>
+	<item>
+		<title>Article récent</title>
+		<link>https://feuille-quartier.example/recent</link>
+		<guid>https://feuille-quartier.example/recent</guid>
+		<pubDate>Fri, 20 Nov 2026 09:00:00 +0100</pubDate>
+	</item>
+	<item>
+		<title>Article sans date</title>
+		<link>https://feuille-quartier.example/sans-date</link>
+		<guid>https://feuille-quartier.example/sans-date</guid>
+	</item>
+	<item>
+		<title>Article à la date illisible</title>
+		<link>https://feuille-quartier.example/date-illisible</link>
+		<guid>https://feuille-quartier.example/date-illisible</guid>
+		<pubDate>le 3 novembre</pubDate>
+	</item>
+</channel>
+</rss>

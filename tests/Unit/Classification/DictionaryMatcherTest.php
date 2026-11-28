@@ -1,0 +1,151 @@
+<?php
+
+declare(strict_types=1);
+
+use App\Domain\Classification\Dictionary;
+use App\Domain\Classification\DictionaryMatcher;
+
+function testDictionary(): Dictionary
+{
+    return new Dictionary(
+        themes: [
+            ['slug' => 'culture', 'label' => 'Culture', 'mots' => ['art', 'cinema', 'bande dessinee', 'bd']],
+            ['slug' => 'ecologie', 'label' => 'Écologie', 'mots' => ['ecolog', 'climat', 'eau', 'mega bassine']],
+            ['slug' => 'racisme', 'label' => 'Racisme', 'mots' => ['extreme droite', 'racis']],
+        ],
+        genres: ['enquete' => ['enquete', 'investigation']],
+        noise: ['non classe', 'a la une', 'articles'],
+        paywallMarkers: ['reserve aux abonnes', 'premium'],
+    );
+}
+
+beforeEach(function (): void {
+    $this->matcher = new DictionaryMatcher(testDictionary());
+});
+
+describe('racines', function (): void {
+    it('reconnaît une racine longue en début de mot, accents et casse ignorés', function (): void {
+        expect($this->matcher->themes('Les politiques ÉCOLOGIQUES du climat'))->toBe(['ecologie' => ['ecolog', 'climat']]);
+    });
+
+    it('ne reconnaît pas une racine longue au milieu d’un mot', function (): void {
+        expect($this->matcher->themes('antiracisme'))->toBe([]);
+    });
+
+    it('ne laisse pas « art » déclencher « article »', function (): void {
+        expect($this->matcher->themes('Un article sur les artistes'))->toBe([])
+            ->and($this->matcher->themes('L’art contemporain'))->toBe(['culture' => ['art']]);
+    });
+
+    it('exige le mot entier pour une racine de 3 lettres ou moins', function (string $text, array $expected): void {
+        expect($this->matcher->themes($text))->toBe($expected);
+    })->with([
+        ['La guerre de l’eau', ['ecologie' => ['eau']]],
+        ['Un nouveau bureau', []],
+        ['Une BD sur le Larzac', ['culture' => ['bd']]],
+        ['Les bdsm', []],
+    ]);
+
+    it('reconnaît une racine de plusieurs mots, dans l’ordre', function (string $text, array $expected): void {
+        expect($this->matcher->themes($text))->toBe($expected);
+    })->with([
+        ['Contre les méga-bassines', ['ecologie' => ['mega bassine']]],
+        ['L’extrême droite progresse', ['racisme' => ['extreme droite']]],
+        ['La droite extrême', []],
+        ['Festival de la bande dessinée', ['culture' => ['bande dessinee']]],
+    ]);
+
+    it('renvoie plusieurs thèmes quand le texte en contient plusieurs', function (): void {
+        expect(array_keys($this->matcher->themes('Cinéma et climat')))->toBe(['culture', 'ecologie']);
+    });
+
+    it('ne trouve rien dans un texte vide', function (): void {
+        expect($this->matcher->themes(''))->toBe([])->and($this->matcher->themes(' - / '))->toBe([]);
+    });
+});
+
+describe('bruit', function (): void {
+    it('ignore les valeurs de la liste de bruit, comparées en entier', function (string $value, bool $expected): void {
+        expect($this->matcher->isNoise($value))->toBe($expected);
+    })->with([
+        ['Non classé', true],
+        ['À la une', true],
+        ['  ARTICLES ', true],
+        ['', true],
+        ['Articles de fond', false],
+        ['Écologie', false],
+    ]);
+});
+
+describe('genres et payant', function (): void {
+    it('reconnaît le genre enquête', function (): void {
+        expect($this->matcher->hasGenre('enquete', 'Notre enquête sur l’eau'))->toBeTrue()
+            ->and($this->matcher->hasGenre('enquete', 'Investigations'))->toBeTrue()
+            ->and($this->matcher->hasGenre('enquete', 'Une tribune'))->toBeFalse()
+            ->and($this->matcher->hasGenre('inconnu', 'enquête'))->toBeFalse();
+    });
+
+    it('reconnaît un marqueur de contenu payant', function (): void {
+        expect($this->matcher->hasPaywallMarker('Réservé aux abonnés'))->toBeTrue()
+            ->and($this->matcher->hasPaywallMarker('Premium'))->toBeTrue()
+            ->and($this->matcher->hasPaywallMarker('Gratuit'))->toBeFalse();
+    });
+});
+
+describe('adresses', function (): void {
+    it('garde le chemin, sans domaine, extension ni paramètres', function (string $url, string $expected): void {
+        expect($this->matcher->pathText($url))->toBe($expected);
+    })->with([
+        ['https://www.cinema-libre.example/ecologie/la-zad-resiste.html?utm_source=x', 'ecologie la zad resiste'],
+        ['https://m.example/2026/11/21/greve-papeterie/', '2026 11 21 greve papeterie'],
+        ['https://m.example/spip.php?article42', 'spip'],
+        ['https://m.example/r%C3%A9pression', 'repression'],
+        ['https://m.example', ''],
+    ]);
+
+    it('ne prend pas de thème dans le nom de domaine', function (): void {
+        expect($this->matcher->themes($this->matcher->pathText('https://www.ecologie-info.example/sport/le-match')))->toBe([]);
+    });
+    it('refuse un motif de bruit invalide', function (): void {
+        new Dictionary([], [], [], [], noisePatterns: ['(non fermé']);
+    })->throws(InvalidArgumentException::class, 'Motif de bruit invalide');
+});
+
+describe('dictionnaire réel', function (): void {
+    beforeEach(function (): void {
+        $this->real = new DictionaryMatcher(Dictionary::fromFile(dirname(__DIR__, 3).'/data/dictionnaire.json'));
+    });
+
+    it('range des titres réels dans le bon thème', function (string $title, string $theme): void {
+        expect($this->real->themes($title))->toHaveKey($theme);
+    })->with([
+        ['Les rivières à sec, les bassines pleines', 'ecologie-et-climat'],
+        ['L’extrême droite européenne fait son lobbying au Parlement', 'racisme-migrations-et-extreme-droite'],
+        ['Grève à la papeterie : la direction recule', 'social-et-travail'],
+    ]);
+
+    it('ignore « Non classé » et « À la une »', function (): void {
+        expect($this->real->isNoise('Non classé'))->toBeTrue()->and($this->real->isNoise('À la une'))->toBeTrue();
+    });
+
+    it('ignore les rubriques qui changent à chaque numéro ou chaque jour, pas les autres', function (string $value, bool $noise): void {
+        expect($this->real->isNoise($value))->toBe($noise);
+    })->with([
+        ['Edition du 2026-11-24', true],
+        ['Numéro 23 (automne 2026)', true],
+        ['La Brèche n° 16 (juin - août 2026)', true],
+        ['Le Zéphyr n°24', true],
+        ['170', true],
+        ['07_04 - 4 ou 8 articles', true],
+        ['04_10 - diaporama jusqu’à 10 articles', true],
+        ['Présidentielle 2027', false],
+        ['17 octobre et au-delà', false],
+        ['COP31', false],
+        ['Mouvement lycéen 2026', false],
+        ['Gaza 2023-2025', false],
+    ]);
+
+    it('ne range pas « article » en culture', function (): void {
+        expect($this->real->themes('Un article de fond'))->not->toHaveKey('culture-et-idees');
+    });
+});

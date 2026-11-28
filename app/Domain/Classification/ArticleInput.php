@@ -1,0 +1,32 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Domain\Classification;
+
+use App\Enums\ContentFormat;
+use App\Enums\PaywallStatus;
+
+/** Ce que le classement sait d'un article et de son média. Aucune donnée sur les lecteurs. */
+final readonly class ArticleInput
+{
+    /**
+     * @param  string  $excerpt  extrait de l'article (le chapo, environ 200 caractères), tel qu'enregistré à la collecte
+     * @param  list<string>  $categories  catégories du flux telles que lues (décodées), et rubriques de l'adresse (« /monde/ »)
+     * @param  list<string>  $mediaThemes  thèmes par défaut du média, dans l'ordre
+     * @param  array<string, ?string>  $validatedMappings  valeur normalisée => thème (null : ignorée), correspondances validées ou écartées du média
+     * @param  array<string, true>  $knownMappings  valeurs normalisées déjà présentes dans category_mappings, quel que soit leur statut
+     */
+    public function __construct(
+        public string $title,
+        public string $url,
+        public array $categories,
+        public array $mediaThemes,
+        public ?string $mediaRegion,
+        public ?PaywallStatus $mediaPaywall,
+        public ContentFormat $format,
+        public array $validatedMappings = [],
+        public array $knownMappings = [],
+        public string $excerpt = '',
+    ) {}
+}

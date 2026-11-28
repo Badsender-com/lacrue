@@ -1,0 +1,237 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Domain\Feeds;
+
+use App\Enums\ContentFormat;
+
+/**
+ * Nettoie un article lu dans un flux, pour qu'il ne reste dans la lettre qu'un titre,
+ * un extrait court et un lien vers le média (règle « une passerelle, pas une destination ») :
+ *
+ * - décodage des entités, deux passes (entités numériques et doubles encodages vus à l'audit) ;
+ * - suppression des balises et des mentions de fin (« Lire la suite », « The post … appeared
+ *   first on … », « L'article … est apparu en premier sur … », rubriques et mots-clés SPIP) ;
+ * - coupe à 200 caractères environ, sur une fin de mot ;
+ * - retrait des paramètres de suivi des liens ;
+ * - format déduit du fichier joint.
+ */
+final class ArticleNormalizer
+{
+    public const EXCERPT_LENGTH = 200;
+
+    private const GUID_MAX_LENGTH = 500;
+
+    /** Paramètres de suivi retirés des liens (préfixes terminés par « _ » ou noms exacts). */
+    private const TRACKING_PARAMS = [
+        'utm_', 'at_', 'mtm_', 'pk_', '_hs',
+        'fbclid', 'gclid', 'dclid', 'msclkid', 'yclid', 'igshid', 'twclid', 'ttclid',
+        'mc_cid', 'mc_eid', 'mkt_tok', 'xtor', 'xtref', 'wt_mc', 'ncid', 'sr_share', 'ref_src',
+    ];
+
+    /** Mentions ajoutées en fin d'extrait par les CMS, retirées si elles terminent le texte. */
+    private const TRAILING_MENTIONS = [
+        '/\s*The post\s+.{1,300}?\s+(?:appeared first|first appeared) on\s+.{1,150}$/isu',
+        '/\s*(?:L[\'’]article|Cet article|Le billet|La publication)\s+.{1,300}?\s+est apparue? en premier sur\s+.{1,150}$/isu',
+        '/\s*,?\s*un article de\s+.{1,80}?\s+disponible sur\s+.{1,100}$/isu',
+        '/\s*[\[(«]?\s*(?:lire la suite|continuer la lecture|lire plus|read more|continue reading)\b[^.!?]{0,40}$/iu',
+    ];
+
+    public function normalize(FeedItem $item, ?string $feedTitle = null, ?ContentFormat $feedFormat = null): NormalizedArticle
+    {
+        $url = $this->cleanUrl($item->link);
+        $title = $this->text($item->title);
+
+        return new NormalizedArticle(
+            guid: $this->guid($item, $url),
+            url: $url,
+            title: $title === '' ? $url : $title,
+            excerpt: $this->excerpt($item, $title, $feedTitle),
+            imageUrl: $item->imageUrl === null ? null : $this->decode($item->imageUrl),
+            format: $item->formatFromEnclosures() ?? $feedFormat ?? ContentFormat::Article,
+            publishedAt: $item->publishedAt,
+            categories: $this->categories($item->categories),
+        );
+    }
+
+    /**
+     * Texte brut à partir de HTML : balises retirées, entités décodées (deux passes,
+     * pour les contenus échappés deux fois), espaces regroupés.
+     */
+    public function text(?string $html): string
+    {
+        if ($html === null || $html === '') {
+            return '';
+        }
+
+        $text = $html;
+        for ($pass = 0; $pass < 2; $pass++) {
+            $text = $this->stripTags($text);
+            $text = $this->decode($text);
+        }
+
+        return $this->collapse($text);
+    }
+
+    /**
+     * Extrait d'environ 200 caractères : l'extrait du flux, à défaut le contenu.
+     * Null si le flux ne donne rien d'exploitable (la lettre montre alors le titre seul).
+     */
+    public function excerpt(FeedItem $item, string $title = '', ?string $feedTitle = null): ?string
+    {
+        foreach ([$item->summary, $item->content] as $source) {
+            $text = $this->removeTrailingMentions($this->text($this->removeSpipNoise((string) $source)), $title, $feedTitle);
+            if ($text === '' || $this->sameText($text, $title)) {
+                continue;
+            }
+
+            return $this->cut($text);
+        }
+
+        return null;
+    }
+
+    /** Coupe sur une fin de mot, sans dépasser la longueur voulue, avec « … ». */
+    public function cut(string $text, int $length = self::EXCERPT_LENGTH): string
+    {
+        if (mb_strlen($text) <= $length) {
+            return $text;
+        }
+
+        $cut = mb_substr($text, 0, $length);
+        $lastSpace = mb_strrpos($cut, ' ');
+        if ($lastSpace !== false && $lastSpace > $length * 0.6) {
+            $cut = mb_substr($cut, 0, $lastSpace);
+        }
+
+        // Par caractère et non par octet : rtrim() retirerait le dernier octet d'une lettre comme « À ».
+        return (string) preg_replace('/[\s,;:.\-–—(«"\'’]+$/u', '', $cut).'…';
+    }
+
+    /** Retire les paramètres de suivi d'un lien, sans toucher au reste de l'adresse. */
+    public function cleanUrl(string $url): string
+    {
+        $url = trim($this->decode($url));
+        $parts = parse_url($url);
+        if ($parts === false || ! isset($parts['query'])) {
+            return $url;
+        }
+
+        $kept = array_filter(
+            explode('&', $parts['query']),
+            fn (string $pair): bool => $pair !== '' && ! $this->isTrackingParam(strtolower(urldecode(explode('=', $pair, 2)[0]))),
+        );
+
+        $base = strstr($url, '?', true);
+        $fragment = isset($parts['fragment']) ? '#'.$parts['fragment'] : '';
+
+        return $base.($kept === [] ? '' : '?'.implode('&', $kept)).$fragment;
+    }
+
+    /** @param  list<string>  $categories
+     * @return list<string>
+     */
+    public function categories(array $categories): array
+    {
+        $clean = [];
+        foreach ($categories as $category) {
+            $value = $this->text($category);
+            if ($value !== '' && ! in_array($value, $clean, true)) {
+                $clean[] = $value;
+            }
+        }
+
+        return $clean;
+    }
+
+    private function guid(FeedItem $item, string $cleanUrl): string
+    {
+        // Sans guid dans le flux, FeedParser a pris le lien : on garde alors l'adresse nettoyée.
+        $guid = $item->guid === $item->link ? $cleanUrl : trim($this->decode($item->guid));
+
+        return mb_strlen($guid) > self::GUID_MAX_LENGTH ? 'sha1:'.sha1($guid) : $guid;
+    }
+
+    private function isTrackingParam(string $name): bool
+    {
+        foreach (self::TRACKING_PARAMS as $param) {
+            if ($name === $param || (str_ends_with($param, '_') && str_starts_with($name, $param))) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * Restes des squelettes SPIP : liens de rubrique et de mots-clés (rel="directory", rel="tag")
+     * ajoutés après l'extrait, et balises de modèle non calculées « [(Mot|texte_backend)] ».
+     */
+    private function removeSpipNoise(string $html): string
+    {
+        $html = (string) preg_replace('/<a\b[^>]*\brel\s*=\s*["\']?(?:directory|tag)\b[^>]*>.*?<\/a>/isu', ' ', $html);
+        $html = (string) preg_replace('/&lt;a\b(?:(?!&gt;).)*\brel=(?:&quot;|["\'])?(?:directory|tag)\b.*?&lt;\/a&gt;/isu', ' ', $html);
+
+        return (string) preg_replace('/\[\((?:[^)|\]]*)\|texte_backend\)\],?/u', ' ', $html);
+    }
+
+    private function removeTrailingMentions(string $text, string $title, ?string $feedTitle): string
+    {
+        $previous = null;
+        while ($previous !== $text) {
+            $previous = $text;
+
+            foreach (self::TRAILING_MENTIONS as $pattern) {
+                $text = (string) preg_replace($pattern, '', $text);
+            }
+
+            // Mêmes mentions sans leur préfixe, mais avec le titre : « Titre first appeared on Média. »
+            if ($title !== '') {
+                $quotedTitle = preg_quote($title, '/');
+                $text = (string) preg_replace("/\\s*{$quotedTitle}\\s+(?:(?:appeared first|first appeared) on|est apparue? en premier sur)\\s+.+$/isu", '', $text);
+            }
+
+            // Signature du média en fin d'extrait : « … altermidi - L'Info des Suds sans capitale ».
+            if ($feedTitle !== null && $feedTitle !== '') {
+                $quoted = preg_quote($this->text($feedTitle), '/');
+                $text = (string) preg_replace("/\s+{$quoted}(?:\s+[-–—|]\s+.{0,100})?$/iu", '', $text);
+            }
+
+            // Points de suspension entre crochets ou parenthèses : la suite est chez le média.
+            // Après une phrase terminée, on retire simplement la marque.
+            $text = (string) preg_replace('/([.!?…])\s*[\[(]\s*(?:…|\.\.\.)\s*[\])]\s*$/u', '$1', $text);
+            $text = (string) preg_replace('/\s*[\[(]\s*(?:…|\.\.\.)\s*[\])]\s*$/u', '…', $text);
+
+            // Séparateurs orphelins laissés par les liens retirés.
+            $text = (string) preg_replace('/[\s\-–—\/,|]+$/u', '', $text);
+        }
+
+        return trim($text);
+    }
+
+    private function stripTags(string $html): string
+    {
+        $html = (string) preg_replace('/<(script|style)\b[^>]*>.*?<\/\1>/isu', ' ', $html);
+        $html = (string) preg_replace('/<(?:br|\/p|\/div|\/li|\/h[1-6]|\/blockquote|\/tr|\/td|\/figcaption)\b[^>]*>/iu', ' ', $html);
+
+        return strip_tags($html);
+    }
+
+    private function decode(string $text): string
+    {
+        return html_entity_decode($text, ENT_QUOTES | ENT_HTML5, 'UTF-8');
+    }
+
+    private function collapse(string $text): string
+    {
+        return trim((string) preg_replace('/[\s\x{00A0}\x{202F}\x{200B}]+/u', ' ', $text));
+    }
+
+    private function sameText(string $a, string $b): bool
+    {
+        $normalize = static fn (string $s): string => mb_strtolower(trim($s, ' .…!?'));
+
+        return $b !== '' && $normalize($a) === $normalize($b);
+    }
+}

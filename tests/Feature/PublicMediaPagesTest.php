@@ -1,0 +1,235 @@
+<?php
+
+declare(strict_types=1);
+
+use App\Domain\Feeds\Diagnostic\QualityScore;
+use App\Domain\Media\FollowUp;
+use App\Enums\ContentFormat;
+use App\Enums\FollowStatus;
+use App\Models\Article;
+use App\Models\Media;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+
+uses(RefreshDatabase::class);
+
+beforeEach(function (): void {
+    $this->artisan('lacrue:import-medias', ['csv' => base_path('tests/Fixtures/medias-petit.csv')]);
+    $this->artisan('lacrue:import-medias', ['csv' => base_path('data/medias-sans-flux.csv')]);
+    // alpha : flux sain, lu hier ; beta : en sommeil, jamais lu ; gamma : cassé à l'audit
+    Media::where('slug', 'alpha')->firstOrFail()->feeds()->update(['last_fetched_at' => now(), 'last_published_at' => now()->subDay()]);
+    app(FollowUp::class)->refresh();
+});
+
+it('liste les médias par ordre alphabétique, avec leurs étiquettes', function (): void {
+    $this->get('/medias')
+        ->assertOk()
+        ->assertSeeInOrder(['Chercher un média', 'Thèmes', 'National ou local', 'Alpha', 'Écologie et climat', 'Local : Auvergne-Rhône-Alpes', 'Beta', 'Belgique'])
+        ->assertSee('Sans accès payant')
+        ->assertDontSee('à suivre');
+});
+
+it('masque par défaut les médias pas encore repris, et les montre avec leur raison sur demande', function (): void {
+    $this->get('/medias')->assertOk()->assertSee('Climax')->assertSee('data-included="0"', false);
+    expect(hiddenNames($this->get('/medias')->getContent()))->toContain('Climax')->not->toContain('Alpha');
+
+    $page = $this->get('/medias?not_yet=1')->assertOk()
+        ->assertSee('Pas encore repris')
+        ->assertSee('Flux RSS : nous n’avons pas trouvé de flux RSS ou Atom pour ce média.')
+        ->getContent();
+    expect(hiddenNames($page))->not->toContain('Climax');
+});
+
+it('filtre côté serveur par nom, thème et portée', function (): void {
+    expect(hiddenNames($this->get('/medias?q=alp')->getContent()))->not->toContain('Alpha')->toContain('Gamma');
+    expect(hiddenNames($this->get('/medias?q=ALPHÀ')->getContent()))->not->toContain('Alpha');
+    expect(hiddenNames($this->get('/medias?scope=national')->getContent()))->toContain('Alpha');
+    expect(hiddenNames($this->get('/medias?region=auvergne-rhone-alpes')->getContent()))->not->toContain('Alpha')->toContain('Gamma');
+    $this->get('/medias?q=zzz')->assertOk()->assertSee('Aucun média ne correspond');
+});
+
+it('déduit les formats d’un média de ses articles récents et les filtre', function (): void {
+    $alpha = Media::where('slug', 'alpha')->firstOrFail();
+    $feed = $alpha->feeds()->firstOrFail();
+    foreach (range(1, 4) as $i) {
+        Article::create(['media_id' => $alpha->id, 'feed_id' => $feed->id, 'guid' => "a{$i}", 'url' => "https://alpha.example/{$i}", 'title' => "Article {$i}", 'first_seen_at' => now()->subDays($i), 'format' => $i === 1 ? ContentFormat::Podcast : ContentFormat::Article]);
+    }
+
+    $this->get('/medias')->assertOk()->assertSee('data-formats="article podcast"', false)->assertSee('Podcast');
+    expect(hiddenNames($this->get('/medias?format[]=podcast')->getContent()))->not->toContain('Alpha')->toContain('Gamma');
+});
+
+it('donne les liens pour suivre chaque média et filtre RSS et Mastodon', function (): void {
+    $alpha = Media::where('slug', 'alpha')->firstOrFail();
+    $alpha->update(['newsletter_url' => 'https://alpha.example/lettre', 'mastodon_url' => 'https://piaille.fr/@alpha']);
+    $alpha->feeds()->create(['url' => 'https://alpha.example/podcast.xml', 'default_format' => ContentFormat::Podcast, 'is_active' => true, 'interval_minutes' => 60]);
+    Media::where('slug', 'gamma')->update(['mastodon_url' => 'javascript:alert(1)']);
+
+    $page = $this->get('/medias')->assertOk()
+        ->assertSee('<a class="lc-lien" href="https://alpha.example/">Site</a>', false)
+        ->assertSee('https://alpha.example/lettre')
+        ->assertSee('Flux RSS')
+        ->assertSee('https://alpha.example/podcast.xml')
+        ->assertSee('Flux du podcast')
+        ->assertSee('https://piaille.fr/@alpha')
+        ->assertDontSee('javascript:alert', false)
+        ->getContent();
+    expect(substr_count($page, 'Flux du podcast'))->toBe(1);
+
+    expect(hiddenNames($this->get('/medias?mastodon=1')->getContent()))->not->toContain('Alpha')->toContain('Gamma');
+    expect(hiddenNames($this->get('/medias?rss=1')->getContent()))->not->toContain('Alpha');
+});
+
+it('ignore les valeurs de filtre inconnues ou mal formées', function (): void {
+    $this->get('/medias?theme[]=<script>&format=x&scope[]=1&region=nulle-part&q[]=a')->assertOk()->assertDontSee('<script>&', false);
+});
+
+it('ne dépose aucun cookie et ne charge aucune ressource extérieure', function (string $uri): void {
+    $response = $this->get($uri)->assertOk();
+
+    expect($response->headers->getCookies())->toBe([])
+        ->and($response->getContent())->not->toContain('fonts.googleapis')
+        ->and($response->getContent())->not->toMatch('/<script[^>]+src=/');
+})->with(['/', '/medias', '/medias/alpha', '/medias/climax', '/retour']);
+
+it('montre la fiche d’un média repris, son infolettre et son diagnostic', function (): void {
+    Media::where('slug', 'alpha')->update(['newsletter_url' => 'https://alpha.example/lettre']);
+
+    $this->get('/medias/alpha')
+        ->assertOk()
+        ->assertSee('Repris')
+        ->assertSee('S’abonner à son infolettre')
+        ->assertSee('https://alpha.example/lettre')
+        ->assertSee('Écologie et climat')
+        ->assertSee('Vous faites partie de ce média ?')
+        ->assertSee('mailto:contact@lacrue.media', false);
+});
+
+it('explique sur sa fiche pourquoi un média sans flux n’est pas repris, avec un conseil', function (): void {
+    $this->get('/medias/climax')
+        ->assertOk()
+        ->assertSee('Pas encore repris')
+        ->assertSee('Ce qui bloque')
+        ->assertSee('Activez-le, indiquez-le dans l’en-tête de vos pages')
+        ->assertSee('https://climaxfanzine.fr/newsletter');
+});
+
+it('explique sur sa fiche la panne d’un flux cassé', function (): void {
+    Media::where('slug', 'gamma')->firstOrFail()->feeds()->update(['consecutive_errors' => 1, 'last_http_status' => 200]);
+    Media::where('slug', 'gamma')->firstOrFail()->feeds()->first()->fetches()->create(['fetched_at' => now(), 'http_status' => 200, 'error' => 'Réponse HTML, pas un flux']);
+
+    $this->get('/medias/gamma')->assertOk()->assertSee('renvoie une page web, et non un flux RSS');
+});
+
+it('affiche la raison d’un média écarté', function (): void {
+    Media::where('slug', 'chabe')->update(['follow_status' => FollowStatus::Excluded, 'excluded_reason' => 'Boutique en ligne, pas un média d’information.']);
+
+    $this->get('/medias/chabe')->assertOk()->assertSee('Écarté')->assertSee('Boutique en ligne');
+    $this->get('/medias')->assertDontSee('Chabe!');
+});
+
+it('ne publie jamais la note de l’équipe ni la date de contact', function (): void {
+    Media::where('slug', 'climax')->update(['team_note' => 'Note interne confidentielle', 'last_contacted_at' => '2026-11-20']);
+
+    $this->get('/medias/climax')->assertDontSee('Note interne confidentielle')->assertDontSee('20/11/2026');
+});
+
+it('renvoie 404 pour un média inconnu', function (): void {
+    $this->get('/medias/inconnu')->assertNotFound();
+});
+
+describe('export pour la campagne', function (): void {
+    beforeEach(function (): void {});
+
+    it('exporte tous les médias en CSV lisible par un tableur', function (): void {
+        Media::where('slug', 'climax')->update(['team_note' => '=HYPERLINK("x")', 'last_contacted_at' => '2026-11-20']);
+
+        $response = $this->actingAs(adminUser())->get('/admin/suivi/export.csv');
+        $response->assertOk()->assertHeader('Content-Type', 'text/csv; charset=UTF-8');
+        $csv = $response->streamedContent();
+        $rows = array_map(fn (string $line): array => str_getcsv($line, ';', '"', ''), array_filter(explode("\n", ltrim($csv, "\u{FEFF}"))));
+        $climax = collect($rows)->first(fn (array $r): bool => $r[0] === 'Climax');
+
+        expect(str_starts_with($csv, "\u{FEFF}"))->toBeTrue()
+            ->and(count($rows))->toBe(23) // en-tête + 3 + 19
+            ->and($climax[2])->toBe('À suivre')
+            ->and($climax[4])->toBe('0') // score : pas de flux
+            ->and($climax[7])->toEndWith('/medias/climax')
+            ->and($climax[9])->toBe('20/11/2026')
+            ->and($climax[10])->toBe("'=HYPERLINK(\"x\")");
+    });
+
+    it('est réservé à l’administration', function (): void {
+        $this->get('/admin/suivi/export.csv')->assertRedirect('/admin/login');
+    });
+});
+
+it('montre les flux podcast et vidéo d’un média, même sans flux d’articles', function (): void {
+    $gamma = Media::where('slug', 'gamma')->firstOrFail();
+    $gamma->feeds()->create(['url' => 'https://gamma.example/podcast.xml', 'default_format' => ContentFormat::Podcast, 'is_active' => true, 'interval_minutes' => 60]);
+    $gamma->feeds()->create(['url' => 'https://www.youtube.com/feeds/videos.xml?channel_id=UCx', 'default_format' => ContentFormat::Video, 'is_active' => true, 'interval_minutes' => 60]);
+
+    $this->get('/medias')->assertOk()
+        ->assertSee('<a class="lc-lien" href="https://gamma.example/podcast.xml">Flux du podcast</a>', false)
+        ->assertSee('Flux vidéo');
+    expect(hiddenNames($this->get('/medias?rss=1&not_yet=1')->getContent()))->not->toContain('Gamma');
+
+    $this->get('/medias/gamma')->assertOk()
+        ->assertSeeInOrder(['Podcast', 'https://gamma.example/podcast.xml', 'Copier', 'Vidéo · YouTube', 'Copier'])
+        ->assertSee('data-copy="https://gamma.example/podcast.xml"', false);
+});
+
+it('ne propose pas un flux désactivé à suivre, et le signale à part dans le diagnostic', function (): void {
+    $alpha = Media::where('slug', 'alpha')->firstOrFail();
+    $alpha->feeds()->create(['url' => 'https://alpha.example/ancien.xml', 'is_active' => false, 'interval_minutes' => 60]);
+
+    $page = $this->get('/medias/alpha')->assertOk()
+        ->assertDontSee('data-copy="https://alpha.example/ancien.xml"', false)
+        ->assertSee('Ce média a 2 flux')
+        ->assertSee('Ce flux est désactivé : nous ne le lisons plus. Il n’entre pas dans le score.')
+        ->getContent();
+    expect(substr_count($page, 'href="https://alpha.example/ancien.xml"'))->toBe(0);
+});
+
+describe('fiche en deux parties (T33)', function (): void {
+    it('présente le média puis diagnostique son flux, avec un score', function (): void {
+        Media::where('slug', 'alpha')->update(['description' => 'Média indépendant des vallées alpines.', 'mastodon_url' => 'https://piaille.fr/@alpha', 'newsletter_url' => 'https://alpha.example/lettre']);
+
+        $this->get('/medias/alpha')
+            ->assertOk()
+            ->assertSeeInOrder(['Alpha', 'Média indépendant des vallées alpines.', 'Site', 'Pays', 'Thème', 'Infolettre', 'Flux RSS', 'Mastodon', 'Ces 30 derniers jours', 'Diagnostic du flux RSS', '/100', 'Comment ce score est calculé'])
+            ->assertSee('@alpha@piaille.fr')
+            ->assertSee('https://alpha.example/feed');
+    });
+
+    it('écrit « Pas de compte connu » quand le média n’a pas de compte Mastodon', function (): void {
+        Media::where('slug', 'alpha')->update(['mastodon_url' => null]);
+
+        $this->get('/medias/alpha')->assertOk()->assertSeeInOrder(['Mastodon', 'Pas de compte connu', 'Ces 30 derniers jours']);
+    });
+
+    it('donne 0 et « pas encore repris » à un média sans flux', function (): void {
+        $this->get('/medias/climax')->assertOk()->assertSee('0<small>/100</small>', false)->assertSee('Pas de flux connu')->assertSee('Pas encore repris');
+    });
+
+    it('publie la grille du score', function (): void {
+        $response = $this->get('/medias/alpha')->assertOk();
+
+        foreach (QualityScore::WEIGHTS as $points) {
+            $response->assertSee("{$points} points");
+        }
+        $response->assertSee('limite le score à 39');
+    });
+});
+
+/** Noms des médias de la liste que la page masque (attribut hidden sur leur ligne). */
+function hiddenNames(string $html): array
+{
+    $dom = new DOMDocument;
+    @$dom->loadHTML('<?xml encoding="utf-8">'.$html);
+    $names = [];
+    foreach ((new DOMXPath($dom))->query('//li[@data-name][@hidden]//a[contains(@class, "name")]') as $link) {
+        $names[] = trim($link->textContent);
+    }
+
+    return $names;
+}

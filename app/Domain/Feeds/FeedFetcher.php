@@ -1,0 +1,169 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Domain\Feeds;
+
+use App\Domain\Network\BlockedUrl;
+use App\Domain\Network\OutboundUrlGuard;
+use Carbon\CarbonImmutable;
+use DateTimeImmutable;
+use DateTimeZone;
+use GuzzleHttp\Psr7\Uri;
+use GuzzleHttp\Psr7\UriResolver;
+use GuzzleHttp\TransferStats;
+use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Http\Client\Factory as Http;
+use Illuminate\Http\Client\Response;
+use Throwable;
+
+/**
+ * Télécharge un flux : requête conditionnelle (ETag, Last-Modified), user-agent avec contact,
+ * délai maximum, redirections suivies une à une à travers le garde-fou réseau. Ne lit pas le contenu : c'est le rôle de FeedParser.
+ */
+final class FeedFetcher
+{
+    private const ACCEPT = 'application/rss+xml, application/atom+xml, application/xml;q=0.9, text/xml;q=0.9, */*;q=0.8';
+
+    public function __construct(
+        private readonly Http $http,
+        private readonly string $userAgent,
+        private readonly int $timeout = 20,
+        private readonly int $connectTimeout = 10,
+        private readonly int $maxRedirects = 5,
+        private readonly int $maxBytes = 10 * 1024 * 1024,
+        private readonly ?OutboundUrlGuard $guard = null,
+    ) {}
+
+    public function fetch(string $url, ?string $etag = null, ?string $lastModified = null): FetchResult
+    {
+        $headers = ['Accept' => self::ACCEPT];
+        if ($etag !== null && $etag !== '') {
+            $headers['If-None-Match'] = $etag;
+        }
+        if ($lastModified !== null && $lastModified !== '') {
+            $headers['If-Modified-Since'] = $lastModified;
+        }
+
+        $started = hrtime(true);
+        $guard = $this->guard ?? app(OutboundUrlGuard::class);
+
+        // Redirections suivies à la main : chaque étape passe le garde-fou, et la connexion se fait
+        // à l'adresse IP vérifiée (pas de nouvelle résolution DNS entre la vérification et l'appel).
+        for ($hop = 0; ; $hop++) {
+            try {
+                $checked = $guard->check($url);
+            } catch (BlockedUrl $e) {
+                return $this->error(null, $started, 'Adresse refusée : '.$e->getMessage());
+            }
+
+            $connectedTo = null;
+            try {
+                $response = $this->http
+                    ->withUserAgent($this->userAgent)
+                    ->withHeaders($headers)
+                    ->timeout($this->timeout)
+                    ->connectTimeout($this->connectTimeout)
+                    ->withOptions([
+                        'allow_redirects' => false,
+                        // http et https seulement (option de Guzzle, qui la passe à cURL ; il refuse
+                        // qu'on la donne directement en option cURL).
+                        'protocols' => ['http', 'https'],
+                        'curl' => [CURLOPT_RESOLVE => [$checked->curlResolve()]],
+                        // Dernier filet : l'adresse réellement jointe doit être publique.
+                        'on_stats' => function (TransferStats $stats) use (&$connectedTo): void {
+                            $ip = $stats->getHandlerStat('primary_ip');
+                            $connectedTo = is_string($ip) && $ip !== '' ? $ip : null;
+                        },
+                    ])
+                    ->get($url);
+            } catch (ConnectionException $e) {
+                return $this->error(null, $started, 'Connexion impossible : '.$e->getMessage());
+            } catch (Throwable $e) {
+                return $this->error(null, $started, 'Requête impossible : '.$e->getMessage());
+            }
+
+            if ($connectedTo !== null && ! OutboundUrlGuard::isPublic($connectedTo)) {
+                return $this->error(null, $started, 'Adresse refusée : la connexion a abouti sur un réseau privé ou réservé.');
+            }
+
+            $location = $response->header('Location');
+            if (! $response->redirect() || $location === '') {
+                return $this->toResult($response, $started);
+            }
+            if ($hop >= $this->maxRedirects) {
+                return $this->error($response->status(), $started, 'Trop de redirections');
+            }
+            $url = (string) UriResolver::resolve(new Uri($url), new Uri($location));
+        }
+    }
+
+    private function toResult(Response $response, int $started): FetchResult
+    {
+        $status = $response->status();
+
+        if ($status === 304) {
+            return new FetchResult(FetchStatus::NotModified, 304, $this->elapsed($started),
+                etag: $this->header($response, 'ETag'), lastModified: $this->header($response, 'Last-Modified'));
+        }
+
+        if (! $response->successful()) {
+            return $this->error($status, $started, "Réponse HTTP {$status}", self::retryAfter($response->header('Retry-After'), CarbonImmutable::now()->getTimestamp()));
+        }
+
+        $body = $response->body();
+        if (strlen($body) > $this->maxBytes) {
+            return $this->error($status, $started, 'Flux trop volumineux ('.strlen($body).' octets)');
+        }
+
+        return new FetchResult(
+            FetchStatus::Ok,
+            $status,
+            $this->elapsed($started),
+            body: $body,
+            contentType: $this->header($response, 'Content-Type'),
+            etag: $this->header($response, 'ETag'),
+            lastModified: $this->header($response, 'Last-Modified'),
+        );
+    }
+
+    private function error(?int $status, int $started, string $message, ?int $retryAfter = null): FetchResult
+    {
+        return new FetchResult(FetchStatus::Error, $status, $this->elapsed($started), error: $message, retryAfterSeconds: $retryAfter);
+    }
+
+    /**
+     * En-tête Retry-After : un nombre de secondes ou une date HTTP. Null s'il manque, est illisible ou déjà passé ;
+     * plafonné à 7 jours (la collecte applique ensuite son propre plafond).
+     */
+    public static function retryAfter(string $header, int $now): ?int
+    {
+        $header = trim($header);
+        if ($header === '') {
+            return null;
+        }
+        if (ctype_digit($header)) {
+            $seconds = strlen($header) > 7 ? PHP_INT_MAX : (int) $header;
+        } else {
+            $date = DateTimeImmutable::createFromFormat('D, d M Y H:i:s \\G\\M\\T', $header, new DateTimeZone('UTC'));
+            if ($date === false) {
+                return null;
+            }
+            $seconds = $date->getTimestamp() - $now;
+        }
+
+        return $seconds > 0 ? min($seconds, 7 * 86400) : null;
+    }
+
+    private function header(Response $response, string $name): ?string
+    {
+        $value = $response->header($name);
+
+        return $value === '' ? null : $value;
+    }
+
+    private function elapsed(int $started): int
+    {
+        return (int) round((hrtime(true) - $started) / 1_000_000);
+    }
+}

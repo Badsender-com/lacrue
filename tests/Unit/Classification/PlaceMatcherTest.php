@@ -1,0 +1,94 @@
+<?php
+
+declare(strict_types=1);
+
+use App\Domain\Classification\PlaceMatcher;
+use App\Domain\Classification\RegionDirectory;
+
+beforeEach(function (): void {
+    $this->directory = RegionDirectory::fromFile(dirname(__DIR__, 3).'/data/lieux.json');
+    $this->places = new PlaceMatcher($this->directory);
+});
+
+it('rattache « Grenoble », « Isère » et « Auvergne-Rhône-Alpes » à la même région', function (): void {
+    expect($this->directory->regionFor('Grenoble'))->toBe('auvergne-rhone-alpes')
+        ->and($this->directory->regionFor('Isère'))->toBe('auvergne-rhone-alpes')
+        ->and($this->directory->regionFor('Auvergne-Rhône-Alpes'))->toBe('auvergne-rhone-alpes')
+        ->and($this->places->regions('Grenoble'))->toBe(['auvergne-rhone-alpes'])
+        ->and($this->places->regions('En Isère, la grève continue'))->toBe(['auvergne-rhone-alpes'])
+        ->and($this->places->regions('Auvergne-Rhône-Alpes : le budget culture coupé'))->toBe(['auvergne-rhone-alpes']);
+});
+
+it('connaît les 101 départements et leurs préfectures', function (): void {
+    $data = json_decode((string) file_get_contents(dirname(__DIR__, 3).'/data/lieux.json'), true);
+    $departments = collect($data['regions'])->flatMap(fn (array $r) => $r['departements']);
+
+    expect($departments)->toHaveCount(101)
+        ->and($departments->pluck('code')->unique())->toHaveCount(101);
+});
+
+it('reconnaît départements, préfectures, villes et territoires', function (string $text, array $expected): void {
+    expect($this->places->regions($text))->toEqualCanonicalizing($expected);
+})->with([
+    ['Mobilisation à Saint-Nazaire', ['pays-de-la-loire']],
+    ['Les paysans du Finistère', ['bretagne']],
+    ['Rassemblement devant la préfecture de Bobigny', ['ile-de-france']],
+    ['Méga-bassines : retour à Sainte-Soline', ['nouvelle-aquitaine']],
+    ['Sur le plateau de Millevaches', ['nouvelle-aquitaine']],
+    ['Marseille et Lille face au même problème', ['provence-alpes-cote-d-azur', 'hauts-de-france']],
+    ['Les Corses de Bastia', ['corse']],
+    ['Grève à Fort-de-France', ['martinique']],
+]);
+
+it('donne la priorité au nom le plus long', function (string $text, array $expected): void {
+    expect($this->places->regions($text))->toEqualCanonicalizing($expected);
+})->with([
+    'Pays de la Loire n’est pas la Loire' => ['Le Pays de la Loire coupe ses subventions', ['pays-de-la-loire']],
+    'Loire-Atlantique non plus' => ['En Loire-Atlantique', ['pays-de-la-loire']],
+    'Bouches-du-Rhône n’est pas le Rhône' => ['Dans les Bouches-du-Rhône', ['provence-alpes-cote-d-azur']],
+    'Seine-et-Marne n’est pas la Marne' => ['Un entrepôt en Seine-et-Marne', ['ile-de-france']],
+    'Lot-et-Garonne n’est pas le Lot' => ['Les agriculteurs du Lot-et-Garonne', ['nouvelle-aquitaine']],
+    'Saint-Étienne, dans la Loire' => ['Saint-Étienne et la Loire', ['auvergne-rhone-alpes']],
+]);
+
+it('exige la majuscule pour les lieux qui sont aussi des mots courants', function (string $text, array $expected): void {
+    expect($this->places->regions($text))->toBe($expected);
+})->with([
+    ['Trois tours de manège', []],
+    ['Les cheminots de Tours', ['centre-val-de-loire']],
+    ['Retrousser ses manches, la manche gagnée', []],
+    ['Les pêcheurs de la Manche', ['normandie']],
+    ['Un lot de consolation', []],
+    ['Le drapeau en berne', []],
+]);
+
+it('neutralise les expressions où un nom de département n’est pas un lieu', function (string $text): void {
+    expect($this->places->regions($text))->toBe([]);
+})->with([
+    ['Relations Nord-Sud'],
+    ['Les missiles de la Corée du Nord'],
+    ['Pétrole en mer du Nord'],
+    ['Un projet de loi pour le fleuve Loire'],
+]);
+
+it('reconnaît encore le Nord quand c’est le département', function (): void {
+    expect($this->places->regions('Fermeture d’usine dans le Nord'))->toBe(['hauts-de-france']);
+});
+
+it('ne reconnaît pas les noms trop ambigus seuls', function (): void {
+    expect($this->places->regions('Un sommet à Vienne'))->toBe([])
+        ->and($this->places->regions('Le stade de Saint-Denis'))->toBe([])
+        ->and($this->places->regions('Limoges, en Haute-Vienne'))->toBe(['nouvelle-aquitaine'])
+        ->and($this->places->regions('Violences policières en Seine-Saint-Denis'))->toBe(['ile-de-france']);
+});
+
+it('reconnaît les pays proposés au lecteur', function (string $text, array $expected): void {
+    expect($this->places->countries($text))->toEqualCanonicalizing($expected);
+})->with([
+    ['Manifestation à Bruxelles', ['BE']],
+    ['Genève et Lausanne', ['CH']],
+    ['Grève étudiante à Montréal', ['QC']],
+    ['Tunis, Casablanca, Alger', ['TN', 'MA', 'DZ']],
+    ['La Suisse et la Belgique', ['CH', 'BE']],
+    ['Le drapeau en berne à Paris', []],
+]);

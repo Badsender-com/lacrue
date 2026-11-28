@@ -1,0 +1,31 @@
+# 019 · Images servies par l'instance
+
+Statut : décidé (24 novembre 2026), mis en œuvre le 25 novembre 2026 (T39).
+
+## Contexte
+
+La lettre affichait l'image de l'article de tête à l'adresse donnée par le flux du média. Quand la messagerie du lecteur charge les images sans passer par son propre serveur, le serveur du média (ou de son hébergeur d'images) recevait l'adresse IP du lecteur, son logiciel et l'heure d'ouverture : une fuite vers un tiers, contraire à l'esprit de la règle « aucun pixel d'ouverture » (registre vie privée, ligne « Image de tête »). Les logos des médias, prévus sur leurs fiches publiques, posaient la même question, et une page publique ne charge aucune ressource extérieure (ADR 009). Sur Clever Cloud, le disque d'une application n'est pas persistant (ADR 005) : pas de fichiers à garder sur place.
+
+## Décision
+
+- **Copies allégées gardées en base** (`image_copies`, PostgreSQL en production, SQLite ailleurs), sans dépendance Composer ni service en plus (pas de Cellar, pas de S3). Les octets sont gardés en base64 dans une colonne texte : un `bytea` PostgreSQL demande une liaison PDO particulière que Laravel ne fait pas, et le texte se comporte de la même façon sous les deux moteurs. Coût : un tiers de place en plus, quelques Mo au total.
+- **Copie à l'avance, jamais pendant l'envoi ni à l'ouverture** : `lacrue:cache-images` (toutes les 5 minutes) copie les images des articles de la fenêtre de fraîcheur la plus longue et les logos des médias. La composition ne fait que chercher une copie (`ImageLibrary`) ; sans copie, pas d'image, jamais l'adresse d'origine.
+- **Téléchargement sûr** (`ImageDownloader`) : garde-fou réseau `OutboundUrlGuard` à chaque saut (redirections suivies à la main, trois au plus), connexion épinglée sur l'IP vérifiée et IP jointe contrôlée, http(s) seulement, délai de 10 s (5 s pour se connecter), 5 Mo au plus (refus sur l'annonce `Content-Length`, transfert coupé au-delà, contrôle à l'arrivée), pas de décompression (`Accept-Encoding: identity`), user-agent du projet avec contact.
+- **Type lu sur les octets** (`ImageInspector`) : signature du format et `getimagesizefromstring`, jamais l'en-tête `Content-Type`. Formats acceptés : JPEG, PNG, WebP, GIF. Le SVG est refusé (c'est un document, avec scripts et ressources), comme une page HTML ou un faux JPEG. Une image qui annonce plus de 25 millions de pixels (ou plus de 12 000 px de côté) est refusée avant tout décodage.
+- **Allègement** (`ImageSlimmer`) : avec l'extension GD, image décodée (première image d'un GIF animé), remise droite d'après son orientation EXIF, réduite à 1040 px de large (520 px affichés, le double pour les écrans denses), posée sur le fond de la lettre sous la transparence et réencodée en **JPEG** progressif, qualité 80 : le format que toutes les messageries affichent (Outlook ne lit pas le WebP), sans aucune métadonnée. Sans GD : seul un JPEG ou un PNG de 300 Ko au plus est gardé, métadonnées retirées sans décodage (`MetadataStripper` : EXIF, XMP, IPTC, commentaires, textes PNG) ; un WebP ou un GIF n'est pas copié. La copie est revérifiée avant d'être gardée.
+- **Service** : `GET /i/{empreinte}.{jpg|png|webp|gif}`, l'empreinte étant le SHA-256 de l'adresse d'origine (la même pour tous les lecteurs). Sans session ni cookie, type exact, `X-Content-Type-Options: nosniff`, `Content-Security-Policy: default-src 'none'; sandbox`, `Content-Disposition: inline`, cache public d'un an `immutable`. Rien n'est compté ni noté à la visite. Dans la lettre, adresse absolue sur `APP_URL` ; sur une fiche publique, chemin relatif (politique de contenu `img-src 'self'`).
+- **Échecs** : notés en base (raison montrable dans l'outil MCP `get-media` pour un logo), retentés après 6 heures, 3 essais au plus. Un serveur qui ne répond pas laisse ses autres images à la passe suivante ; une passe copie au plus 200 images en 4 minutes.
+- **Purge** : `lacrue:purge-images` (chaque jour) efface les copies qu'aucune édition n'a utilisées depuis `images.retention_days` jours (90 par défaut, comme les éditions) et les échecs aussi anciens. La composition note l'usage d'une copie une fois par jour au plus. Un logo reste tant que le média l'affiche.
+- **Logos** : adresse d'image saisie dans l'administration (« Suivi ») ou par l'outil MCP `update-media` (`logo_url`), copiée de la même façon, affichée sur la fiche publique du média. Pas de logos dans la lettre pour l'instant (poids, design) : suite possible, avec les mêmes copies.
+
+## La règle de tête ne change pas
+
+L'article de tête reste « le premier article qui a une image » au sens du flux (`image_url`), que la copie existe ou non. Faire dépendre la tête de la copie aurait fait dépendre la sélection d'un état qui change pendant une passe d'envoi (une copie qui arrive entre deux lecteurs) : deux lecteurs aux mêmes réglages auraient pu recevoir des lettres différentes. Sans copie, l'article reste en tête, sans image ; seule la présentation change. « La règle » le dit.
+
+## Conséquences
+
+- La lettre ne contient plus aucune adresse d'image hors du domaine de l'instance (test sur une édition complète). Le serveur d'un média ne voit plus l'adresse IP des lecteurs ; c'est l'instance qui la reçoit, dans les seuls journaux d'accès de l'hébergeur (7 jours).
+- Poids mesuré (images de test bruitées, cas défavorable) : une image de partage 1200 × 630 de 94 Ko devient une copie 1040 × 546 de 52 Ko ; une photo 2048 × 1365 de 439 Ko devient 1040 × 693 et 95 Ko (sans GD, elle ne serait pas copiée). Une lettre de test de quatre articles pèse 14 Ko de HTML. La copie est servie une fois par lecteur qui affiche les images, puis mise en cache.
+- Une image publiée juste avant un envoi peut ne pas encore être copiée : l'article part sans image.
+- GD est chargée par défaut sur l'application PHP de Clever Cloud (PHP 8.2 et plus, page « Extensions » de leur documentation) ; la prise en charge de JPEG et WebP par cette GD est à confirmer sur l'instance (`php -r 'print_r(gd_info());'`). Sans JPEG en écriture, le logiciel garde les originaux légers comme sans GD. L'image Docker du dépôt ajoute GD (JPEG, PNG, WebP).
+- Reste à voir : droits sur les images des médias (une vignette réduite qui renvoie vers l'article).

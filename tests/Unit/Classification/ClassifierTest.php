@@ -1,0 +1,221 @@
+<?php
+
+declare(strict_types=1);
+
+use App\Domain\Classification\ArticleInput;
+use App\Domain\Classification\Classification;
+use App\Domain\Classification\Classifier;
+use App\Domain\Classification\Dictionary;
+use App\Domain\Classification\DictionaryMatcher;
+use App\Domain\Classification\PlaceMatcher;
+use App\Domain\Classification\RegionDirectory;
+use App\Enums\ContentFormat;
+use App\Enums\Paywalled;
+use App\Enums\PaywallStatus;
+use App\Enums\ThemeSource;
+
+beforeEach(function (): void {
+    $root = dirname(__DIR__, 3);
+    $this->classifier = new Classifier(
+        new DictionaryMatcher(Dictionary::fromFile("{$root}/data/dictionnaire.json")),
+        new PlaceMatcher(RegionDirectory::fromFile("{$root}/data/lieux.json")),
+    );
+});
+
+function input(array $overrides = []): ArticleInput
+{
+    return new ArticleInput(...($overrides + [
+        'title' => 'Un titre sans mot du dictionnaire',
+        'url' => 'https://media.example/2026/11/21/un-titre/',
+        'categories' => [],
+        'mediaThemes' => ['luttes-et-mouvements'],
+        'mediaRegion' => null,
+        'mediaPaywall' => null,
+        'format' => ContentFormat::Article,
+    ]));
+}
+
+function sources(Classification $c): array
+{
+    return array_map(fn ($t): string => $t->theme.' / '.$t->source->value, $c->themes);
+}
+
+it('donne toujours le thème par défaut du média', function (): void {
+    $result = $this->classifier->classify(input(['mediaThemes' => ['luttes-et-mouvements', 'social-et-travail']]));
+
+    expect(sources($result))->toBe(['luttes-et-mouvements / media_default', 'social-et-travail / media_default']);
+});
+
+it('prend le thème d’une catégorie validée, et seulement validée', function (): void {
+    $result = $this->classifier->classify(input([
+        'categories' => ['Climat', 'Bure', 'Une'],
+        'validatedMappings' => ['climat' => 'ecologie-et-climat', 'bure' => null],
+        'knownMappings' => ['climat' => true, 'bure' => true],
+    ]));
+
+    expect(sources($result))->toContain('ecologie-et-climat / category')
+        ->and($result->proposedMappings)->toBe([]);
+    $category = collect($result->themes)->firstWhere('source', ThemeSource::Category);
+    expect($category->because)->toBe('Climat')->and($category->weight)->toBe(Classifier::WEIGHT_CATEGORY);
+});
+
+it('propose une correspondance pour une catégorie inconnue, avec la suggestion du dictionnaire', function (): void {
+    $result = $this->classifier->classify(input(['categories' => ['Violences policières', 'Grenoble', 'Non classé']]));
+
+    expect(array_map(fn ($p) => [$p->normalizedValue, $p->suggestedTheme], $result->proposedMappings))
+        ->toBe([['violences policieres', 'justice-police-et-libertes'], ['grenoble', null]])
+        ->and(sources($result))->not->toContain('justice-police-et-libertes / category');
+});
+
+it('ne repropose pas une catégorie déjà en attente de relecture', function (): void {
+    $result = $this->classifier->classify(input(['categories' => ['Social'], 'knownMappings' => ['social' => true]]));
+
+    expect($result->proposedMappings)->toBe([])->and(sources($result))->toBe(['luttes-et-mouvements / media_default']);
+});
+
+it('reconnaît les mots du titre et du dernier segment de l’adresse, pas ceux de ses rubriques', function (): void {
+    $result = $this->classifier->classify(input([
+        'title' => 'Une papeterie à l’arrêt',
+        'url' => 'https://ecologie.example/international/2026/greve-papeterie',
+    ]));
+
+    expect(sources($result))->toBe(['social-et-travail / keywords']);
+});
+
+it('range une rubrique de l’adresse par sa correspondance validée, jamais par les mots', function (): void {
+    $article = [
+        'title' => 'Un rire à contretemps',
+        'url' => 'https://m.example/penser-les-luttes/un-rire-a-contretemps',
+        'categories' => ['/penser-les-luttes/'],
+        'mediaThemes' => ['culture-et-idees'],
+    ];
+
+    $pending = $this->classifier->classify(input($article));
+    $ignored = $this->classifier->classify(input($article + ['validatedMappings' => ['penser les luttes' => null], 'knownMappings' => ['penser les luttes' => true]]));
+    $validated = $this->classifier->classify(input($article + ['validatedMappings' => ['penser les luttes' => 'luttes-et-mouvements'], 'knownMappings' => ['penser les luttes' => true]]));
+
+    expect(sources($pending))->toBe(['culture-et-idees / media_default'])
+        ->and($pending->proposedMappings)->toHaveCount(1)
+        ->and($pending->proposedMappings[0]->normalizedValue)->toBe('penser les luttes')
+        ->and($pending->proposedMappings[0]->suggestedTheme)->toBe('luttes-et-mouvements')
+        ->and(sources($ignored))->toBe(['culture-et-idees / media_default'])
+        ->and(sources($validated))->toBe(['luttes-et-mouvements / category']);
+});
+
+it('lit le titre même quand une catégorie est validée (ADR 024)', function (): void {
+    $result = $this->classifier->classify(input([
+        'title' => 'Grève à la papeterie',
+        'categories' => ['Monde'],
+        'validatedMappings' => ['monde' => 'international'],
+        'knownMappings' => ['monde' => true],
+    ]));
+
+    expect(sources($result))->toBe(['social-et-travail / keywords', 'international / category']);
+});
+
+it('garde deux thèmes au plus : d’abord ceux que donnent à la fois une catégorie et le titre, puis le titre, puis les catégories', function (): void {
+    $mappings = ['monde' => 'international', 'climat' => 'ecologie-et-climat', 'travail' => 'social-et-travail'];
+    $result = $this->classifier->classify(input([
+        'title' => 'Grève des enseignants pour le climat',
+        'categories' => ['Monde', 'Climat', 'Travail'],
+        'validatedMappings' => $mappings,
+        'knownMappings' => array_fill_keys(array_keys($mappings), true),
+    ]));
+
+    // Écologie et Social viennent des deux sources ; Éducation (titre seul) et International (catégorie seule) cèdent.
+    expect(array_values(array_unique(array_map(fn ($t): string => $t->theme, $result->themes))))
+        ->toBe(['ecologie-et-climat', 'social-et-travail'])
+        ->and(sources($result))->toBe([
+            'ecologie-et-climat / category', 'ecologie-et-climat / keywords',
+            'social-et-travail / category', 'social-et-travail / keywords',
+        ]);
+});
+
+it('entre deux thèmes du titre, préfère celui qui a le plus de mots reconnus', function (): void {
+    $result = $this->classifier->classify(input([
+        'title' => 'Grève et syndicats : les enseignants face au climat',
+        'url' => 'https://m.example/a/12345',
+    ]));
+
+    expect(sources($result)[0])->toBe('social-et-travail / keywords')
+        ->and(count($result->themes))->toBe(Classifier::MAX_THEMES);
+});
+
+it('ne prend le thème du média que si ni catégorie ni titre ne rangent l’article', function (): void {
+    $result = $this->classifier->classify(input(['title' => 'Grève à la papeterie']));
+
+    expect(sources($result))->toBe(['social-et-travail / keywords']);
+});
+
+it('lit l’extrait avec le titre (ADR 025)', function (): void {
+    $result = $this->classifier->classify(input([
+        'title' => 'Un rire à contretemps',
+        'excerpt' => 'Les salariés de la papeterie sont en grève depuis lundi.',
+    ]));
+
+    expect(sources($result))->toBe(['social-et-travail / keywords']);
+});
+
+it('compte une racine du titre et la même dans l’extrait pour deux', function (): void {
+    $result = $this->classifier->classify(input([
+        'title' => 'Grève : les enseignants et le climat',
+        'url' => 'https://m.example/a/12345',
+        'excerpt' => 'La grève continue.',
+    ]));
+
+    // Trois thèmes à une racine dans le titre ; l’extrait fait passer Social devant, puis l’alphabet départage.
+    expect(sources($result))->toBe(['social-et-travail / keywords', 'ecologie-et-climat / keywords']);
+});
+
+it('ne compte qu’une fois un même thème par une même source', function (): void {
+    $result = $this->classifier->classify(input(['title' => 'Grève et syndicats', 'url' => 'https://m.example/greve-syndicats']));
+
+    expect(array_count_values(sources($result))['social-et-travail / keywords'])->toBe(1);
+});
+
+it('rattache la région d’un média local et les régions citées', function (): void {
+    $result = $this->classifier->classify(input([
+        'title' => 'Manifestation à Rennes et à Saint-Étienne',
+        'mediaRegion' => 'normandie',
+    ]));
+
+    expect($result->regions)->toEqualCanonicalizing(['normandie', 'bretagne', 'auvergne-rhone-alpes'])
+        ->and($result->regions[0])->toBe('normandie');
+});
+
+it('ne prend pas « des tours » pour la ville de Tours', function (): void {
+    expect($this->classifier->classify(input(['title' => 'Trois tours de manège']))->regions)->toBe([])
+        ->and($this->classifier->classify(input(['title' => 'Les cheminots de Tours en grève']))->regions)->toBe(['centre-val-de-loire']);
+});
+
+it('détecte une enquête par le titre, les catégories ou l’adresse', function (array $overrides, bool $expected): void {
+    expect($this->classifier->classify(input($overrides))->isInvestigation)->toBe($expected);
+})->with([
+    'catégorie' => [['categories' => ['Enquêtes']], true],
+    'adresse' => [['url' => 'https://m.example/enquete/les-marches-de-l-eau'], true],
+    'titre' => [['title' => 'Enquête : les marchés de l’eau'], true],
+    'rien' => [[], false],
+]);
+
+it('déduit le statut payant du média, puis des marqueurs', function (?PaywallStatus $status, array $categories, Paywalled $expected): void {
+    expect($this->classifier->classify(input(['mediaPaywall' => $status, 'categories' => $categories]))->paywalled)->toBe($expected);
+})->with([
+    'payant' => [PaywallStatus::Paid, [], Paywalled::Yes],
+    'gratuit, même avec un marqueur' => [PaywallStatus::Free, ['Réservé aux abonnés'], Paywalled::No],
+    'mixte avec marqueur' => [PaywallStatus::Mixed, ['Réservé aux abonnés'], Paywalled::Yes],
+    'mixte sans marqueur' => [PaywallStatus::Mixed, ['Social'], Paywalled::Unknown],
+    'inconnu' => [null, [], Paywalled::Unknown],
+]);
+
+it('déduit le format des catégories et de l’adresse, sans écraser celui du fichier joint', function (): void {
+    expect($this->classifier->classify(input(['categories' => ['Podcast']]))->format)->toBe(ContentFormat::Podcast)
+        ->and($this->classifier->classify(input(['url' => 'https://m.example/videos/le-debat']))->format)->toBe(ContentFormat::Video)
+        ->and($this->classifier->classify(input(['format' => ContentFormat::Video, 'categories' => ['Podcast']]))->format)->toBe(ContentFormat::Video)
+        ->and($this->classifier->classify(input())->format)->toBe(ContentFormat::Article);
+});
+
+it('donne le même résultat pour la même entrée', function (): void {
+    $input = input(['title' => 'Grève à Rennes', 'categories' => ['Climat']]);
+
+    expect($this->classifier->classify($input))->toEqual($this->classifier->classify($input));
+});

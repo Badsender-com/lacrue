@@ -1,0 +1,255 @@
+<?php
+
+declare(strict_types=1);
+
+/*
+| Textes du diagnostic des flux (T29), affichés sur la fiche publique de chaque média (T31)
+| et repris dans la campagne de contact. Lecteurs visés : les responsables des médias, pas
+| forcément techniciens. Vouvoiement, phrases simples, pas de jargon sans explication.
+|
+| criteria.{critère}.label : nom du critère.
+| criteria.{critère}.{cas}.text : ce qu'on a constaté (« :items » est remplacé par un nombre).
+| criteria.{critère}.{cas}.advice : ce que le média peut faire (vide quand il n'y a rien à faire).
+|
+| À relire par l'équipe avant publication. Une autre instance peut adapter ce fichier.
+*/
+
+return [
+
+    'status' => [
+        'included' => 'Repris dans les lettres',
+        'included_with_issues' => 'Repris, avec des points à améliorer',
+        'not_included' => 'Pas encore repris',
+    ],
+
+    'levels' => [
+        'good' => 'Bon',
+        'improve' => 'À améliorer',
+        'blocking' => 'Bloquant',
+        'info' => 'À savoir',
+    ],
+
+    'not_observed' => [
+        'text' => 'Nous n’avons pas encore pu observer ce point : le flux n’a pas été lu en entier depuis la mise en place du diagnostic.',
+        'advice' => '',
+    ],
+
+    'criteria' => [
+
+        'feed' => [
+            'label' => 'Flux RSS',
+            'missing' => [
+                'text' => 'Nous n’avons pas trouvé de flux RSS ou Atom pour ce média. Sans flux, nous ne pouvons pas reprendre ses articles.',
+                'advice' => 'Un flux RSS est une adresse qui liste vos derniers articles dans un format lisible par les logiciels. La plupart des outils de publication en proposent un (WordPress : votre-site/feed/ ; SPIP : spip.php?page=backend). Activez-le, indiquez-le dans l’en-tête de vos pages, puis écrivez-nous son adresse.',
+            ],
+            'inactive' => [
+                'text' => 'Nous ne lisons plus ce flux : nous l’avons désactivé, parce qu’il ne permettait pas de reprendre vos articles.',
+                'advice' => 'Le relevé technique ci-dessous dit ce que nous avons constaté. Si le flux a été corrigé, ou si vous en avez un autre, écrivez-nous son adresse.',
+            ],
+        ],
+
+        'readable' => [
+            'label' => 'Flux lisible',
+            'ok' => ['text' => 'Votre flux se lit sans erreur.', 'advice' => ''],
+            'not_read' => ['text' => 'Nous n’avons pas encore lu votre flux.', 'advice' => ''],
+            'intermittent' => [
+                'text' => 'Nos dernières lectures ont échoué (:errors de suite). Cela peut venir d’une panne passagère de votre site.',
+                'advice' => 'Si cela dure, vérifiez que l’adresse de votre flux s’ouvre bien dans un navigateur.',
+            ],
+            'html_page' => [
+                'text' => 'L’adresse de votre flux renvoie une page web, et non un flux RSS. Nous ne pouvons pas en lire les articles.',
+                'advice' => 'Le flux a sans doute changé d’adresse, ou une extension (cache, sécurité, page de consentement) s’interpose. Ouvrez l’adresse dans un navigateur : vous devez voir une liste d’articles en XML. Envoyez-nous la bonne adresse si elle a changé.',
+            ],
+            'not_found' => [
+                'text' => 'L’adresse de votre flux n’existe plus (erreur :status).',
+                'advice' => 'Indiquez-nous la nouvelle adresse de votre flux. Si possible, redirigez l’ancienne vers la nouvelle : les autres lecteurs de votre flux en profiteront aussi.',
+            ],
+            'empty_body' => [
+                'text' => 'Votre serveur répond, mais le flux est vide.',
+                'advice' => 'Vérifiez dans votre outil de publication que le flux est activé et qu’il contient vos derniers articles.',
+            ],
+            'invalid_xml' => [
+                'text' => 'Votre flux contient une erreur de syntaxe qui empêche de le lire : un caractère interdit, une balise mal fermée ou un fichier coupé.',
+                'advice' => 'Passez l’adresse de votre flux dans un validateur (validator.w3.org/feed) : il indique la ligne en cause. Le problème vient souvent d’une extension ou d’un caractère spécial dans un titre.',
+            ],
+            'unreachable' => [
+                'text' => 'Votre serveur ne répond pas quand nous lisons le flux (:errors tentatives de suite).',
+                'advice' => 'Vérifiez que votre site est en ligne. Si un pare-feu bloque les lectures automatiques, autorisez notre robot : il s’annonce comme « LaCrue » et lit votre flux au plus toutes les :fetch_minutes min.',
+            ],
+            'forbidden' => [
+                'text' => 'Votre serveur refuse de nous donner le flux (erreur :status).',
+                'advice' => 'Un pare-feu ou un service anti-robots bloque sans doute les lectures automatiques. Autorisez notre robot, qui s’annonce comme « LaCrue ».',
+            ],
+            'other' => [
+                'text' => 'Nos dernières lectures de votre flux ont échoué (:errors de suite).',
+                'advice' => 'Écrivez-nous : nous vous dirons ce que nous voyons de notre côté.',
+            ],
+        ],
+
+        'alive' => [
+            'label' => 'Publications récentes',
+            'ok' => ['text' => 'Dernier article le :last ; :count articles reçus ces 30 derniers jours.', 'advice' => ''],
+            'unknown' => ['text' => 'Nous ne connaissons pas encore la date de votre dernier article.', 'advice' => ''],
+            'slow' => [
+                'text' => 'Votre dernier article date du :last (il y a :days jours).',
+                'advice' => 'Si vous publiez toujours, vérifiez que vos nouveaux articles apparaissent bien dans le flux.',
+            ],
+            'silent' => [
+                'text' => 'Votre flux n’a rien publié depuis le :last (il y a :days jours). Nous ne reprenons pas un flux inactif depuis plus de :silent_days jours.',
+                'advice' => 'Si vous publiez toujours, votre flux n’est sans doute plus à jour, ou il a changé d’adresse : indiquez-nous la bonne.',
+            ],
+            'empty' => [
+                'text' => 'Votre flux ne contient aucun article.',
+                'advice' => 'Vérifiez dans votre outil de publication que le flux liste bien vos derniers articles.',
+            ],
+        ],
+
+        'depth' => [
+            'label' => 'Nombre d’articles dans le flux',
+            'ok' => ['text' => 'Votre flux contient vos :items derniers articles.', 'advice' => ''],
+            'few' => [
+                'text' => 'Votre flux ne contient que :items articles. Si vous en publiez plusieurs entre deux de nos lectures, certains peuvent nous échapper.',
+                'advice' => 'Réglez votre flux pour qu’il liste au moins vos 10 à 20 derniers articles (WordPress : Réglages, Lecture).',
+            ],
+            'none' => [
+                'text' => 'Votre flux ne contient aucun article.',
+                'advice' => 'Vérifiez dans votre outil de publication que le flux liste bien vos derniers articles.',
+            ],
+        ],
+
+        'excerpt' => [
+            'label' => 'Résumé des articles',
+            'ok' => ['text' => 'Vos articles ont un résumé que nous pouvons afficher dans la lettre.', 'advice' => ''],
+            'empty' => [
+                'text' => ':empty articles sur :items n’ont pas de résumé exploitable : la lettre n’affiche alors que leur titre.',
+                'advice' => 'Remplissez le champ « extrait » ou « chapô » de vos articles : une ou deux phrases qui donnent envie de lire. C’est ce texte que nous affichons sous le titre.',
+            ],
+            'full_text' => [
+                'text' => ':full articles sur :items transmettent leur texte intégral dans le flux. Nous n’en affichons jamais plus de 200 caractères et renvoyons toujours vers votre site, mais votre texte complet circule dans le flux.',
+                'advice' => 'Si vous préférez, réglez votre flux pour n’envoyer qu’un résumé (WordPress : Réglages, Lecture, « Extrait »).',
+            ],
+        ],
+
+        'categories' => [
+            'label' => 'Rubriques et catégories',
+            'ok' => ['text' => ':classified % de vos articles de ces 30 jours sont rangés grâce à leur rubrique : nous nous en servons pour les proposer aux lecteurs intéressés par ce thème.', 'advice' => ''],
+            'none' => [
+                'text' => 'Vos articles ne portent aucune rubrique ni catégorie dans le flux. Nous les rangeons alors d’après leurs mots, ce qui est moins sûr.',
+                'advice' => 'Faites apparaître la rubrique de chaque article dans le flux (balise « category »). La plupart des outils le font dès qu’une rubrique est choisie.',
+            ],
+            'partial' => [
+                'text' => 'Seulement :with articles sur :items portent une rubrique ou une catégorie.',
+                'advice' => 'Donnez une rubrique à chaque article : c’est ce qui nous permet de le proposer aux lecteurs intéressés par ce thème.',
+            ],
+            'scattered' => [
+                'text' => 'Vos articles portent surtout des mots-clés qui ne reviennent presque jamais : seulement :stable % d’entre eux ont une rubrique présente sur au moins trois articles. Des mots-clés aussi variés ne peuvent pas servir à les ranger, nous les rangeons d’après leurs mots.',
+                'advice' => 'Gardez des mots-clés si vous voulez, mais ajoutez à chaque article une rubrique stable, choisie dans une courte liste (par exemple « Écologie », « Social », « Culture »).',
+            ],
+            'pending_review' => [
+                'text' => 'Vos articles portent des rubriques stables, mais nous n’avons pas encore examiné leur correspondance avec nos thèmes. En attendant, ils sont rangés d’après leurs mots. Ce retard est de notre côté : ce point n’entre pas dans le score.',
+                'advice' => '',
+            ],
+            'unmatched' => [
+                'text' => 'Nous avons examiné vos rubriques, mais peu correspondent à nos thèmes : :classified % de vos articles de ces 30 jours sont rangés grâce à elles, les autres d’après leurs mots.',
+                'advice' => 'Si une de vos rubriques devrait correspondre à un de nos thèmes, dites-le-nous : le tableau « Rangement par catégorie », plus bas, montre nos choix.',
+            ],
+            'no_recent' => [
+                'text' => 'Nous n’avons pas reçu d’article avec une rubrique ces 30 derniers jours : nous ne pouvons pas encore juger de leur usage. Ce point n’entre pas dans le score.',
+                'advice' => '',
+            ],
+        ],
+
+        'image' => [
+            'label' => 'Image',
+            'ok' => ['text' => ':share % de vos articles ont une image : l’un d’eux peut ouvrir la lettre, avec son image.', 'advice' => ''],
+            'none' => [
+                'text' => 'Vos articles n’ont pas d’image dans le flux.',
+                'advice' => 'Ce n’est pas indispensable. Si vous le souhaitez, joignez l’image principale de l’article au flux (balise « enclosure » ou « media:content », ou une image au début de l’extrait).',
+            ],
+            'rare' => [
+                'text' => 'Peu de vos articles ont une image dans le flux (:with sur :items).',
+                'advice' => 'Ce n’est pas indispensable. Si vous le souhaitez, joignez l’image principale de chaque article au flux.',
+            ],
+        ],
+
+        'dates' => [
+            'label' => 'Dates de publication',
+            'ok' => ['text' => 'Les dates de vos articles sont présentes et cohérentes.', 'advice' => ''],
+            'missing' => [
+                'text' => ':missing articles sur :items n’ont pas de date de publication.',
+                'advice' => 'Donnez une date à chaque article dans le flux (balise « pubDate »).',
+            ],
+            'future' => [
+                'text' => ':future articles sont datés dans le futur.',
+                'advice' => 'Vérifiez le fuseau horaire de votre outil de publication, ou les articles programmés qui apparaissent avant leur date.',
+            ],
+            'grouped' => [
+                'text' => ':same articles portent exactement la même date et la même heure : cela arrive après un import ou une mise à jour en lot.',
+                'advice' => 'Gardez la date de première publication de chaque article, même quand vous le modifiez ou le réimportez.',
+            ],
+            'unordered' => [
+                'text' => 'Vos articles ne sont pas classés du plus récent au plus ancien dans le flux.',
+                'advice' => 'Ce n’est pas gênant pour nous, mais d’autres lecteurs de flux peuvent manquer vos nouveautés. Classez le flux par date de publication.',
+            ],
+        ],
+
+        'guid' => [
+            'label' => 'Identifiant des articles',
+            'ok' => ['text' => 'Chaque article a un identifiant stable : nous ne le reprenons jamais deux fois.', 'advice' => ''],
+            'missing' => [
+                'text' => ':without articles sur :items n’ont pas d’identifiant propre (balise « guid »). Nous utilisons alors leur adresse : si elle change, l’article peut nous revenir en double.',
+                'advice' => 'Donnez à chaque article un identifiant qui ne change jamais (balise « guid »). La plupart des outils le font d’eux-mêmes.',
+            ],
+        ],
+
+        'tracking' => [
+            'label' => 'Liens vers les articles',
+            'ok' => ['text' => 'Les liens de vos articles sont propres.', 'advice' => ''],
+            'present' => [
+                'text' => ':count liens sur :items portent des paramètres de suivi (par exemple utm_source ou xtor). Nous les retirons dès la lecture du flux et ajoutons les nôtres, qui vous indiquent dans vos statistiques que la visite vient de :instance.',
+                'advice' => 'Rien d’obligatoire. Si ces paramètres ne vous servent pas, vous pouvez les retirer de votre flux.',
+            ],
+        ],
+
+        'paywall' => [
+            'label' => 'Accès payant',
+            'free_media' => ['text' => 'Vos articles sont en accès libre.', 'advice' => ''],
+            'marked' => [
+                'text' => 'Votre flux indique quels articles sont en accès payant (:paid) et lesquels sont en accès libre (:free) : nous l’affichons dans la lettre et respectons le choix des lecteurs qui écartent les contenus payants.',
+                'advice' => '',
+            ],
+            'mixed_unmarked' => [
+                'text' => 'Une partie de vos articles est en accès payant, mais le flux ne dit pas lesquels. Nous ne pouvons ni prévenir les lecteurs, ni respecter le choix de ceux qui écartent les contenus payants.',
+                'advice' => 'Ajoutez une catégorie « Réservé aux abonnés » aux articles payants, ou « Accès libre » aux articles gratuits. Une seule des deux suffit, à condition d’être systématique.',
+            ],
+            'paid_media' => [
+                'text' => 'Vos articles sont en accès payant : la lettre les signale comme tels.',
+                'advice' => 'Si certains articles sont en accès libre, ajoutez-leur une catégorie « Accès libre » : nous pourrons les proposer aussi aux lecteurs qui écartent les contenus payants.',
+            ],
+            'unknown' => [
+                'text' => 'Nous ne savons pas si certains de vos articles sont en accès payant.',
+                'advice' => 'Si c’est le cas, dites-le-nous, et ajoutez une catégorie « Réservé aux abonnés » aux articles concernés (ou « Accès libre » aux autres).',
+            ],
+        ],
+
+        'conditional' => [
+            'label' => 'Lectures économes',
+            'ok' => ['text' => 'Votre serveur nous signale quand le flux n’a pas changé : nous ne le téléchargeons pas pour rien.', 'advice' => ''],
+            'none' => [
+                'text' => 'Votre serveur ne signale pas quand le flux n’a pas changé : nous le téléchargeons en entier à chaque lecture.',
+                'advice' => 'Pour les personnes qui gèrent votre site : activez les en-têtes « ETag » ou « Last-Modified » sur le flux (souvent fournis par une extension de cache). Votre serveur fait moins de travail, et nous aussi.',
+            ],
+        ],
+
+        'newsletter' => [
+            'label' => 'Infolettre',
+            'ok' => ['text' => 'Sous chacun de vos articles, la lettre propose de s’abonner à votre infolettre.', 'advice' => ''],
+            'none' => [
+                'text' => 'Nous n’avons pas trouvé d’infolettre pour ce média : la lettre propose à la place de suivre votre flux RSS.',
+                'advice' => 'Si vous avez une infolettre, envoyez-nous l’adresse de sa page d’inscription.',
+            ],
+        ],
+
+    ],
+
+];

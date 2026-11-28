@@ -1,0 +1,139 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Domain\Classification;
+
+use InvalidArgumentException;
+
+/**
+ * Lieux de data/lieux.json : régions (avec départements, préfectures, villes et alias)
+ * et pays proposés au lecteur. Fournit la correspondance nom de lieu → région ou pays.
+ */
+final class RegionDirectory
+{
+    /** @var array<string, string> slug => libellé */
+    private array $labels = [];
+
+    /** @var array<string, string> nom normalisé => slug de région */
+    private array $regionsByName = [];
+
+    /** @var array<string, string> code => libellé */
+    private array $countryLabels = [];
+
+    /** @var array<string, string> nom normalisé => code pays */
+    private array $countriesByName = [];
+
+    /** @var array<string, string> nom normalisé => nom tel qu'écrit, pour les noms sensibles à la casse */
+    private array $caseSensitive = [];
+
+    /** @var list<string> expressions normalisées qui ne désignent pas un lieu (« nord sud », « coree du nord ») */
+    private array $ignored = [];
+
+    /**
+     * @param  list<array{slug: string, label: string, departements?: list<array{code: string, nom: string, prefecture: string}>, villes?: list<string>, alias?: list<string>}>  $regions
+     * @param  list<string>  $caseSensitive  noms qui sont aussi des mots courants (« Tours »)
+     * @param  list<array{code: string, label: string, alias?: list<string>}>  $countries
+     * @param  list<string>  $ignored  noms trop ambigus pour être reconnus seuls (« Vienne »)
+     */
+    public function __construct(
+        array $regions,
+        array $caseSensitive = [],
+        array $countries = [],
+        array $ignored = [],
+        private readonly Normalizer $normalizer = new Normalizer,
+    ) {
+        $this->ignored = array_values(array_filter(array_map($this->normalizer->normalize(...), $ignored)));
+        $skip = array_flip($this->ignored);
+
+        foreach ($caseSensitive as $name) {
+            $this->caseSensitive[$this->normalizer->normalize($name)] = $name;
+        }
+
+        foreach ($regions as $region) {
+            $this->labels[$region['slug']] = $region['label'];
+            $names = [$region['label'], ...($region['villes'] ?? []), ...($region['alias'] ?? [])];
+            foreach ($region['departements'] ?? [] as $department) {
+                $names[] = $department['nom'];
+                $names[] = $department['prefecture'];
+            }
+            foreach ($names as $name) {
+                $normalized = $this->normalizer->normalize($name);
+                if ($normalized !== '' && ! isset($skip[$normalized])) {
+                    $this->regionsByName[$normalized] ??= $region['slug'];
+                }
+            }
+        }
+
+        foreach ($countries as $country) {
+            $this->countryLabels[$country['code']] = $country['label'];
+            foreach ([$country['label'], ...($country['alias'] ?? [])] as $name) {
+                $normalized = $this->normalizer->normalize($name);
+                if ($normalized !== '' && ! isset($skip[$normalized])) {
+                    $this->countriesByName[$normalized] ??= $country['code'];
+                }
+            }
+        }
+    }
+
+    public static function fromFile(string $path): self
+    {
+        $json = is_file($path) ? file_get_contents($path) : false;
+        if ($json === false) {
+            throw new InvalidArgumentException("Fichier de lieux introuvable : {$path}");
+        }
+
+        /** @var array{regions: list<array{slug: string, label: string, departements?: list<array{code: string, nom: string, prefecture: string}>, villes?: list<string>, alias?: list<string>}>, sensibles_a_la_casse?: list<string>, pays?: list<array{code: string, label: string, alias?: list<string>}>, ignores?: list<string>} $data */
+        $data = json_decode($json, true, flags: JSON_THROW_ON_ERROR);
+
+        return new self($data['regions'], $data['sensibles_a_la_casse'] ?? [], $data['pays'] ?? [], $data['ignores'] ?? []);
+    }
+
+    /** @return array<string, string> slug => libellé */
+    public function labels(): array
+    {
+        return $this->labels;
+    }
+
+    /** @return array<string, string> code => libellé */
+    public function countryLabels(): array
+    {
+        return $this->countryLabels;
+    }
+
+    /** @return array<string, string> nom de lieu normalisé => slug de région */
+    public function names(): array
+    {
+        return $this->regionsByName;
+    }
+
+    /** @return array<string, string> nom de lieu normalisé => code pays */
+    public function countryNames(): array
+    {
+        return $this->countriesByName;
+    }
+
+    /** @return list<string> expressions normalisées à retirer du texte avant la recherche */
+    public function ignoredNames(): array
+    {
+        return $this->ignored;
+    }
+
+    /** Nom tel qu'il doit être écrit, si ce lieu est aussi un mot courant ; null sinon. */
+    public function caseSensitiveSpelling(string $normalizedName): ?string
+    {
+        return $this->caseSensitive[$normalizedName] ?? null;
+    }
+
+    /** Région d'un nom de lieu exact (« Grenoble », « Isère », « Île-de-France »), ou null. */
+    public function regionFor(string $place): ?string
+    {
+        return $this->regionsByName[$this->normalizer->normalize($place)] ?? null;
+    }
+
+    /** Pays d'un nom de lieu exact (« Bruxelles » → BE), ou null. */
+    public function countryFor(string $place): ?string
+    {
+        return $this->countriesByName[$this->normalizer->normalize($place)] ?? null;
+    }
+}

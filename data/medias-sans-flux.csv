@@ -1,0 +1,20 @@
+slug,nom,site,pays,reseau,infolettre,inscription_infolettre,mastodon,flux,etat_audit,note
+chabe,Chabe!,https://chabe.sumupstore.com/,FR (Lyon),Coop-médias,non,,,,sans_flux,Relevé Communivers : Non vérifié ; flux RSS : aucun trouvé
+chiche,Chiche!,https://chiche.makesense.org/,FR,Coop-médias,non,,,,sans_flux,Relevé Communivers : ❓ ; flux RSS : aucun trouvé
+climax,Climax,https://climaxfanzine.fr/,FR,Coop-médias,oui,https://climaxfanzine.fr/newsletter,,,sans_flux,Relevé Communivers : ✅ ; flux RSS : aucun trouvé
+clutch,Clutch,https://clutchmag.fr/,FR,Coop-médias,oui,https://clutchmag.fr/clutchletter,,,sans_flux,Relevé Communivers : ✅ ; flux RSS : aucun trouvé
+epop,ePOP,https://epop.network/fr/,FR,Coop-médias,non,,,,sans_flux,Relevé Communivers : ❌ ; flux RSS : aucun trouvé
+greenletter-club,Greenletter Club,https://greenletterclub.fr/,FR,Coop-médias,oui,,,,sans_flux,Relevé Communivers : ✅ (le média est une infolettre) ; flux RSS : aucun trouvé
+invendable,Invendable,https://www.revueinvendable.com/,FR,Coop-médias,non,,,,sans_flux,Relevé Communivers : ❌ ; flux RSS : aucun trouvé
+komune,Komune,https://www.komunemedia.fr/,FR,,non,,,,sans_flux,Relevé Communivers : ❌ ; flux RSS : aucun trouvé
+l-aut-journal,L’aut’journal,https://www.lautjournal.info/,QC,,oui,,,,sans_flux,Relevé Communivers : ✅ ; flux RSS : aucun trouvé
+l-autisme-et-nous,L’Autisme et nous,https://lautismeetnous.org/,FR,Coop-médias,oui,,,,sans_flux,Relevé Communivers : ✅ « La lettre d’Ulysse » ; flux RSS : aucun trouvé
+l-iceberg,L’Iceberg,https://liceberg.fr/,FR,Coop-médias,oui,,,,sans_flux,Relevé Communivers : ✅ ; flux RSS : aucun trouvé
+la-brique,La Brique,https://labrique.net/,FR (Lille),,non,,,,sans_flux,Relevé Communivers : ❌ ; flux RSS : aucun trouvé
+les-autres-possibles,Les Autres Possibles,https://lesautrespossibles.fr/,FR,Coop-médias,oui,https://lesautrespossibles.fr/newsletter,,,sans_flux,Relevé Communivers : ✅ ; flux RSS : aucun trouvé
+micros-rebelles,Micros Rebelles,https://www.micros-rebelles.fr/,FR,Coop-médias,oui,https://listes.micros-rebelles.fr/wws/subscribe/infolettre,,,sans_flux,Relevé Communivers : ✅ (liste Sympa) ; flux RSS : aucun trouvé
+on-est-pret,On Est Prêt,https://www.onestpret.com/,FR,Coop-médias,non,,,,sans_flux,Relevé Communivers : ❌ ; flux RSS : aucun trouvé
+popol,Popol,https://www.popol-media.com/,FR,,oui,https://popolpost.kessel.media/posts?landing=true,,,sans_flux,Relevé Communivers : ✅ ; flux RSS : aucun trouvé
+prison-insider,Prison Insider,https://www.prison-insider.com/,FR,,oui,https://www.prison-insider.com/presentation/week-fr,,,sans_flux,"Relevé Communivers : ✅ « Panorama », mensuelle ; flux RSS : aucun trouvé"
+tenk,Tënk,https://www.on-tenk.com/fr,FR,Coop-médias,oui,https://www.on-tenk.com/fr/inscription-newsletter/fr,,,sans_flux,Relevé Communivers : ✅ ; flux RSS : aucun trouvé
+un-bout-des-medias,Un Bout des Médias,https://www.unboutdesmedias.org/,FR,Coop-médias,oui,,,,sans_flux,Relevé Communivers : ✅ ; flux RSS : aucun trouvé

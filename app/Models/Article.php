@@ -1,0 +1,80 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Models;
+
+use App\Enums\ContentFormat;
+use App\Enums\Paywalled;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Carbon;
+
+/**
+ * Un article collecté. Jamais son texte complet : titre, extrait court, lien.
+ *
+ * @property ContentFormat $format
+ * @property Carbon|null $published_at
+ * @property Carbon $first_seen_at
+ * @property Paywalled $paywalled
+ * @property bool $is_investigation
+ */
+class Article extends Model
+{
+    protected $guarded = ['id'];
+
+    /**
+     * @return array<string, string>
+     */
+    protected function casts(): array
+    {
+        return [
+            'format' => ContentFormat::class,
+            'published_at' => 'datetime',
+            'first_seen_at' => 'datetime',
+            'paywalled' => Paywalled::class,
+            'is_investigation' => 'boolean',
+        ];
+    }
+
+    /**
+     * @return BelongsTo<Media, $this>
+     */
+    public function media(): BelongsTo
+    {
+        return $this->belongsTo(Media::class);
+    }
+
+    /**
+     * @return BelongsTo<Feed, $this>
+     */
+    public function feed(): BelongsTo
+    {
+        return $this->belongsTo(Feed::class);
+    }
+
+    /**
+     * @return HasMany<ArticleCategory, $this>
+     */
+    public function categories(): HasMany
+    {
+        return $this->hasMany(ArticleCategory::class);
+    }
+
+    /**
+     * @return HasMany<ArticleTheme, $this>
+     */
+    public function themes(): HasMany
+    {
+        return $this->hasMany(ArticleTheme::class);
+    }
+
+    /**
+     * @return HasMany<ArticlePlace, $this>
+     */
+    public function places(): HasMany
+    {
+        return $this->hasMany(ArticlePlace::class);
+    }
+}

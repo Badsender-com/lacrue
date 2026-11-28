@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:media="http://search.yahoo.com/mrss/">
+<channel>
+	<title>Radio Mistral</title>
+	<link>https://radio-mistral.example/</link>
+	<description>Radio associative</description>
+	<item>
+		<title>Les luttes paysannes en images</title>
+		<link>https://radio-mistral.example/luttes-paysannes</link>
+		<pubDate>Wed, 18 Nov 2026 10:00:00 +0100</pubDate>
+		<description>Reportage photo dans les fermes du plateau.</description>
+		<media:content url="https://radio-mistral.example/img/luttes.jpg" medium="image" type="image/jpeg" width="1200" height="800" />
+	</item>
+	<item>
+		<title>Débat vidéo : la presse indépendante</title>
+		<link>https://radio-mistral.example/debat-presse</link>
+		<pubDate>Tue, 17 Nov 2026 18:00:00 +0100</pubDate>
+		<description></description>
+		<media:content url="https://radio-mistral.example/video/debat.mp4" medium="video" type="video/mp4">
+			<media:thumbnail url="https://radio-mistral.example/video/debat.jpg" />
+		</media:content>
+	</item>
+</channel>
+</rss>

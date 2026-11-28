@@ -1,0 +1,202 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Domain\Media;
+
+use App\Domain\Admin\AdminJournal;
+use App\Domain\Classification\Dictionary;
+use App\Domain\Feeds\FeedEditor;
+use App\Enums\ContentFormat;
+use App\Enums\FollowStatus;
+use App\Enums\PaywallStatus;
+use App\Models\Media;
+use Illuminate\Support\Facades\Validator;
+use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
+
+/**
+ * Création et modification d'un média, pour l'administration et le serveur MCP (ADR 014 : la base
+ * fait foi). Mêmes règles de saisie partout, et chaque changement passe au journal.
+ * Thèmes, statut payant et région passent par MediaSettings, qui reclasse les articles.
+ */
+final class MediaEditor
+{
+    /** Champs modifiables directement ; le reste a son chemin (thèmes, flux, suivi). */
+    public const FIELDS = ['name', 'website_url', 'country', 'network', 'has_newsletter', 'newsletter_url', 'mastodon_url', 'logo_url', 'description', 'team_note', 'last_contacted_at'];
+
+    public function __construct(
+        private readonly AdminJournal $journal,
+        private readonly MediaSettings $settings,
+        private readonly FeedEditor $feeds,
+        private readonly FollowUp $followUp,
+        private readonly Dictionary $dictionary,
+    ) {}
+
+    /**
+     * @param  array<string, mixed>  $data  champs de FIELDS, plus themes, paywall_status, region et feeds (liste de {url, format})
+     */
+    public function create(array $data): Media
+    {
+        $valid = Validator::make($data, [
+            ...$this->rules(),
+            'name' => ['required', 'string', 'max:150'],
+            'website_url' => ['required', 'url:http,https', 'max:2048'],
+            'themes' => ['array', 'max:'.MediaSettings::MAX_THEMES],
+            'themes.*' => ['string', Rule::in(array_keys($this->dictionary->themeLabels()))],
+            'paywall_status' => ['nullable', Rule::enum(PaywallStatus::class)],
+            'region' => ['nullable', Rule::in(array_keys((array) config('lacrue.regions')))],
+            'feeds' => ['array', 'max:5'],
+            'feeds.*.url' => ['required', 'string', 'max:2048'],
+            'feeds.*.format' => ['nullable', Rule::enum(ContentFormat::class)],
+        ], $this->messages())->validate();
+
+        if (Media::where('website_url', $valid['website_url'])->exists()) {
+            throw ValidationException::withMessages(['website_url' => 'Un média a déjà ce site.']);
+        }
+
+        $media = Media::create([
+            'slug' => $this->uniqueSlug((string) $valid['name']),
+            'country' => 'FR',
+            'has_newsletter' => false,
+            ...array_intersect_key($valid, array_flip(self::FIELDS)),
+        ]);
+        if (($valid['newsletter_url'] ?? null) !== null) {
+            $media->update(['has_newsletter' => true]);
+        }
+        $this->journal->record('media.create', 'media', $media->id, $media->name, [], $this->snapshot($media));
+
+        $this->settings->apply([$media->id => [
+            'themes' => array_values($valid['themes'] ?? []),
+            'paywall' => $valid['paywall_status'] ?? null,
+            'region' => $valid['region'] ?? null,
+        ]]);
+        foreach ($valid['feeds'] ?? [] as $feed) {
+            $this->feeds->add($media, (string) $feed['url'], isset($feed['format']) ? ContentFormat::from((string) $feed['format']) : null);
+        }
+        $this->followUp->refreshOne($media->refresh());
+
+        return $media->refresh();
+    }
+
+    /** @param  array<string, mixed>  $changes  champs de FIELDS */
+    public function update(Media $media, array $changes): Media
+    {
+        $changes = array_intersect_key($changes, array_flip(self::FIELDS));
+        $valid = Validator::make($changes, $this->rules(), $this->messages())->validate();
+
+        $before = $this->snapshot($media);
+        foreach ($valid as $field => $value) {
+            $media->setAttribute($field, is_string($value) ? (trim($value) === '' ? null : trim($value)) : $value);
+        }
+        if ($media->newsletter_url !== null) {
+            $media->has_newsletter = true;
+        }
+        $media->save();
+        $this->journal->record('media.update', 'media', $media->id, $media->name, $before, $this->snapshot($media));
+
+        return $media;
+    }
+
+    /**
+     * Thèmes par défaut (deux au plus), statut payant, région ; null : inchangé. Reclasse les articles.
+     *
+     * @param  list<string>|null  $themes
+     * @return array{changed: int, reclassified: int}
+     */
+    public function settings(Media $media, ?array $themes = null, PaywallStatus|string|null $paywall = '', ?string $region = ''): array
+    {
+        $media->load(['themes' => fn ($q) => $q->orderBy('rank')]);
+
+        return $this->settings->apply([$media->id => [
+            'themes' => $themes ?? $media->themes->pluck('theme')->all(),
+            'paywall' => $paywall === '' ? $media->paywall_status?->value : ($paywall instanceof PaywallStatus ? $paywall->value : $paywall),
+            'region' => $region === '' ? $media->region : $region,
+        ]]);
+    }
+
+    /** Écarte un média, avec une raison publiée sur sa fiche. */
+    public function exclude(Media $media, string $reason): Media
+    {
+        $reason = trim($reason);
+        if ($reason === '' || mb_strlen($reason) > 1000) {
+            throw ValidationException::withMessages(['excluded_reason' => 'Indiquez pourquoi ce média est écarté (1000 caractères au plus) : la raison est affichée sur sa fiche.']);
+        }
+        $before = $this->snapshot($media);
+        $media->fill(['follow_status' => FollowStatus::Excluded, 'follow_reason' => null, 'excluded_reason' => $reason, 'follow_updated_at' => now()])->save();
+        $this->journal->record('media.exclude', 'media', $media->id, $media->name, $before, $this->snapshot($media));
+
+        return $media;
+    }
+
+    /** Rend la décision au diagnostic : repris ou pas encore repris. */
+    public function reinstate(Media $media): Media
+    {
+        if ($media->follow_status !== FollowStatus::Excluded) {
+            return $media;
+        }
+        $before = $this->snapshot($media);
+        $media->fill(['follow_status' => null, 'excluded_reason' => null])->save();
+        $this->followUp->refreshOne($media);
+        $this->journal->record('media.reinstate', 'media', $media->id, $media->name, $before, $this->snapshot($media->refresh()));
+
+        return $media;
+    }
+
+    /** @return array<string, mixed> */
+    public function snapshot(Media $media): array
+    {
+        return [
+            ...collect(self::FIELDS)->mapWithKeys(fn (string $f): array => [$f => $media->getAttribute($f) instanceof \DateTimeInterface ? $media->getAttribute($f)->format('Y-m-d') : $media->getAttribute($f)])->all(),
+            'follow_status' => $media->follow_status?->value,
+            'excluded_reason' => $media->excluded_reason,
+        ];
+    }
+
+    /** @return array<string, list<mixed>> */
+    private function rules(): array
+    {
+        return [
+            'name' => ['sometimes', 'required', 'string', 'max:150'],
+            'website_url' => ['sometimes', 'required', 'url:http,https', 'max:2048'],
+            'country' => ['sometimes', 'required', Rule::in(array_keys((array) config('lacrue.country_labels')))],
+            'network' => ['nullable', 'string', 'max:100'],
+            'has_newsletter' => ['sometimes', 'boolean'],
+            'newsletter_url' => ['nullable', 'url:http,https', 'max:2048'],
+            'mastodon_url' => ['nullable', 'url:https', 'max:2048'],
+            // Logo : copié par l'instance (lacrue:cache-images), jamais chargé chez le média par un lecteur (ADR 019).
+            'logo_url' => ['nullable', 'url:http,https', 'max:2048'],
+            'description' => ['nullable', 'string', 'max:300'],
+            'team_note' => ['nullable', 'string', 'max:5000'],
+            'last_contacted_at' => ['nullable', 'date', 'before_or_equal:today'],
+        ];
+    }
+
+    /** @return array<string, string> */
+    private function messages(): array
+    {
+        return [
+            'last_contacted_at.before_or_equal' => 'La date du dernier contact ne peut pas être dans le futur.',
+            'description.max' => 'La description tient en 300 caractères au plus.',
+            'mastodon_url.url' => 'Le compte Mastodon doit être une adresse https://…',
+            'logo_url.url' => 'Le logo doit être une adresse d’image http:// ou https://.',
+            'newsletter_url.url' => 'L’adresse d’inscription à l’infolettre doit commencer par http:// ou https://.',
+            'website_url.url' => 'Le site doit être une adresse http:// ou https://.',
+            'country.in' => 'Pays inconnu : utilisez un code de config/lacrue.php (FR, BE, CH…).',
+            'themes.*.in' => 'Ce thème n’existe pas dans le dictionnaire.',
+            'region.in' => 'Cette région n’existe pas.',
+        ];
+    }
+
+    private function uniqueSlug(string $name): string
+    {
+        $base = Str::slug($name) ?: 'media';
+        $slug = $base;
+        for ($i = 2; Media::where('slug', $slug)->exists(); $i++) {
+            $slug = "{$base}-{$i}";
+        }
+
+        return $slug;
+    }
+}

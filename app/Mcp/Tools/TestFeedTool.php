@@ -1,0 +1,37 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Mcp\Tools;
+
+use App\Domain\Feeds\FeedTester;
+use Illuminate\Contracts\JsonSchema\JsonSchema;
+use Illuminate\JsonSchema\Types\Type;
+use Laravel\Mcp\Request;
+use Laravel\Mcp\Response;
+use Laravel\Mcp\Server\Attributes\Description;
+use Laravel\Mcp\Server\Attributes\Name;
+use Laravel\Mcp\Server\Tools\Annotations\IsOpenWorld;
+use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
+
+#[Name('test-feed')]
+#[Description('Lit une adresse de flux RSS ou Atom sans rien enregistrer : lisible ou non, nombre d’articles, date du dernier, formats (articles, podcast, vidéo), cinq titres. Seules les adresses web publiques sont lues.')]
+#[IsReadOnly]
+#[IsOpenWorld]
+final class TestFeedTool extends AdminTool
+{
+    public function handle(Request $request, FeedTester $tester): Response
+    {
+        $data = $request->validate(['url' => ['required', 'string', 'max:2048']]);
+        $result = $tester->test($data['url']);
+        $result['sample_titles'] = ['note' => self::THIRD_PARTY, 'items' => $result['sample_titles']];
+
+        return $this->json($result);
+    }
+
+    /** @return array<string, Type> */
+    public function schema(JsonSchema $schema): array
+    {
+        return ['url' => $schema->string()->description('Adresse du flux (http ou https).')->required()];
+    }
+}

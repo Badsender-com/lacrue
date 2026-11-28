@@ -1,0 +1,282 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Domain\Feeds;
+
+use App\Domain\Classification\ArticleClassifier;
+use App\Domain\Classification\Normalizer;
+use App\Domain\Classification\UrlSections;
+use App\Domain\Selection\Freshness;
+use App\Models\Article;
+use App\Models\ArticleCategory;
+use App\Models\Feed;
+use Carbon\CarbonImmutable;
+use DateTimeImmutable;
+use Illuminate\Support\Facades\DB;
+
+/**
+ * Lit un flux, enregistre ses nouveaux articles et planifie la lecture suivante.
+ *
+ * - Un article déjà connu (même média, même guid) n'est jamais recréé ni modifié.
+ * - first_seen_at = moment de la collecte : c'est lui qui sert aux envois, pas la date du flux.
+ * - Chaque lecture laisse une ligne dans feed_fetches.
+ */
+final class FeedCollector
+{
+    /** Au plus ce nombre d'articles récents pour mesurer le rythme d'un flux. */
+    private const HISTORY_LIMIT = 5000;
+
+    public function __construct(
+        private readonly FeedFetcher $fetcher,
+        private readonly FeedParser $parser,
+        private readonly ArticleNormalizer $normalizer,
+        private readonly FetchInterval $interval,
+        private readonly ArticleClassifier $classifier,
+        private readonly FeedObserver $observer,
+        private readonly Freshness $freshness,
+        private readonly Normalizer $categoryNormalizer = new Normalizer,
+        private readonly UrlSections $urlSections = new UrlSections,
+    ) {}
+
+    /** @param  bool  $force  lecture complète, sans requête conditionnelle (pour observer le flux) */
+    public function collect(Feed $feed, bool $force = false): CollectResult
+    {
+        $now = CarbonImmutable::now();
+        $fetch = $force
+            ? $this->fetcher->fetch($feed->url)
+            : $this->fetcher->fetch($feed->url, $feed->etag, $feed->last_modified);
+
+        if ($fetch->status === FetchStatus::Error) {
+            return $this->failed($feed, $now, $fetch->httpStatus, $fetch->durationMs, (string) $fetch->error, $fetch->retryAfterSeconds);
+        }
+
+        if ($fetch->status === FetchStatus::NotModified) {
+            // Rien de neuf : le rythme se lit dans l'historique, la taille du flux dans la dernière lecture complète.
+            $decision = $this->interval->decide(new FetchHistory(
+                currentMinutes: $feed->interval_minutes,
+                slowerReads: $feed->slower_reads,
+                moments: $this->recentMoments($feed, $now),
+                feedSize: $this->lastFeedSize($feed),
+                notModified: true,
+            ), $now);
+            $this->succeeded($feed, $now, $fetch, $decision, null);
+            $this->log($feed, $now, 304, $fetch->durationMs, 0, 0, null);
+
+            return new CollectResult(FetchStatus::NotModified, nextIntervalMinutes: $decision->minutes, pace: $decision->pace);
+        }
+
+        try {
+            $parsed = $this->parser->parse((string) $fetch->body);
+        } catch (InvalidFeedException $e) {
+            return $this->failed($feed, $now, $fetch->httpStatus, $fetch->durationMs, $e->getMessage());
+        }
+
+        $articles = $this->normalizeAll($parsed, $feed);
+        $hadArticles = $feed->articles()->exists();
+        [$newCount, $knownCount] = $this->store($feed, $articles, $now, firstRead: ! $hadArticles);
+
+        // Relève adaptative (T40) : rythme des articles récents du flux (ceux de cette lecture compris),
+        // et perte possible quand aucun article lu n'était déjà connu.
+        $decision = $this->interval->decide(new FetchHistory(
+            currentMinutes: $feed->interval_minutes,
+            slowerReads: $feed->slower_reads,
+            moments: $this->recentMoments($feed, $now),
+            feedSize: count($articles),
+            newCount: $newCount,
+            knownCount: $knownCount,
+            firstRead: ! $hadArticles,
+        ), $now);
+
+        $feed->forceFill([
+            'observation' => $this->observer->observe($parsed, $fetch, $now)->toArray(),
+            'observed_at' => $now,
+        ]);
+        $this->succeeded($feed, $now, $fetch, $decision, $this->lastPublished($articles, $now));
+        $this->log($feed, $now, $fetch->httpStatus, $fetch->durationMs, count($articles), $newCount, null);
+
+        return new CollectResult(FetchStatus::Ok, count($articles), $newCount, $decision->minutes, pace: $decision->pace);
+    }
+
+    /** @return list<NormalizedArticle> */
+    private function normalizeAll(ParsedFeed $parsed, Feed $feed): array
+    {
+        $articles = [];
+        foreach ($parsed->items as $item) {
+            $article = $this->normalizer->normalize($item, $parsed->title, $feed->default_format);
+            $articles[$article->guid] ??= $article; // un guid répété dans le même flux ne compte qu'une fois
+        }
+
+        return array_values($articles);
+    }
+
+    /**
+     * @param  list<NormalizedArticle>  $articles
+     * @return array{0: int, 1: int} [nouveaux, déjà connus]
+     */
+    private function store(Feed $feed, array $articles, CarbonImmutable $now, bool $firstRead = false): array
+    {
+        if ($articles === []) {
+            return [0, 0];
+        }
+
+        $known = Article::query()
+            ->where('media_id', $feed->media_id)
+            ->whereIn('guid', array_map(static fn (NormalizedArticle $a): string => $a->guid, $articles))
+            ->pluck('guid')
+            ->flip();
+
+        $new = array_values(array_filter($articles, static fn (NormalizedArticle $a): bool => ! $known->has($a->guid)));
+        $created = [];
+
+        // Première lecture d'un flux (ADR 008) : ses archives gardent leur date de publication comme
+        // date de collecte, pour ne pas entrer d'un coup dans les envois du jour.
+        $dateCounts = array_count_values(array_filter(array_map(
+            static fn (NormalizedArticle $a): ?int => $a->publishedAt?->getTimestamp(), $articles,
+        ), static fn (?int $t): bool => $t !== null));
+
+        DB::transaction(function () use ($feed, $new, $now, $firstRead, $dateCounts, &$created): void {
+            foreach ($new as $article) {
+                $model = Article::create([
+                    'media_id' => $feed->media_id,
+                    'feed_id' => $feed->id,
+                    'guid' => $article->guid,
+                    'url' => $article->url,
+                    'title' => $article->title,
+                    'excerpt' => $article->excerpt,
+                    'image_url' => $article->imageUrl,
+                    'format' => $article->format,
+                    'published_at' => $article->publishedAt,
+                    'first_seen_at' => $firstRead ? $this->freshness->firstReadSeenAt($article->publishedAt, $now->toDateTimeImmutable(), $dateCounts) : $now,
+                ]);
+
+                $model->categories()->createMany($this->categoryRows($article->categories, $article->url));
+                $created[] = $model;
+            }
+        });
+
+        // Classement dans la foulée (T10) : un article collecté est tout de suite rangé.
+        $this->classifier->classify($created);
+
+        return [count($new), count($articles) - count($new)];
+    }
+
+    /**
+     * Catégories du flux, puis rubriques de l'adresse (ADR 023) qui ne répètent pas une catégorie.
+     *
+     * @param  list<string>  $categories
+     * @return list<array{value: string, normalized_value: string, origin: string}>
+     */
+    private function categoryRows(array $categories, string $url): array
+    {
+        $rows = [];
+        $seen = [];
+        foreach ($categories as $value) {
+            $normalized = mb_substr($this->normalizedCategory($value), 0, 500);
+            $seen[$normalized] = true;
+            $rows[] = ['value' => mb_substr($value, 0, 500), 'normalized_value' => $normalized, 'origin' => ArticleCategory::ORIGIN_FEED];
+        }
+        foreach ($this->urlSections->sections($url) as $value) {
+            $normalized = mb_substr($this->normalizedCategory($value), 0, 500);
+            if (! isset($seen[$normalized])) {
+                $seen[$normalized] = true;
+                $rows[] = ['value' => $value, 'normalized_value' => $normalized, 'origin' => ArticleCategory::ORIGIN_URL];
+            }
+        }
+
+        return $rows;
+    }
+
+    private function normalizedCategory(string $value): string
+    {
+        return $this->categoryNormalizer->normalize($value);
+    }
+
+    /**
+     * Moments de parution des articles du flux collectés pendant l'historique de la relève.
+     *
+     * @return list<DateTimeImmutable>
+     */
+    private function recentMoments(Feed $feed, CarbonImmutable $now): array
+    {
+        return Article::query()
+            ->where('feed_id', $feed->id)
+            ->where('first_seen_at', '>=', $now->subDays($this->interval->policy()->historyDays))
+            ->orderByDesc('first_seen_at')
+            ->limit(self::HISTORY_LIMIT)
+            ->get(['published_at', 'first_seen_at'])
+            ->map(static fn (Article $a): DateTimeImmutable => FetchInterval::moment(
+                $a->published_at?->toDateTimeImmutable(), $a->first_seen_at->toDateTimeImmutable(),
+            ))
+            ->values()
+            ->all();
+    }
+
+    /** Nombre d'articles affichés par le flux à sa dernière lecture complète. */
+    private function lastFeedSize(Feed $feed): int
+    {
+        $observed = (int) ($feed->observation['items'] ?? 0);
+
+        return $observed > 0 ? $observed : (int) $feed->fetches()->where('http_status', 200)->latest('id')->value('items_count');
+    }
+
+    private function succeeded(Feed $feed, CarbonImmutable $now, FetchResult $fetch, FetchDecision $decision, ?DateTimeImmutable $lastPublished): void
+    {
+        $feed->forceFill([
+            'last_fetched_at' => $now,
+            'last_http_status' => $fetch->httpStatus,
+            'consecutive_errors' => 0,
+            'etag' => $fetch->etag ?? $feed->etag,
+            'last_modified' => $fetch->lastModified ?? $feed->last_modified,
+            'interval_minutes' => $decision->minutes,
+            'fetch_pace' => $decision->pace,
+            'slower_reads' => $decision->slowerReads,
+            'next_fetch_at' => $now->addMinutes($decision->minutes),
+            'last_published_at' => $lastPublished ?? $feed->last_published_at,
+        ])->save();
+    }
+
+    private function failed(Feed $feed, CarbonImmutable $now, ?int $httpStatus, int $durationMs, string $error, ?int $retryAfterSeconds = null): CollectResult
+    {
+        // L'intervalle normal du flux ne bouge pas : seule la prochaine lecture est repoussée.
+        $errors = $feed->consecutive_errors + 1;
+        $wait = $this->interval->afterError($feed->interval_minutes, $errors, $retryAfterSeconds);
+
+        $feed->forceFill([
+            'last_fetched_at' => $now,
+            'last_http_status' => $httpStatus,
+            'consecutive_errors' => $errors,
+            'next_fetch_at' => $now->addMinutes($wait),
+        ])->save();
+
+        $this->log($feed, $now, $httpStatus, $durationMs, 0, 0, $error);
+
+        return new CollectResult(FetchStatus::Error, nextIntervalMinutes: $wait, error: $error);
+    }
+
+    private function log(Feed $feed, CarbonImmutable $now, ?int $httpStatus, int $durationMs, int $items, int $new, ?string $error): void
+    {
+        $feed->fetches()->create([
+            'fetched_at' => $now,
+            'http_status' => $httpStatus,
+            'duration_ms' => $durationMs,
+            'items_count' => $items,
+            'new_items_count' => $new,
+            'error' => $error === null ? null : mb_substr($error, 0, 1000),
+        ]);
+    }
+
+    /** @param  list<NormalizedArticle>  $articles */
+    private function lastPublished(array $articles, CarbonImmutable $now): ?DateTimeImmutable
+    {
+        $latest = null;
+        foreach ($articles as $article) {
+            $date = $article->publishedAt;
+            if ($date !== null && $date <= $now && ($latest === null || $date > $latest)) {
+                $latest = $date;
+            }
+        }
+
+        return $latest;
+    }
+}

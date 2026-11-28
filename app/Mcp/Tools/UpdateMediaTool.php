@@ -1,0 +1,53 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Mcp\Tools;
+
+use App\Domain\Media\MediaEditor;
+use Illuminate\Contracts\JsonSchema\JsonSchema;
+use Illuminate\JsonSchema\Types\Type;
+use Laravel\Mcp\Request;
+use Laravel\Mcp\Response;
+use Laravel\Mcp\Server\Attributes\Description;
+use Laravel\Mcp\Server\Attributes\Name;
+
+#[Name('update-media')]
+#[Description('Modifie l’identité ou les liens d’un média : nom, site, pays, réseau, infolettre, Mastodon, logo (adresse d’une image, copiée par l’instance puis affichée sur la fiche publique), description publique, note de l’équipe (jamais publiée, ne nommez personne), date du dernier contact. Seuls les champs donnés changent. Sans apply=true, essai seulement.')]
+final class UpdateMediaTool extends AdminTool
+{
+    public function handle(Request $request, MediaEditor $editor): Response
+    {
+        $request->validate(['media' => ['required']]);
+        $media = $this->findMedia($request);
+        if ($media === null) {
+            return Response::error('Média introuvable. Cherchez-le avec search-media.');
+        }
+        $changes = array_intersect_key($request->all(), array_flip(MediaEditor::FIELDS));
+        if ($changes === []) {
+            return Response::error('Aucun champ à modifier. Champs possibles : '.implode(', ', MediaEditor::FIELDS).'.');
+        }
+
+        return $this->write($request, fn () => $editor->update($media, $changes));
+    }
+
+    /** @return array<string, Type> */
+    public function schema(JsonSchema $schema): array
+    {
+        return [
+            'media' => $schema->string()->description('Identifiant ou slug.')->required(),
+            'name' => $schema->string(),
+            'website_url' => $schema->string(),
+            'country' => $schema->string(),
+            'network' => $schema->string(),
+            'has_newsletter' => $schema->boolean(),
+            'newsletter_url' => $schema->string()->nullable(),
+            'mastodon_url' => $schema->string()->nullable(),
+            'logo_url' => $schema->string()->nullable()->description('Adresse http(s) d’une image JPEG, PNG, WebP ou GIF ; copiée par l’instance (jamais de SVG).'),
+            'description' => $schema->string()->nullable()->description('300 caractères au plus.'),
+            'team_note' => $schema->string()->nullable()->description('Interne ; ne nommez personne.'),
+            'last_contacted_at' => $schema->string()->nullable()->description('AAAA-MM-JJ.'),
+            'apply' => $schema->boolean()->default(false),
+        ];
+    }
+}
