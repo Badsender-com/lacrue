@@ -79,37 +79,18 @@ Toutes les actions sont épinglées par SHA (Dependabot propose les mises à jou
 
 Merci de ne pas ouvrir de ticket public. Utilisez le signalement privé de GitHub (onglet « Security » › « Report a vulnerability ») ou écrivez à contact@lacrue.media (pour une autre instance, à son adresse de contact). Nous accusons réception sous 5 jours ouvrés et vous tenons au courant jusqu'à la correction. Seule la dernière version de la branche `main` est maintenue.
 
-## Avant de rendre le dépôt public
+## Passage en public
 
-- [x] Historique complet analysé avec gitleaks : aucune fuite (21 novembre 2026, 31 commits) ; aucun `.env` n'a jamais été commité.
-- [x] Actions épinglées par SHA, permissions de CI limitées.
-- [x] Historique relu le 28 novembre 2026 (180 commits, gitleaks : aucune fuite). Le dépôt public part d'un nouveau dépôt avec un seul commit : l'historique de travail (notes internes, liens privés, identifiants d'hébergement) reste dans le dépôt privé actuel, gardé comme archive.
-- [ ] Relancer gitleaks sur l'arbre juste avant le commit initial du dépôt public.
-- [x] Licence AGPL-3.0-or-later (`LICENSE`), polices sous OFL avec leur texte (`public/fonts`), nom et logo La Crue réservés (`public/img/NOTICE.md`) (28 novembre 2026).
-- [x] Adresse de contact et délai de réponse confirmés : contact@lacrue.media, 5 jours ouvrés (28 novembre 2026).
-- [x] Liste des médias de Communivers : accord pour la republier (28 novembre 2026).
-- [x] Créer le secret `CLAUDE_API_KEY` (21 novembre 2026).
-- [ ] Publier, le jour venu (rien n'est fait tant que l'équipe ne l'a pas décidé) :
+Fait le 28 novembre 2026.
 
-  1. Renommer le dépôt privé, qui devient l'archive : `gh repo rename lacrue-archive --repo Badsender-com/lacrue`.
-  2. Dans le clone local, à jour et propre, créer le commit initial sans historique : `git checkout --orphan public`, `git add -A`, `git commit -m "LaCrue, première version publique"`, puis gitleaks sur l'arbre (voir plus haut).
-  3. Créer le dépôt public et y pousser ce commit :
+- Historique de travail relu avec gitleaks (180 commits, aucune fuite), puis gardé dans un dépôt privé, `Badsender-com/lacrue-archive` : il contient des notes internes, des liens vers des documents privés et des identifiants d'hébergement. Le dépôt public part d'un seul commit, scanné avant publication. Les empreintes de commit citées dans la documentation antérieure (registre de `docs/vie-privee.md`, `TASKS.md`) renvoient à cette archive.
+- Licence AGPL-3.0-or-later (`LICENSE`) ; polices sous OFL avec leur texte (`public/fonts`) ; nom et logo La Crue réservés (`public/img/NOTICE.md`).
+- Signalement : contact@lacrue.media, accusé de réception sous 5 jours ouvrés ; signalement privé GitHub activé.
+- Secret scanning et push protection activés.
+- Liste des médias de Communivers republiée avec leur accord.
+- Clever Cloud : le premier déploiement depuis le nouveau dépôt se fait en forçant (`clever deploy --force`), l'historique n'ayant aucun lien avec l'ancien.
 
-     ```bash
-     gh repo create Badsender-com/lacrue --public --description "Logiciel libre de méta-infolettre des médias indépendants"
-     git remote set-url origin https://github.com/Badsender-com/lacrue.git
-     git push -u origin public:main
-     ```
+Reste à faire :
 
-  4. Recréer le secret `CLAUDE_API_KEY` dans le nouveau dépôt, puis activer secret scanning, push protection et le signalement privé :
-
-     ```bash
-     gh api -X PATCH repos/Badsender-com/lacrue -f 'security_and_analysis[secret_scanning][status]=enabled' -f 'security_and_analysis[secret_scanning_push_protection][status]=enabled'
-     gh api -X PUT repos/Badsender-com/lacrue/private-vulnerability-reporting
-     ```
-
-  5. Clever Cloud : le prochain déploiement part d'un historique sans lien avec l'ancien, il se fait donc une fois en forçant (`clever deploy --force`).
-
-  Les empreintes de commit citées dans la documentation antérieure (registre de `docs/vie-privee.md`, `TASKS.md`) renvoient à l'archive privée.
-
-- [ ] Protéger `main` : PR obligatoire, CI et Sécurité au vert avant fusion.
+- [ ] Recréer le secret `CLAUDE_API_KEY` dans le dépôt public (revue Claude des PR).
+- [ ] Protéger `main` : PR obligatoire, CI et Sécurité au vert avant fusion (change la façon de travailler : plus de push direct).

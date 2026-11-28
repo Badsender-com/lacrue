@@ -38,9 +38,10 @@ afterEach(fn () => Carbon::setTestNow());
 /** Articles en santé, publiés dans les heures qui précèdent un instant (UTC). */
 function zoneArticles(string $utc, int $perMedia = 2): void
 {
-    foreach (Media::with('feeds')->get() as $media) {
+    // Décalage par rang du média, pas par identifiant : sur PostgreSQL, les séquences avancent d'un test à l'autre.
+    foreach (Media::with('feeds')->orderBy('id')->get()->values() as $rank => $media) {
         foreach (range(1, $perMedia) as $i) {
-            $at = CarbonImmutable::parse($utc, 'UTC')->subHours($i * 3 + $media->id);
+            $at = CarbonImmutable::parse($utc, 'UTC')->subHours($i * 3 + $rank + 1);
             $article = Article::create(['media_id' => $media->id, 'feed_id' => $media->feeds->first()->id, 'guid' => "{$media->slug}-{$utc}-{$i}", 'url' => "https://{$media->slug}.example/{$at->timestamp}-{$i}", 'title' => "{$media->name} {$i} du {$utc}", 'published_at' => $at, 'first_seen_at' => $at->addMinutes(5)]);
             $article->themes()->create(['theme' => 'sante', 'source' => ThemeSource::MediaDefault, 'weight' => 1]);
         }
