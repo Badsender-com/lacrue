@@ -123,6 +123,10 @@
                         <p class="copy-status visually-hidden" role="status" data-copy-status></p>
                     @else Pas de flux connu @endif
                 </dd>
+                @if ($media->donation_url || $media->subscription_url)
+                    <dt class="lc-libelle">Soutenir</dt>
+                    <dd><ul class="reseaux">@if ($media->donation_url)<li><a class="lc-lien" href="{{ $media->donation_url }}" rel="noopener">Faire un don</a></li>@endif @if ($media->subscription_url)<li><a class="lc-lien" href="{{ $media->subscription_url }}" rel="noopener">S’abonner (numérique ou papier)</a></li>@endif</ul></dd>
+                @endif
                 @php($socials = \App\Domain\Media\SocialLinks::forDisplay($media->mastodon_url, $media->social_links))
                 <dt class="lc-libelle">Réseaux sociaux</dt>
                 <dd>@if ($socials === [])Pas de compte connu @else<ul class="reseaux">@foreach ($socials as $social)<li>{{ $social['label'] }} : <a class="lc-lien" href="{{ $social['url'] }}" rel="noopener">{{ $social['label'] === 'Mastodon' ? $social['text'] : preg_replace('#^https://(www\.)?#', '', rtrim($social['url'], '/')) }}</a></li>@endforeach</ul>@endif</dd>

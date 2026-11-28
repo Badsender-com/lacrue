@@ -222,6 +222,17 @@ describe('fiche en deux parties (T33)', function (): void {
         $this->get('/medias/alpha')->assertOk()->assertSeeInOrder(['Réseaux sociaux', 'Pas de compte connu', 'Ces 30 derniers jours']);
     });
 
+    it('donne les pages pour soutenir le média, seulement quand elles sont connues', function (): void {
+        $this->get('/medias/alpha')->assertOk()->assertDontSee('Faire un don')->assertDontSee('Soutenir');
+
+        Media::where('slug', 'alpha')->update(['donation_url' => 'https://alpha.example/don', 'subscription_url' => 'https://alpha.example/abonnement']);
+
+        $page = $this->get('/medias/alpha')->assertOk()
+            ->assertSeeInOrder(['Infolettre', 'Soutenir', 'Faire un don', 'S’abonner (numérique ou papier)', 'Réseaux sociaux'])
+            ->getContent();
+        expect($page)->toContain('href="https://alpha.example/don" rel="noopener"')->toContain('href="https://alpha.example/abonnement" rel="noopener"');
+    });
+
     it('liste tous les réseaux sociaux du média, Mastodon d’abord, en simples liens', function (): void {
         Media::where('slug', 'alpha')->firstOrFail()->update([
             'mastodon_url' => 'https://piaille.fr/@alpha',

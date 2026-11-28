@@ -60,6 +60,8 @@ final class MediaImporter
             'newsletter_url' => $row->newsletterUrl,
             'mastodon_url' => $row->mastodonUrl,
             'social_links' => $row->socialLinks === [] ? null : $row->socialLinks,
+            'donation_url' => $row->donationUrl,
+            'subscription_url' => $row->subscriptionUrl,
             'paywall_status' => $row->paywallStatus,
             'description' => $row->description,
         ] + ($row->excludedReason === null ? [] : ['follow_status' => FollowStatus::Excluded, 'excluded_reason' => $row->excludedReason]));
@@ -94,6 +96,8 @@ final class MediaImporter
         $this->fillIfEmpty($media, 'region', 'région', $row->region, $report);
         $this->fillIfEmpty($media, 'newsletter_url', 'adresse de l’infolettre', $row->newsletterUrl, $report);
         $this->fillIfEmpty($media, 'mastodon_url', 'compte Mastodon', $row->mastodonUrl, $report);
+        $this->fillIfEmpty($media, 'donation_url', 'page de don', $row->donationUrl, $report);
+        $this->fillIfEmpty($media, 'subscription_url', 'page d’abonnement', $row->subscriptionUrl, $report);
         if (($media->social_links ?? []) === [] && $row->socialLinks !== []) {
             $media->social_links = $row->socialLinks; // comme les autres champs : le fichier ne remplace pas la base
         }

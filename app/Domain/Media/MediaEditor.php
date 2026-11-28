@@ -24,7 +24,7 @@ use Illuminate\Validation\ValidationException;
 final class MediaEditor
 {
     /** Champs modifiables directement ; le reste a son chemin (thèmes, flux, suivi). */
-    public const FIELDS = ['name', 'website_url', 'country', 'network', 'has_newsletter', 'newsletter_url', 'mastodon_url', 'social_links', 'logo_url', 'description', 'team_note', 'last_contacted_at'];
+    public const FIELDS = ['name', 'website_url', 'country', 'network', 'has_newsletter', 'newsletter_url', 'mastodon_url', 'social_links', 'donation_url', 'subscription_url', 'logo_url', 'description', 'team_note', 'last_contacted_at'];
 
     public function __construct(
         private readonly AdminJournal $journal,
@@ -174,6 +174,8 @@ final class MediaEditor
             // Autres réseaux : adresses https, le nom du réseau se déduit de l'adresse (SocialLinks).
             'social_links' => ['nullable', 'array', 'max:'.SocialLinks::MAX],
             'social_links.*' => ['string', 'url:https', 'max:2048'],
+            'donation_url' => ['nullable', 'url:http,https', 'max:2048'],
+            'subscription_url' => ['nullable', 'url:http,https', 'max:2048'],
             // Logo : copié par l'instance (lacrue:cache-images), jamais chargé chez le média par un lecteur (ADR 019).
             'logo_url' => ['nullable', 'url:http,https', 'max:2048'],
             'description' => ['nullable', 'string', 'max:300'],
@@ -191,6 +193,8 @@ final class MediaEditor
             'mastodon_url.url' => 'Le compte Mastodon doit être une adresse https://…',
             'social_links.*.url' => 'Chaque compte de réseau social doit être une adresse https://…',
             'social_links.max' => 'Dix comptes de réseaux sociaux au plus.',
+            'donation_url.url' => 'La page de don doit être une adresse http:// ou https://.',
+            'subscription_url.url' => 'La page d’abonnement doit être une adresse http:// ou https://.',
             'logo_url.url' => 'Le logo doit être une adresse d’image http:// ou https://.',
             'newsletter_url.url' => 'L’adresse d’inscription à l’infolettre doit commencer par http:// ou https://.',
             'website_url.url' => 'Le site doit être une adresse http:// ou https://.',

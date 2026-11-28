@@ -57,7 +57,7 @@ La logique métier vit dans `app/Domain`, sans dépendre des contrôleurs : elle
 
 | Table | Rôle | Champs principaux |
 |---|---|---|
-| `media` | un média de la liste | slug, nom, site, pays, région, réseau, url_inscription_infolettre, a_infolettre, statut_payant (gratuit, mixte, payant), logo, compte Mastodon, autres réseaux sociaux, actif |
+| `media` | un média de la liste | slug, nom, site, pays, région, réseau, url_inscription_infolettre, a_infolettre, statut_payant (gratuit, mixte, payant), logo, compte Mastodon, autres réseaux sociaux, pages de don et d'abonnement payant, actif |
 | `media_themes` | thèmes par défaut | media_id, theme (slug), rang |
 | `feeds` | un flux d'un média | media_id, url, format, intervalle_min, prochaine_lecture, etag, last_modified, dernier_statut, erreurs_consecutives, derniere_publication |
 | `feed_fetches` | journal des lectures | feed_id, date, statut_http, duree_ms, nb_articles, nb_nouveaux, erreur |
@@ -84,7 +84,7 @@ Les migrations (`database/migrations/2026_11_21_*`) et les modèles (`app/Models
 
 | Ici | Dans le code |
 |---|---|
-| `media` (modèle `Media`) | slug, name, website_url, country, region, network, has_newsletter, newsletter_url, paywall_status (`free`, `mixed`, `paid`), logo_url, mastodon_url, social_links (liste d'adresses https des autres réseaux ; `SocialLinks` en déduit le nom du réseau : Bluesky, YouTube, Instagram…), is_active |
+| `media` (modèle `Media`) | slug, name, website_url, country, region, network, has_newsletter, newsletter_url, paywall_status (`free`, `mixed`, `paid`), logo_url, mastodon_url, social_links (liste d'adresses https des autres réseaux ; `SocialLinks` en déduit le nom du réseau : Bluesky, YouTube, Instagram…), donation_url, subscription_url (abonnement payant, numérique ou papier), is_active |
 | `media_themes` | media_id, theme, rank |
 | `feeds` | media_id, url, format, cms, default_format, audit_status (`ok`, `broken`, `dormant`), is_active, interval_minutes, fetch_pace (`loss`, `busy`, `steady`, `calm`), slower_reads, next_fetch_at, last_fetched_at, etag, last_modified, last_http_status, consecutive_errors, last_published_at |
 | `feed_fetches` | feed_id, fetched_at, http_status, duration_ms, items_count, new_items_count, error |
@@ -170,7 +170,7 @@ Un média qui a plusieurs flux (articles, podcast, vidéo) : `MediaDiagnostic` d
 
 ## Pages publiques
 
-`/medias` et `/medias/{slug}` (T31) : une liste alphabétique des médias repris (et, sur demande, de ceux pas encore repris, avec leur raison), chacun avec ses étiquettes (trois premiers thèmes, formats déduits des articles des 90 derniers jours, région, pays hors France, statut payant) et ses liens pour le suivre (site, infolettre, flux RSS principal, flux du podcast s'il est distinct, Mastodon ; adresses http ou https seulement) ; recherche par nom et filtres lus dans l'adresse (GET, `App\Domain\Media\DirectoryFilters`), appliqués par le serveur puis à la volée par un script en ligne quand JavaScript est là ; fiche de chaque média avec tous ses flux actifs (bouton « Copier » pour chaque adresse), le diagnostic de chaque flux et ses correspondances de catégories. Ces pages publiques passent sans session ni cookie (middlewares de session, de cookies et anti-falsification retirés), sans ressource extérieure ni mesure d'audience. Gabarit `resources/views/public/layout.blade.php`, repris par l'inscription et le centre de préférences. La fiche liste les réseaux sociaux du média (Mastodon d'abord, puis les autres dans un ordre fixe) en simples liens : aucun bouton, aucune image ni script chargés depuis ces réseaux.
+`/medias` et `/medias/{slug}` (T31) : une liste alphabétique des médias repris (et, sur demande, de ceux pas encore repris, avec leur raison), chacun avec ses étiquettes (trois premiers thèmes, formats déduits des articles des 90 derniers jours, région, pays hors France, statut payant) et ses liens pour le suivre (site, infolettre, flux RSS principal, flux du podcast s'il est distinct, Mastodon ; adresses http ou https seulement) ; recherche par nom et filtres lus dans l'adresse (GET, `App\Domain\Media\DirectoryFilters`), appliqués par le serveur puis à la volée par un script en ligne quand JavaScript est là ; fiche de chaque média avec tous ses flux actifs (bouton « Copier » pour chaque adresse), le diagnostic de chaque flux et ses correspondances de catégories. Ces pages publiques passent sans session ni cookie (middlewares de session, de cookies et anti-falsification retirés), sans ressource extérieure ni mesure d'audience. Gabarit `resources/views/public/layout.blade.php`, repris par l'inscription et le centre de préférences. La fiche donne les pages pour soutenir le média (don, abonnement payant) quand elles sont connues, et liste les réseaux sociaux du média (Mastodon d'abord, puis les autres dans un ordre fixe) en simples liens : aucun bouton, aucune image ni script chargés depuis ces réseaux.
 
 ## Composition
 

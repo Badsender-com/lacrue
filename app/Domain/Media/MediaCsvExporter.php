@@ -19,7 +19,7 @@ use App\Models\Media;
 final class MediaCsvExporter
 {
     public const COLUMNS = [
-        'slug', 'nom', 'site', 'pays', 'region', 'reseau', 'infolettre', 'inscription_infolettre', 'mastodon', 'reseaux_sociaux',
+        'slug', 'nom', 'site', 'pays', 'region', 'reseau', 'infolettre', 'inscription_infolettre', 'mastodon', 'reseaux_sociaux', 'don', 'abonnement',
         'flux', 'format', 'format_contenu', 'cms', 'etat_audit', 'intervalle_releve_min', 'autres_flux',
         'themes', 'theme_defaut_propose', 'statut_payant', 'description', 'raison_ecart',
     ];
@@ -73,6 +73,8 @@ final class MediaCsvExporter
             'inscription_infolettre' => (string) $media->newsletter_url,
             'mastodon' => (string) $media->mastodon_url,
             'reseaux_sociaux' => implode(' ', $media->social_links ?? []),
+            'don' => (string) $media->donation_url,
+            'abonnement' => (string) $media->subscription_url,
             'flux' => (string) $main?->url,
             'format' => (string) $main?->getAttribute('format'),
             'format_contenu' => (string) $main?->default_format?->value,

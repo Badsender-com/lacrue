@@ -134,6 +134,12 @@
                         <label for="mastodon-{{ $item->id }}">Compte Mastodon (adresse)
                             <input type="url" id="mastodon-{{ $item->id }}" name="mastodon_url" value="{{ $item->mastodon_url }}" inputmode="url" placeholder="https://instance/@compte">
                         </label>
+                        <label for="donation-{{ $item->id }}">Page de don (adresse)
+                            <input type="url" id="donation-{{ $item->id }}" name="donation_url" value="{{ $item->donation_url }}" inputmode="url">
+                        </label>
+                        <label for="subscription-{{ $item->id }}">Page d’abonnement payant, numérique ou papier (adresse)
+                            <input type="url" id="subscription-{{ $item->id }}" name="subscription_url" value="{{ $item->subscription_url }}" inputmode="url">
+                        </label>
                         <label for="social-{{ $item->id }}">Autres réseaux sociaux (une adresse par ligne)
                             <small id="social-hint-{{ $item->id }}">Bluesky, YouTube, Instagram, Facebook, LinkedIn… : le réseau se reconnaît à l’adresse. Dix au plus.</small>
                             <textarea id="social-{{ $item->id }}" name="social_links" rows="3" inputmode="url" aria-describedby="social-hint-{{ $item->id }}">{{ implode("\n", $item->social_links ?? []) }}</textarea>

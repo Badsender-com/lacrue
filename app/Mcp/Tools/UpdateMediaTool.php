@@ -43,6 +43,8 @@ final class UpdateMediaTool extends AdminTool
             'has_newsletter' => $schema->boolean(),
             'newsletter_url' => $schema->string()->nullable(),
             'mastodon_url' => $schema->string()->nullable(),
+            'donation_url' => $schema->string()->nullable()->description('Page pour faire un don au média.'),
+            'subscription_url' => $schema->string()->nullable()->description('Page d’abonnement payant (numérique ou papier).'),
             'social_links' => $schema->array()->items($schema->string())->nullable()->description('Comptes sur les autres réseaux (Bluesky, YouTube, Instagram, Facebook…), adresses https ; la liste remplace la précédente. Le réseau se déduit de l’adresse.'),
             'logo_url' => $schema->string()->nullable()->description('Adresse http(s) d’une image JPEG, PNG, WebP ou GIF ; copiée par l’instance (jamais de SVG).'),
             'description' => $schema->string()->nullable()->description('300 caractères au plus.'),

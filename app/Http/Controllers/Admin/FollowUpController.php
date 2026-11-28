@@ -97,6 +97,8 @@ final class FollowUpController extends Controller
             'description' => ['nullable', 'string', 'max:300'],
             'mastodon_url' => ['nullable', 'url:https', 'max:2048'],
             'social_links' => ['nullable', 'string', 'max:25000'],
+            'donation_url' => ['nullable', 'url:http,https', 'max:2048'],
+            'subscription_url' => ['nullable', 'url:http,https', 'max:2048'],
             'logo_url' => ['nullable', 'url:http,https', 'max:2048'],
             'newsletter_url' => ['nullable', 'url:http,https', 'max:2048'],
             'team_note' => ['nullable', 'string', 'max:5000'],
@@ -109,6 +111,8 @@ final class FollowUpController extends Controller
             'description.max' => 'La description tient en 300 caractères au plus.',
             'mastodon_url.url' => 'Le compte Mastodon doit être une adresse https://…',
             'logo_url.url' => 'Le logo doit être une adresse d’image http:// ou https://.',
+            'donation_url.url' => 'La page de don doit être une adresse http:// ou https://.',
+            'subscription_url.url' => 'La page d’abonnement doit être une adresse http:// ou https://.',
             'newsletter_url.url' => 'L’adresse d’inscription à l’infolettre doit commencer par http:// ou https://.',
         ]);
 
@@ -118,6 +122,8 @@ final class FollowUpController extends Controller
             'mastodon_url' => $data['mastodon_url'] ?? null,
             // Une adresse par ligne ; MediaEditor vérifie chacune et retire les doublons.
             'social_links' => array_values(array_filter(array_map('trim', preg_split('/\R/u', (string) ($data['social_links'] ?? '')) ?: []), static fn (string $l): bool => $l !== '')),
+            'donation_url' => $data['donation_url'] ?? null,
+            'subscription_url' => $data['subscription_url'] ?? null,
             'logo_url' => $data['logo_url'] ?? null,
             'newsletter_url' => $data['newsletter_url'] ?? null,
             'team_note' => $data['team_note'] ?? null,

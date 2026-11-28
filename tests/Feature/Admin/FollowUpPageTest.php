@@ -91,6 +91,15 @@ it('enregistre les autres réseaux sociaux, une adresse par ligne, sans doublon 
     expect($media->refresh()->social_links)->toBeNull();
 });
 
+it('enregistre les pages de don et d’abonnement, et refuse ce qui n’est pas une adresse', function (): void {
+    $media = Media::where('slug', 'climax')->sole();
+
+    $this->post("/admin/suivi/{$media->id}", ['donation_url' => 'https://climaxfanzine.fr/don', 'subscription_url' => 'https://climaxfanzine.fr/abonnement'])->assertSessionHasNoErrors();
+    expect($media->refresh()->donation_url)->toBe('https://climaxfanzine.fr/don')->and($media->subscription_url)->toBe('https://climaxfanzine.fr/abonnement');
+
+    $this->post("/admin/suivi/{$media->id}", ['donation_url' => 'javascript:alert(1)'])->assertSessionHasErrors(['donation_url']);
+});
+
 it('refuse une présentation trop longue ou un compte Mastodon qui n’est pas une adresse', function (): void {
     $media = Media::where('slug', 'climax')->sole();
 

@@ -39,6 +39,8 @@ final class CreateMediaTool extends AdminTool
             'paywall_status' => $schema->string()->enum(['free', 'mixed', 'paid']),
             'newsletter_url' => $schema->string()->description('Page d’inscription à son infolettre.'),
             'mastodon_url' => $schema->string()->description('Compte Mastodon (https://instance/@compte).'),
+            'donation_url' => $schema->string()->description('Page pour faire un don au média.'),
+            'subscription_url' => $schema->string()->description('Page d’abonnement payant (numérique ou papier).'),
             'social_links' => $schema->array()->items($schema->string())->max(10)->description('Comptes sur les autres réseaux (Bluesky, YouTube, Instagram, Facebook…), adresses https ; le réseau se déduit de l’adresse.'),
             'description' => $schema->string()->description('Présentation publique, 300 caractères au plus, ton neutre.'),
             'network' => $schema->string(),

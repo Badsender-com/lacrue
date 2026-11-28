@@ -49,6 +49,8 @@ final class GetMediaTool extends AdminTool
             'has_newsletter' => $media->has_newsletter,
             'newsletter_url' => $media->newsletter_url,
             'mastodon_url' => $media->mastodon_url,
+            'donation_url' => $media->donation_url,
+            'subscription_url' => $media->subscription_url,
             'social_links' => array_map(static fn (string $url): array => ['network' => SocialLinks::label($url), 'url' => $url], SocialLinks::clean($media->social_links ?? [])),
             'logo_url' => $media->logo_url,
             'logo_copy' => $this->logoCopy($media->logo_url),

@@ -109,6 +109,8 @@ final class MediaCsvReader
             feedContentFormat: ContentFormat::tryFrom($row['format_contenu'] ?? ''),
             description: ($row['description'] ?? '') === '' ? null : mb_substr($row['description'], 0, 300),
             excludedReason: ($row['raison_ecart'] ?? '') === '' ? null : $row['raison_ecart'],
+            donationUrl: ($row['don'] ?? '') === '' ? null : $row['don'],
+            subscriptionUrl: ($row['abonnement'] ?? '') === '' ? null : $row['abonnement'],
             socialLinks: SocialLinks::clean(preg_split('/\s+/u', trim($row['reseaux_sociaux'] ?? '')) ?: []),
         );
     }
