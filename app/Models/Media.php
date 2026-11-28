@@ -19,6 +19,7 @@ use Illuminate\Support\Carbon;
  * @property FollowStatus|null $follow_status
  * @property Carbon|null $follow_updated_at
  * @property Carbon|null $last_contacted_at
+ * @property list<string>|null $social_links
  */
 class Media extends Model
 {
@@ -38,6 +39,7 @@ class Media extends Model
             'follow_status' => FollowStatus::class,
             'follow_updated_at' => 'datetime',
             'last_contacted_at' => 'date',
+            'social_links' => 'array',
         ];
     }
 

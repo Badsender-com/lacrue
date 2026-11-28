@@ -24,7 +24,7 @@ use Illuminate\Validation\ValidationException;
 final class MediaEditor
 {
     /** Champs modifiables directement ; le reste a son chemin (thèmes, flux, suivi). */
-    public const FIELDS = ['name', 'website_url', 'country', 'network', 'has_newsletter', 'newsletter_url', 'mastodon_url', 'logo_url', 'description', 'team_note', 'last_contacted_at'];
+    public const FIELDS = ['name', 'website_url', 'country', 'network', 'has_newsletter', 'newsletter_url', 'mastodon_url', 'social_links', 'logo_url', 'description', 'team_note', 'last_contacted_at'];
 
     public function __construct(
         private readonly AdminJournal $journal,
@@ -56,6 +56,9 @@ final class MediaEditor
             throw ValidationException::withMessages(['website_url' => 'Un média a déjà ce site.']);
         }
 
+        if (array_key_exists('social_links', $valid)) {
+            $valid['social_links'] = SocialLinks::clean((array) $valid['social_links']) ?: null;
+        }
         $media = Media::create([
             'slug' => $this->uniqueSlug((string) $valid['name']),
             'country' => 'FR',
@@ -88,6 +91,9 @@ final class MediaEditor
 
         $before = $this->snapshot($media);
         foreach ($valid as $field => $value) {
+            if ($field === 'social_links') {
+                $value = SocialLinks::clean(is_array($value) ? $value : []) ?: null;
+            }
             $media->setAttribute($field, is_string($value) ? (trim($value) === '' ? null : trim($value)) : $value);
         }
         if ($media->newsletter_url !== null) {
@@ -165,6 +171,9 @@ final class MediaEditor
             'has_newsletter' => ['sometimes', 'boolean'],
             'newsletter_url' => ['nullable', 'url:http,https', 'max:2048'],
             'mastodon_url' => ['nullable', 'url:https', 'max:2048'],
+            // Autres réseaux : adresses https, le nom du réseau se déduit de l'adresse (SocialLinks).
+            'social_links' => ['nullable', 'array', 'max:'.SocialLinks::MAX],
+            'social_links.*' => ['string', 'url:https', 'max:2048'],
             // Logo : copié par l'instance (lacrue:cache-images), jamais chargé chez le média par un lecteur (ADR 019).
             'logo_url' => ['nullable', 'url:http,https', 'max:2048'],
             'description' => ['nullable', 'string', 'max:300'],
@@ -180,6 +189,8 @@ final class MediaEditor
             'last_contacted_at.before_or_equal' => 'La date du dernier contact ne peut pas être dans le futur.',
             'description.max' => 'La description tient en 300 caractères au plus.',
             'mastodon_url.url' => 'Le compte Mastodon doit être une adresse https://…',
+            'social_links.*.url' => 'Chaque compte de réseau social doit être une adresse https://…',
+            'social_links.max' => 'Dix comptes de réseaux sociaux au plus.',
             'logo_url.url' => 'Le logo doit être une adresse d’image http:// ou https://.',
             'newsletter_url.url' => 'L’adresse d’inscription à l’infolettre doit commencer par http:// ou https://.',
             'website_url.url' => 'Le site doit être une adresse http:// ou https://.',

@@ -211,15 +211,28 @@ describe('fiche en deux parties (T33)', function (): void {
 
         $this->get('/medias/alpha')
             ->assertOk()
-            ->assertSeeInOrder(['Alpha', 'Média indépendant des vallées alpines.', 'Site', 'Pays', 'Thème', 'Infolettre', 'Flux RSS', 'Mastodon', 'Ces 30 derniers jours', 'Diagnostic du flux RSS', '/100', 'Comment ce score est calculé'])
+            ->assertSeeInOrder(['Alpha', 'Média indépendant des vallées alpines.', 'Site', 'Pays', 'Thème', 'Infolettre', 'Flux RSS', 'Réseaux sociaux', 'Mastodon', 'Ces 30 derniers jours', 'Diagnostic du flux RSS', '/100', 'Comment ce score est calculé'])
             ->assertSee('@alpha@piaille.fr')
             ->assertSee('https://alpha.example/feed');
     });
 
-    it('écrit « Pas de compte connu » quand le média n’a pas de compte Mastodon', function (): void {
-        Media::where('slug', 'alpha')->update(['mastodon_url' => null]);
+    it('écrit « Pas de compte connu » quand le média n’a aucun réseau social', function (): void {
+        Media::where('slug', 'alpha')->update(['mastodon_url' => null, 'social_links' => null]);
 
-        $this->get('/medias/alpha')->assertOk()->assertSeeInOrder(['Mastodon', 'Pas de compte connu', 'Ces 30 derniers jours']);
+        $this->get('/medias/alpha')->assertOk()->assertSeeInOrder(['Réseaux sociaux', 'Pas de compte connu', 'Ces 30 derniers jours']);
+    });
+
+    it('liste tous les réseaux sociaux du média, Mastodon d’abord, en simples liens', function (): void {
+        Media::where('slug', 'alpha')->firstOrFail()->update([
+            'mastodon_url' => 'https://piaille.fr/@alpha',
+            'social_links' => ['https://www.youtube.com/@alpha', 'https://bsky.app/profile/alpha.bsky.social'],
+        ]);
+
+        $page = $this->get('/medias/alpha')->assertOk()
+            ->assertSeeInOrder(['Réseaux sociaux', 'Mastodon', '@alpha@piaille.fr', 'Bluesky', 'bsky.app/profile/alpha.bsky.social', 'YouTube', 'youtube.com/@alpha', 'Ces 30 derniers jours'])
+            ->getContent();
+        expect($page)->toContain('href="https://www.youtube.com/@alpha" rel="noopener"')
+            ->not->toContain('<iframe')->not->toContain('<script src="https://');
     });
 
     it('donne 0 et « pas encore repris » à un média sans flux', function (): void {

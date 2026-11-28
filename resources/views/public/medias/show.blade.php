@@ -61,6 +61,9 @@
     .feed-url { font-family: var(--font-texte); font-weight: 400; font-size: 15px; color: var(--encre-douce); overflow-wrap: anywhere; }
     .feed-status { display: flex; flex-wrap: wrap; align-items: center; gap: var(--espace-1) 12px; }
     .table-wrap { overflow-x: auto; }
+    .reseaux { list-style: none; margin: 0; padding: 0; }
+    .reseaux li { overflow-wrap: anywhere; }
+    .reseaux li + li { margin-top: 4px; }
     .report-table th:not(:first-child), .report-table td { text-align: right; font-variant-numeric: tabular-nums; }
     .report-table th, .report-table td { padding-left: 12px; }
     .report-table th:first-child { padding-left: 0; }
@@ -120,7 +123,9 @@
                         <p class="copy-status visually-hidden" role="status" data-copy-status></p>
                     @else Pas de flux connu @endif
                 </dd>
-                <dt class="lc-libelle">Mastodon</dt><dd>@if ($media->mastodon_url)<a class="lc-lien" href="{{ $media->mastodon_url }}" rel="noopener">{{ preg_replace('#^https://([^/]+)/(@[^/?]+).*$#', '$2@$1', $media->mastodon_url) }}</a>@else Pas de compte connu @endif</dd>
+                @php($socials = \App\Domain\Media\SocialLinks::forDisplay($media->mastodon_url, $media->social_links))
+                <dt class="lc-libelle">Réseaux sociaux</dt>
+                <dd>@if ($socials === [])Pas de compte connu @else<ul class="reseaux">@foreach ($socials as $social)<li>{{ $social['label'] }} : <a class="lc-lien" href="{{ $social['url'] }}" rel="noopener">{{ $social['label'] === 'Mastodon' ? $social['text'] : preg_replace('#^https://(www\.)?#', '', rtrim($social['url'], '/')) }}</a></li>@endforeach</ul>@endif</dd>
                 <dt class="lc-libelle">Ces 30 derniers jours</dt><dd>{{ $recentCount }} {{ $recentCount > 1 ? 'articles reçus' : 'article reçu' }}</dd>
             </dl>
 

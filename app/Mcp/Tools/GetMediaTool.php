@@ -7,6 +7,7 @@ namespace App\Mcp\Tools;
 use App\Domain\Feeds\Diagnostic\DiagnosticPresenter;
 use App\Domain\Feeds\Diagnostic\MediaDiagnostic;
 use App\Domain\Images\ImageUrls;
+use App\Domain\Media\SocialLinks;
 use App\Models\Article;
 use App\Models\Feed;
 use App\Models\ImageCopy;
@@ -48,6 +49,7 @@ final class GetMediaTool extends AdminTool
             'has_newsletter' => $media->has_newsletter,
             'newsletter_url' => $media->newsletter_url,
             'mastodon_url' => $media->mastodon_url,
+            'social_links' => array_map(static fn (string $url): array => ['network' => SocialLinks::label($url), 'url' => $url], SocialLinks::clean($media->social_links ?? [])),
             'logo_url' => $media->logo_url,
             'logo_copy' => $this->logoCopy($media->logo_url),
             'description' => $media->description,

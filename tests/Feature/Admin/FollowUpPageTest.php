@@ -76,6 +76,21 @@ it('enregistre la présentation, l’infolettre et le compte Mastodon d’un mé
     $this->get('/admin/suivi')->assertSee('Score 0/100');
 });
 
+it('enregistre les autres réseaux sociaux, une adresse par ligne, sans doublon ni paramètre de partage', function (): void {
+    $media = Media::where('slug', 'climax')->sole();
+
+    $this->post("/admin/suivi/{$media->id}", [
+        'social_links' => "https://bsky.app/profile/climax.bsky.social\r\n\r\nhttps://www.instagram.com/climax/?igsh=abc\nhttps://www.instagram.com/climax/",
+    ])->assertSessionHasNoErrors();
+
+    expect($media->refresh()->social_links)->toBe(['https://bsky.app/profile/climax.bsky.social', 'https://www.instagram.com/climax/']);
+    $this->get('/admin/suivi')->assertSee('https://bsky.app/profile/climax.bsky.social');
+
+    $this->post("/admin/suivi/{$media->id}", ['social_links' => 'http://facebook.com/climax'])->assertSessionHasErrors();
+    $this->post("/admin/suivi/{$media->id}", ['social_links' => ''])->assertSessionHasNoErrors();
+    expect($media->refresh()->social_links)->toBeNull();
+});
+
 it('refuse une présentation trop longue ou un compte Mastodon qui n’est pas une adresse', function (): void {
     $media = Media::where('slug', 'climax')->sole();
 

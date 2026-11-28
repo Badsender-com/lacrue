@@ -134,6 +134,10 @@
                         <label for="mastodon-{{ $item->id }}">Compte Mastodon (adresse)
                             <input type="url" id="mastodon-{{ $item->id }}" name="mastodon_url" value="{{ $item->mastodon_url }}" inputmode="url" placeholder="https://instance/@compte">
                         </label>
+                        <label for="social-{{ $item->id }}">Autres réseaux sociaux (une adresse par ligne)
+                            <small id="social-hint-{{ $item->id }}">Bluesky, YouTube, Instagram, Facebook, LinkedIn… : le réseau se reconnaît à l’adresse. Dix au plus.</small>
+                            <textarea id="social-{{ $item->id }}" name="social_links" rows="3" inputmode="url" aria-describedby="social-hint-{{ $item->id }}">{{ implode("\n", $item->social_links ?? []) }}</textarea>
+                        </label>
                         <label for="logo-{{ $item->id }}">Logo (adresse d’une image JPEG, PNG, WebP ou GIF)
                             <small id="logo-hint-{{ $item->id }}">Copié et allégé par l’instance dans les minutes qui suivent, puis affiché sur la fiche publique depuis l’instance : le site du média ne voit pas les visiteurs.</small>
                             <input type="url" id="logo-{{ $item->id }}" name="logo_url" value="{{ $item->logo_url }}" inputmode="url" aria-describedby="logo-hint-{{ $item->id }}">

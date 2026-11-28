@@ -79,6 +79,17 @@ describe('les outils', function (): void {
             ->and($media->feeds()->value('default_format')?->value)->toBe('podcast');
     });
 
+    it('enregistre et relit les réseaux sociaux d’un média', function (): void {
+        AdminServer::actingAs($this->admin)->tool(Tools\UpdateMediaTool::class, ['media' => 'alpha', 'social_links' => ['https://youtube.com/@alpha?si=x', 'https://bsky.app/profile/alpha.bsky.social'], 'apply' => true])
+            ->assertOk();
+
+        expect(Media::where('slug', 'alpha')->firstOrFail()->social_links)->toBe(['https://youtube.com/@alpha', 'https://bsky.app/profile/alpha.bsky.social']);
+        AdminServer::actingAs($this->admin)->tool(Tools\GetMediaTool::class, ['media' => 'alpha'])
+            ->assertOk()->assertSee('"network":"YouTube"')->assertSee('"network":"Bluesky"');
+        AdminServer::actingAs($this->admin)->tool(Tools\UpdateMediaTool::class, ['media' => 'alpha', 'social_links' => ['javascript:alert(1)'], 'apply' => true])
+            ->assertHasErrors();
+    });
+
     it('renvoie les erreurs de saisie au client', function (): void {
         AdminServer::actingAs($this->admin)->tool(Tools\UpdateMediaTool::class, ['media' => 'alpha', 'mastodon_url' => 'javascript:alert(1)', 'apply' => true])
             ->assertHasErrors();

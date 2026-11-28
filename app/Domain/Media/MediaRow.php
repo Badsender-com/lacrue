@@ -37,6 +37,8 @@ final readonly class MediaRow
         public ?ContentFormat $feedContentFormat = null,
         public ?string $description = null,
         public ?string $excludedReason = null,
+        /** @var list<string> comptes sur les réseaux autres que Mastodon (colonne « reseaux_sociaux ») */
+        public array $socialLinks = [],
     ) {}
 
     public function hasFeed(): bool
