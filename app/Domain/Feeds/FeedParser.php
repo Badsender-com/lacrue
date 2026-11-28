@@ -13,7 +13,7 @@ use SimplePie\SimplePie;
 
 /**
  * Lit un flux RSS ou Atom avec SimplePie : guid, lien, titre, dates, catégories
- * (category, dc:subject, term Atom), extrait, contenu, image et fichiers joints.
+ * (category, dc:subject, term Atom, rubrique SPIP), extrait, contenu, image et fichiers joints.
  *
  * L'ordre du flux est gardé tel quel (les dates des flux ne sont pas fiables) ;
  * aucun nettoyage du texte ici, c'est le rôle d'ArticleNormalizer.
@@ -121,7 +121,7 @@ final class FeedParser
             title: $this->text($item->get_title()) ?? '',
             publishedAt: $this->date($item->get_date('U')),
             updatedAt: $this->date($item->get_updated_date('U')),
-            categories: $this->categories($item),
+            categories: $this->categories($item, $summary),
             summary: $summary,
             content: $content,
             imageUrl: $this->image($item, $enclosures, [$content, $summary]),
@@ -146,13 +146,43 @@ final class FeedParser
         return $raw !== null && $raw !== '' && $raw !== $item->get_id(true);
     }
 
-    /** @return list<string> */
-    private function categories(Item $item): array
+    /**
+     * Catégories du flux, précédées de la rubrique SPIP : les squelettes SPIP ne la donnent pas en
+     * catégorie, mais en lien rel="directory" à la fin de l'extrait. Elle est stable d'un article à
+     * l'autre, contrairement aux mots-clés (dc:subject), et sert donc mieux au classement.
+     *
+     * @return list<string>
+     */
+    private function categories(Item $item, ?string $summary = null): array
     {
-        $values = [];
+        $values = $this->spipSections($summary);
         foreach ($item->get_categories() ?? [] as $category) {
             /** @var Category $category */
             $value = $this->text($category->get_label()) ?? $this->text($category->get_term());
+            if ($value !== null && ! in_array($value, $values, true)) {
+                $values[] = $value;
+            }
+        }
+
+        return $values;
+    }
+
+    /**
+     * Textes des liens rel="directory" (rubriques SPIP) d'un extrait HTML, décodés, sans doublon.
+     *
+     * @return list<string>
+     */
+    private function spipSections(?string $html): array
+    {
+        if ($html === null || stripos($html, 'directory') === false) {
+            return [];
+        }
+        $html = html_entity_decode($html, ENT_QUOTES | ENT_HTML5, 'UTF-8'); // extrait parfois échappé une fois de plus
+        preg_match_all('/<a\b[^>]*\brel\s*=\s*["\']?directory\b[^>]*>(.*?)<\/a>/isu', $html, $matches);
+
+        $values = [];
+        foreach ($matches[1] as $label) {
+            $value = $this->text(preg_replace('/\s+/u', ' ', html_entity_decode(strip_tags($label), ENT_QUOTES | ENT_HTML5, 'UTF-8')));
             if ($value !== null && ! in_array($value, $values, true)) {
                 $values[] = $value;
             }

@@ -41,7 +41,7 @@ Le local n'est pas un thème : il vient du territoire du média. Les enquêtes n
 
 Catégories, titre et extrait sont lus ensemble ; un article garde deux thèmes au plus (ADR 024 et 025) :
 
-1. Les catégories de l'article et les rubriques de son adresse (« /monde/ » dans « /monde/le-titre », ADR 023), via une table de correspondance par média (valeur vers thème), préparée avec un assistant d'IA, validée par l'équipe et publiée sur la fiche du média.
+1. Les catégories de l'article (avec, pour les flux SPIP, la rubrique donnée en lien à la fin de l'extrait) et les rubriques de son adresse (« /monde/ » dans « /monde/le-titre », ADR 023), via une table de correspondance par média (valeur vers thème), préparée avec un assistant d'IA, validée par l'équipe et publiée sur la fiche du média.
 2. Les mots du titre, de l'extrait et du dernier segment de l'adresse (celui qui reprend le titre), via le dictionnaire de mots par thème.
 3. S'il y a plus de deux thèmes : d'abord ceux que donnent à la fois une catégorie et les mots, puis ceux des mots (le plus de mots reconnus d'abord, dans le titre et dans l'extrait), puis ceux des catégories.
 4. Si ni catégorie ni mot ne range l'article, le thème par défaut du média (un ou deux, attribués à la main).

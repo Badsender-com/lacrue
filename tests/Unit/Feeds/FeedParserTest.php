@@ -66,6 +66,31 @@ describe('SPIP', function (): void {
         expect(parseFixture('spip.xml')->items[0]->categories)->toContain('F&amp;#233;minisme');
     });
 
+    it('lit la rubrique SPIP (lien rel="directory" de l’extrait) comme une catégorie, en tête', function (): void {
+        $items = parseFixture('spip.xml')->items;
+
+        expect($items[0]->categories[0])->toBe('No 109 - Automne 2026')
+            ->and($items[0]->categories)->toContain('Logement')
+            ->and($items[1]->categories)->toBe(['Brèves']);
+    });
+
+    it('décode la rubrique, ne la répète pas, et ignore les liens de mots-clés', function (): void {
+        $xml = <<<'XML'
+            <?xml version="1.0" encoding="utf-8"?>
+            <rss version="2.0" xmlns:dc="http://purl.org/dc/elements/1.1/"><channel><title>Observatoire</title><link>https://obs.example/</link>
+            <item><title>Un triple procès</title><link>https://obs.example/Un-triple-proces</link>
+            <dc:subject>Journalisme politique</dc:subject>
+            <description>&lt;p&gt;Un triple procès.&lt;/p&gt;
+            -
+            &lt;a href="https://obs.example/-Election-presidentielle-de-2027-" rel="directory"&gt;&#201;lection pr&#233;sidentielle de 2027&lt;/a&gt;
+            / &lt;a href="https://obs.example/+-Le-journalisme-politique-+" rel="tag"&gt;Journalisme politique&lt;/a&gt;
+            &lt;a href="https://obs.example/-Election-presidentielle-de-2027-" rel="directory"&gt;&#201;lection pr&#233;sidentielle de 2027&lt;/a&gt;</description>
+            </item></channel></rss>
+            XML;
+
+        expect((new FeedParser)->parse($xml)->items[0]->categories)->toBe(['Élection présidentielle de 2027', 'Journalisme politique']);
+    });
+
     it('préfère l’image jointe à celle du contenu', function (): void {
         expect(parseFixture('spip.xml')->items[0]->imageUrl)->toBe('https://revue-tribord.example/IMG/jpg/logement-grand.jpg');
     });
