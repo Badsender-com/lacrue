@@ -16,5 +16,7 @@ final readonly class CollectResult
         public int $nextIntervalMinutes = 0,
         public ?string $error = null,
         public ?FetchPace $pace = null,
+        /** Articles déjà connus qui ont reçu une catégorie nouvelle du flux. */
+        public int $enrichedCount = 0,
     ) {}
 }

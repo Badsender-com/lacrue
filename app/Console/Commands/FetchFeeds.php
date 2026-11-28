@@ -27,7 +27,7 @@ final class FetchFeeds extends Command
     {
         $feeds = $this->feeds()->get();
         $started = microtime(true);
-        $totals = ['ok' => 0, 'not_modified' => 0, 'error' => 0, 'new' => 0];
+        $totals = ['ok' => 0, 'not_modified' => 0, 'error' => 0, 'new' => 0, 'enriched' => 0];
 
         foreach ($feeds as $feed) {
             try {
@@ -43,6 +43,7 @@ final class FetchFeeds extends Command
 
             $totals[$result->status->value]++;
             $totals['new'] += $result->newCount;
+            $totals['enriched'] += $result->enrichedCount;
 
             if ($this->output->isVerbose()) {
                 $this->line(sprintf('%-6d %-13s %3d nouveaux / %3d  prochaine dans %d min (%s)  %s',
@@ -52,7 +53,8 @@ final class FetchFeeds extends Command
             }
         }
 
-        if ($totals['new'] > 0) {
+        // Une catégorie ajoutée à un article connu compte aussi (rubrique SPIP lue après coup).
+        if ($totals['new'] > 0 || $totals['enriched'] > 0) {
             $counter->refresh();
         }
         if ($feeds->isNotEmpty()) {

@@ -6,6 +6,7 @@ use App\Domain\Feeds\FeedCollector;
 use App\Domain\Feeds\FetchStatus;
 use App\Enums\FetchPace;
 use App\Models\Article;
+use App\Models\CategoryMapping;
 use App\Models\Feed;
 use App\Models\Media;
 use Carbon\CarbonImmutable;
@@ -89,6 +90,7 @@ it('ajoute à un article déjà connu les catégories que le flux lui donne dés
     $result = app(FeedCollector::class)->collect($feed->refresh());
 
     expect($result->newCount)->toBe(0)
+        ->and($result->enrichedCount)->toBe(1)
         ->and(Article::count())->toBe(2)
         ->and($article->categories()->where('normalized_value', 'no 109 automne 2026')->value('origin'))->toBe('feed')
         ->and($article->categories()->where('normalized_value', 'logement')->count())->toBe(1) // rien en double
@@ -205,6 +207,19 @@ describe('lacrue:fetch', function (): void {
 
         expect(Article::count())->toBe(5);
         Http::assertSentCount(2);
+    });
+
+    it('recompte les correspondances quand un article connu reçoit une catégorie, sans nouvel article', function (): void {
+        $spip = 'https://revue-tribord.example/backend';
+        Http::fake([$spip => Http::response(feedFixture('spip.xml'), 200)]);
+        $feed = makeFeed($spip);
+        app(FeedCollector::class)->collect($feed);
+        Article::query()->each(fn (Article $a) => $a->categories()->where('normalized_value', 'logement')->delete());
+        CategoryMapping::query()->update(['articles_count' => 0]);
+
+        $this->artisan('lacrue:fetch', ['--all' => true])->assertSuccessful();
+
+        expect(CategoryMapping::where('media_id', $feed->media_id)->where('normalized_value', 'logement')->value('articles_count'))->toBe(1);
     });
 
     it('ne crée aucun article à une seconde passe immédiate', function (): void {

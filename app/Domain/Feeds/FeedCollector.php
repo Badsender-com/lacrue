@@ -75,7 +75,7 @@ final class FeedCollector
 
         $articles = $this->normalizeAll($parsed, $feed);
         $hadArticles = $feed->articles()->exists();
-        [$newCount, $knownCount] = $this->store($feed, $articles, $now, firstRead: ! $hadArticles);
+        [$newCount, $knownCount, $enrichedCount] = $this->store($feed, $articles, $now, firstRead: ! $hadArticles);
 
         // Relève adaptative (T40) : rythme des articles récents du flux (ceux de cette lecture compris),
         // et perte possible quand aucun article lu n'était déjà connu.
@@ -96,7 +96,7 @@ final class FeedCollector
         $this->succeeded($feed, $now, $fetch, $decision, $this->lastPublished($articles, $now));
         $this->log($feed, $now, $fetch->httpStatus, $fetch->durationMs, count($articles), $newCount, null);
 
-        return new CollectResult(FetchStatus::Ok, count($articles), $newCount, $decision->minutes, pace: $decision->pace);
+        return new CollectResult(FetchStatus::Ok, count($articles), $newCount, $decision->minutes, pace: $decision->pace, enrichedCount: $enrichedCount);
     }
 
     /** @return list<NormalizedArticle> */
@@ -113,12 +113,12 @@ final class FeedCollector
 
     /**
      * @param  list<NormalizedArticle>  $articles
-     * @return array{0: int, 1: int} [nouveaux, déjà connus]
+     * @return array{0: int, 1: int, 2: int} [nouveaux, déjà connus, connus qui ont reçu une catégorie]
      */
     private function store(Feed $feed, array $articles, CarbonImmutable $now, bool $firstRead = false): array
     {
         if ($articles === []) {
-            return [0, 0];
+            return [0, 0, 0];
         }
 
         $known = Article::query()
@@ -162,7 +162,7 @@ final class FeedCollector
         // déjà connu qui gagne une catégorie est rangé de nouveau.
         $this->classifier->classify([...$created, ...$enriched]);
 
-        return [count($new), count($articles) - count($new)];
+        return [count($new), count($articles) - count($new), count($enriched)];
     }
 
     /**
