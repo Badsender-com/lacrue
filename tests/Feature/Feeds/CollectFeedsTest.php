@@ -76,6 +76,25 @@ it('ne recrée aucun article à la lecture suivante', function (): void {
         ->and($feed->fetches()->count())->toBe(2);
 });
 
+it('ajoute à un article déjà connu les catégories que le flux lui donne désormais, et le reclasse', function (): void {
+    // Avant la lecture des rubriques SPIP, un article était enregistré sans sa rubrique.
+    $spip = 'https://revue-tribord.example/backend';
+    Http::fake([$spip => Http::response(feedFixture('spip.xml'), 200)]);
+    $feed = makeFeed($spip);
+    app(FeedCollector::class)->collect($feed);
+    $article = Article::where('guid', 'https://revue-tribord.example/Comprendre-le-logement-cher')->sole();
+    $article->categories()->where('normalized_value', 'no 109 automne 2026')->delete();
+    $article->themes()->delete();
+
+    $result = app(FeedCollector::class)->collect($feed->refresh());
+
+    expect($result->newCount)->toBe(0)
+        ->and(Article::count())->toBe(2)
+        ->and($article->categories()->where('normalized_value', 'no 109 automne 2026')->value('origin'))->toBe('feed')
+        ->and($article->categories()->where('normalized_value', 'logement')->count())->toBe(1) // rien en double
+        ->and($article->themes()->count())->toBeGreaterThan(0); // reclassé
+});
+
 it('date de l’heure de collecte un article apparu après la première lecture', function (): void {
     $feed = makeFeed();
     Http::fake([WP_URL => Http::sequence()

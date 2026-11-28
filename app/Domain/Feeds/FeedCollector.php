@@ -13,6 +13,7 @@ use App\Models\ArticleCategory;
 use App\Models\Feed;
 use Carbon\CarbonImmutable;
 use DateTimeImmutable;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -123,8 +124,8 @@ final class FeedCollector
         $known = Article::query()
             ->where('media_id', $feed->media_id)
             ->whereIn('guid', array_map(static fn (NormalizedArticle $a): string => $a->guid, $articles))
-            ->pluck('guid')
-            ->flip();
+            ->get()
+            ->keyBy('guid');
 
         $new = array_values(array_filter($articles, static fn (NormalizedArticle $a): bool => ! $known->has($a->guid)));
         $created = [];
@@ -155,10 +156,58 @@ final class FeedCollector
             }
         });
 
-        // Classement dans la foulée (T10) : un article collecté est tout de suite rangé.
-        $this->classifier->classify($created);
+        $enriched = $this->addNewCategories($articles, $known);
+
+        // Classement dans la foulée (T10) : un article collecté est tout de suite rangé, et un article
+        // déjà connu qui gagne une catégorie est rangé de nouveau.
+        $this->classifier->classify([...$created, ...$enriched]);
 
         return [count($new), count($articles) - count($new)];
+    }
+
+    /**
+     * Catégories que le flux donne à un article déjà connu et qu'il n'a pas encore : une catégorie
+     * ajoutée après coup par le média, ou une rubrique que la lecture ne savait pas encore trouver
+     * (rubrique SPIP). On n'en retire jamais.
+     *
+     * @param  list<NormalizedArticle>  $articles
+     * @param  Collection<string, Article>  $known
+     * @return list<Article> articles qui ont reçu au moins une catégorie
+     */
+    private function addNewCategories(array $articles, Collection $known): array
+    {
+        if ($known->isEmpty()) {
+            return [];
+        }
+
+        $existing = [];
+        foreach (ArticleCategory::query()->whereIn('article_id', $known->pluck('id'))->get(['article_id', 'normalized_value']) as $row) {
+            $existing[$row->article_id][$row->normalized_value] = true;
+        }
+
+        $enriched = [];
+        DB::transaction(function () use ($articles, $known, $existing, &$enriched): void {
+            foreach ($articles as $article) {
+                $model = $known->get($article->guid);
+                if (! $model instanceof Article) {
+                    continue;
+                }
+                $rows = [];
+                foreach ($article->categories as $value) {
+                    $normalized = mb_substr($this->normalizedCategory($value), 0, 500);
+                    if ($normalized !== '' && ! isset($existing[$model->id][$normalized])) {
+                        $existing[$model->id][$normalized] = true;
+                        $rows[] = ['value' => mb_substr($value, 0, 500), 'normalized_value' => $normalized, 'origin' => ArticleCategory::ORIGIN_FEED];
+                    }
+                }
+                if ($rows !== []) {
+                    $model->categories()->createMany($rows);
+                    $enriched[] = $model;
+                }
+            }
+        });
+
+        return $enriched;
     }
 
     /**
