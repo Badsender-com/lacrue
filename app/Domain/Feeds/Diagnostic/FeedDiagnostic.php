@@ -252,7 +252,7 @@ final class FeedDiagnostic
     /**
      * Contenu payant : pour un média mixte, chaque article devrait dire s'il est réservé aux
      * abonnés ou en accès libre ; c'est ce qui permet de respecter le choix des lecteurs qui
-     * écartent les contenus payants.
+     * ne veulent pas d'articles réservés aux abonnés.
      */
     private function paywall(?PaywallStatus $status, ?FeedObservation $obs): Criterion
     {

@@ -99,6 +99,7 @@
                 <dt class="lc-libelle">Site</dt><dd><a class="lc-lien" href="{{ $media->website_url }}">{{ preg_replace('#^https?://(www\.)?#', '', rtrim($media->website_url, '/')) }}</a></dd>
                 @if ($media->country)<dt class="lc-libelle">Pays</dt><dd>{{ config('lacrue.country_labels')[$media->country] ?? $media->country }}{{ $region ? ' · '.$region : '' }}</dd>@endif
                 @if ($themes)<dt class="lc-libelle">{{ count($themes) > 1 ? 'Thèmes' : 'Thème' }}</dt><dd>{{ implode(', ', $themes) }}</dd>@endif
+                @if ($media->paywall_status)<dt class="lc-libelle">Accès</dt><dd>{{ $media->paywall_status->sentence() }}</dd>@endif
                 <dt class="lc-libelle">Infolettre</dt>
                 <dd>
                     @if ($media->newsletter_url)<a class="lc-lien" href="{{ $media->newsletter_url }}">S’abonner à son infolettre</a>

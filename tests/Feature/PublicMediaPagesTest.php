@@ -6,6 +6,7 @@ use App\Domain\Feeds\Diagnostic\QualityScore;
 use App\Domain\Media\FollowUp;
 use App\Enums\ContentFormat;
 use App\Enums\FollowStatus;
+use App\Enums\PaywallStatus;
 use App\Models\Article;
 use App\Models\Media;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -24,7 +25,7 @@ it('liste les médias par ordre alphabétique, avec leurs étiquettes', function
     $this->get('/medias')
         ->assertOk()
         ->assertSeeInOrder(['Chercher un média', 'Thèmes', 'National ou local', 'Alpha', 'Écologie et climat', 'Local : Auvergne-Rhône-Alpes', 'Beta', 'Belgique'])
-        ->assertSee('Sans accès payant')
+        ->assertSee('Sans les médias réservés aux abonnés')
         ->assertDontSee('à suivre');
 });
 
@@ -103,6 +104,20 @@ it('montre la fiche d’un média repris, son infolettre et son diagnostic', fun
         ->assertSee('Vous faites partie de ce média ?')
         ->assertSee('mailto:contact@lacrue.media', false);
 });
+
+it('dit sur sa fiche si les articles sont réservés aux abonnés', function (?PaywallStatus $status, ?string $sentence): void {
+    Media::where('slug', 'alpha')->update(['paywall_status' => $status]);
+
+    $response = $this->get('/medias/alpha')->assertOk();
+    $sentence === null
+        ? $response->assertDontSee('Accès libre à tous les articles')->assertDontSee('Certains articles sont réservés')->assertDontSee('Tous les articles sont réservés')
+        : $response->assertSeeInOrder(['Accès', $sentence]);
+})->with([
+    'libre' => [PaywallStatus::Free, 'Accès libre à tous les articles'],
+    'mixte' => [PaywallStatus::Mixed, 'Certains articles sont réservés aux abonnés'],
+    'abonnés' => [PaywallStatus::Paid, 'Tous les articles sont réservés aux abonnés'],
+    'non renseigné' => [null, null],
+]);
 
 it('explique sur sa fiche pourquoi un média sans flux n’est pas repris, avec un conseil', function (): void {
     $this->get('/medias/climax')

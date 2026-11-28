@@ -104,7 +104,7 @@
                 <p class="lc-compteur" role="status" style="margin:12px 0 24px">173 médias sur 173</p>
                 <p class="lc-index">A</p>
                 <article class="lc-media"><div><h3><a href="#">À bâbord !</a></h3><div class="lc-ligne"><span class="lc-etiquette">Politique et institutions</span><span class="lc-etiquette lc-etiquette--pays">Québec</span></div></div><p class="lc-media-liens"><a class="lc-lien" href="#">Site</a><span class="lc-sep"> · </span><a class="lc-lien" href="#">S’abonner à son infolettre</a><span class="lc-sep"> · </span><a class="lc-lien" href="#">Flux RSS</a></p></article>
-                <article class="lc-media"><div><h3><a href="#">Alter</a></h3><div class="lc-ligne"><span class="lc-etiquette">Luttes et mouvements</span><span class="lc-etiquette lc-etiquette--local">Local · Auvergne-Rhône-Alpes</span><span class="lc-etiquette lc-etiquette--format">Accès payant</span></div></div><p class="lc-media-liens"><a class="lc-lien" href="#">Site</a><span class="lc-sep"> · </span><a class="lc-lien" href="#">Flux RSS</a></p></article>
+                <article class="lc-media"><div><h3><a href="#">Alter</a></h3><div class="lc-ligne"><span class="lc-etiquette">Luttes et mouvements</span><span class="lc-etiquette lc-etiquette--local">Local · Auvergne-Rhône-Alpes</span><span class="lc-etiquette lc-etiquette--format">Réservé aux abonnés</span></div></div><p class="lc-media-liens"><a class="lc-lien" href="#">Site</a><span class="lc-sep"> · </span><a class="lc-lien" href="#">Flux RSS</a></p></article>
             </section>
 
             <section aria-labelledby="s-tableau">

@@ -144,7 +144,7 @@
                     <label class="lc-option"><input class="lc-coche" type="checkbox" id="other_local_media" name="other_local_media" value="1" {{ $values['other_local_media'] ? 'checked' : '' }} aria-describedby="other-local-hint"><span><strong>Aussi les médias locaux d’autres régions</strong><span id="other-local-hint">Sans cette case, un média local n’apparaît dans vos lettres que si vous avez choisi sa région.</span></span></label>
                 </fieldset>
 
-                <label class="lc-option"><input class="lc-coche" type="checkbox" id="exclude_paywalled" name="exclude_paywalled" value="1" {{ $values['exclude_paywalled'] ? 'checked' : '' }} aria-describedby="paywall-hint"><span><strong>Pas de médias payants</strong><span id="paywall-hint">Vous ne recevez que des médias lisibles gratuitement. Sinon, les articles payants portent la mention “Accès payant”, quand le média l’indique.</span></span></label>
+                <label class="lc-option"><input class="lc-coche" type="checkbox" id="exclude_paywalled" name="exclude_paywalled" value="1" {{ $values['exclude_paywalled'] ? 'checked' : '' }} aria-describedby="paywall-hint"><span><strong>Pas d’articles réservés aux abonnés</strong><span id="paywall-hint">Nous retirons de vos lettres les articles que le média signale comme réservés à ses abonnés. Sans cette case, ils y restent, avec la mention “Réservé aux abonnés”.</span></span></label>
 
                 @include('public.partials.clicks-consent', ['checked' => $values['clicks_consent']])
 

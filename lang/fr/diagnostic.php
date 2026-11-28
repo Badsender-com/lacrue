@@ -212,22 +212,22 @@ return [
         ],
 
         'paywall' => [
-            'label' => 'Accès payant',
+            'label' => 'Articles réservés aux abonnés',
             'free_media' => ['text' => 'Vos articles sont en accès libre.', 'advice' => ''],
             'marked' => [
-                'text' => 'Votre flux indique quels articles sont en accès payant (:paid) et lesquels sont en accès libre (:free) : nous l’affichons dans la lettre et respectons le choix des lecteurs qui écartent les contenus payants.',
+                'text' => 'Votre flux indique quels articles sont réservés aux abonnés (:paid) et lesquels sont en accès libre (:free) : nous le signalons dans la lettre et respectons le choix des lecteurs qui ne veulent pas d’articles réservés aux abonnés.',
                 'advice' => '',
             ],
             'mixed_unmarked' => [
-                'text' => 'Une partie de vos articles est en accès payant, mais le flux ne dit pas lesquels. Nous ne pouvons ni prévenir les lecteurs, ni respecter le choix de ceux qui écartent les contenus payants.',
-                'advice' => 'Ajoutez une catégorie « Réservé aux abonnés » aux articles payants, ou « Accès libre » aux articles gratuits. Une seule des deux suffit, à condition d’être systématique.',
+                'text' => 'Certains de vos articles sont réservés aux abonnés, mais le flux ne dit pas lesquels. Nous ne pouvons ni prévenir les lecteurs, ni respecter le choix de ceux qui ne veulent pas d’articles réservés aux abonnés.',
+                'advice' => 'Ajoutez une catégorie « Réservé aux abonnés » aux articles concernés, ou « Accès libre » aux autres. Une seule des deux suffit, à condition d’être systématique.',
             ],
             'paid_media' => [
-                'text' => 'Vos articles sont en accès payant : la lettre les signale comme tels.',
-                'advice' => 'Si certains articles sont en accès libre, ajoutez-leur une catégorie « Accès libre » : nous pourrons les proposer aussi aux lecteurs qui écartent les contenus payants.',
+                'text' => 'Tous vos articles sont réservés aux abonnés : la lettre les signale comme tels.',
+                'advice' => 'Si certains articles sont en accès libre, ajoutez-leur une catégorie « Accès libre » : nous pourrons les proposer aussi aux lecteurs qui ne veulent pas d’articles réservés aux abonnés.',
             ],
             'unknown' => [
-                'text' => 'Nous ne savons pas si certains de vos articles sont en accès payant.',
+                'text' => 'Nous ne savons pas si certains de vos articles sont réservés aux abonnés.',
                 'advice' => 'Si c’est le cas, dites-le-nous, et ajoutez une catégorie « Réservé aux abonnés » aux articles concernés (ou « Accès libre » aux autres).',
             ],
         ],

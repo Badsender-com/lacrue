@@ -59,7 +59,7 @@ Bonjour. Aucun article ne correspond à vos choix parmi les publications des der
 @foreach ($section->items as $item)
 
 {!! $item->title !!}
-{!! $item->mediaName !!} · {!! $item->formatLabel !!} · {!! $item->dateLabel !!}{!! $item->paywalled ? ' · Accès payant' : '' !!}
+{!! $item->mediaName !!} · {!! $item->formatLabel !!} · {!! $item->dateLabel !!}{!! $item->paywalled ? ' · Réservé aux abonnés' : '' !!}
 @if ($item->excerpt)
 {!! $item->excerpt !!}
 @endif

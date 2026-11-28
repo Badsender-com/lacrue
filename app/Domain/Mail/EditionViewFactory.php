@@ -215,7 +215,7 @@ final class EditionViewFactory
             $parts[] = $n.' '.($n > 1 ? 'médias écartés' : 'média écarté');
         }
         if ($settings->excludePaywalled) {
-            $parts[] = 'sans contenus payants';
+            $parts[] = 'sans articles réservés aux abonnés';
         }
         if ($settings->investigationsOnly) {
             $parts[] = 'seulement les enquêtes';

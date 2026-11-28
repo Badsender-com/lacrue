@@ -191,7 +191,7 @@
                         @endforeach
                     </div>
                     <label class="lc-option"><input class="lc-coche" type="checkbox" id="investigations_only" name="investigations_only" value="1" {{ $values['investigations_only'] ? 'checked' : '' }}><span><strong>Seulement les enquêtes</strong></span></label>
-                    <label class="lc-option"><input class="lc-coche" type="checkbox" id="exclude_paywalled" name="exclude_paywalled" value="1" {{ $values['exclude_paywalled'] ? 'checked' : '' }} aria-describedby="paywall-hint"><span><strong>Pas de médias payants</strong><span id="paywall-hint">Vous ne recevez que des médias lisibles gratuitement. Sinon, les articles payants portent la mention “Accès payant”, quand le média l’indique.</span></span></label>
+                    <label class="lc-option"><input class="lc-coche" type="checkbox" id="exclude_paywalled" name="exclude_paywalled" value="1" {{ $values['exclude_paywalled'] ? 'checked' : '' }} aria-describedby="paywall-hint"><span><strong>Pas d’articles réservés aux abonnés</strong><span id="paywall-hint">Nous retirons de vos lettres les articles que le média signale comme réservés à ses abonnés. Sans cette case, ils y restent, avec la mention “Réservé aux abonnés”.</span></span></label>
                 </fieldset>
                 </div>
 

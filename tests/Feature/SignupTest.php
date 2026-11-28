@@ -37,7 +37,7 @@ describe('le formulaire', function (): void {
 
         $response->assertOk()
             ->assertSee('<label for="email"', false)
-            ->assertSeeInOrder(['Votre adresse email', 'À quel rythme ?', 'Quels thèmes ?', 'Actualité locale', 'Pas de médias payants', 'comptés', 'Recevoir ma première lettre'])
+            ->assertSeeInOrder(['Votre adresse email', 'À quel rythme ?', 'Quels thèmes ?', 'Actualité locale', 'Pas d’articles réservés aux abonnés', 'comptés', 'Recevoir ma première lettre'])
             ->assertSee('Écologie et climat')->assertSee('Sport et grand air')
             ->assertSee('Auvergne-Rhône-Alpes');
         expect($response->headers->getCookies())->toBe([]);

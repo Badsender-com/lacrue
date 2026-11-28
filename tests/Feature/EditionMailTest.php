@@ -103,7 +103,7 @@ it('montre titre, extrait, média, format, date et liens de chaque article, jama
         ->toContain('https://basta.example/greve-a-la-papeterie-la-direction-recule?utm_source=lacrue&amp;utm_medium=email&amp;utm_content=article')
         ->toContain('https://basta.example/lettre?utm_source=lacrue')
         ->toContain('Mediapart · Enquête')
-        ->toContain('Accès payant');
+        ->toContain('Réservé aux abonnés');
 });
 
 it('propose le flux RSS d’un média sans infolettre', function (): void {

@@ -27,7 +27,7 @@ Elles priment sur toute considération technique. Si une tâche semble demander 
 | Thèmes | au moins un parmi les 14 thèmes (voir `data/dictionnaire.json`) |
 | Territoires | pays (France, Belgique, Suisse, Québec, Maghreb) ; en France, une ou plusieurs régions, chacune ajoute une rubrique locale |
 | Formats | articles, vidéos, podcasts et radio, revues ; option « seulement les enquêtes » |
-| Médias payants | inclus par défaut avec mention, ou exclus |
+| Articles réservés aux abonnés | inclus par défaut avec la mention « Réservé aux abonnés », ou retirés |
 | Médias | tous par défaut ; certains en priorité, d'autres exclus |
 | Volume | nombre maximum d'articles par envoi (10, 20, 30) |
 
@@ -55,7 +55,7 @@ Dans chaque rubrique : un article par média au maximum, tiré au sort parmi ses
 ## Composer un envoi
 
 1. Récupérer les articles frais : publiés dans les 3 derniers jours (10 pour l'hebdomadaire), qu'ils soient déjà parus ou non ; ceux qui ne sont pas encore parus passent devant (ADR 008).
-2. Filtrer selon ses thèmes, territoires, formats, statut payant et médias exclus. Un média local (qui a une région) n'entre que si le lecteur a choisi sa région, a coché « Aussi les médias locaux d'autres régions », ou le suit en priorité.
+2. Filtrer selon ses thèmes, territoires, formats, articles réservés aux abonnés et médias exclus. Un média local (qui a une région) n'entre que si le lecteur a choisi sa région, a coché « Aussi les médias locaux d'autres régions », ou le suit en priorité.
 3. Appliquer la règle de diversité.
 4. Grouper par thème (ordre choisi par le lecteur, sinon par nombre d'articles), trier par date dans chaque thème. Un article classé dans deux thèmes n'apparaît qu'une fois, dans le premier.
 5. Mettre en tête un article qui a une image (sinon, pas d'image). L'image affichée est une copie allégée servie par l'instance, jamais l'adresse du média ; sans copie, l'article reste en tête, sans image (ADR 019).
@@ -70,7 +70,7 @@ La lettre de bienvenue reprend l'édition du dernier créneau d'envoi des régla
 - Titre 1 : « Le niveau monte : 16 médias à lire chez eux » ; il ne répète ni l'objet ni le préentête.
 - Programme de bienvenue : dans les quatre premières lettres après la confirmation, un encart remplace le titre 1, un sujet par lettre : l'annuaire des médias, partager La Crue, la suivre sur les réseaux, régler ses médias. L'étape dépend seulement du nombre de lettres déjà reçues avec un encart, jamais de la lecture ; « Vous lisez toujours ? » passe avant ; le programme ne se passe pas et ne change rien à la sélection.
 - En haut : la date, le titre 1, un bandeau qui donne le nombre d'articles, rappelle les réglages et mène à « Personnaliser ma lettre » et à la règle, puis une phrase de sommaire (les quatre premières rubriques cliquables avec leur nombre d'articles, puis « et N autres »).
-- Chaque article : média, format et date, titre (cliquable), extrait, « Lire sur [média] », « S'abonner à son infolettre » (ou son flux RSS s'il n'en a pas), étiquette « Accès payant » si besoin.
+- Chaque article : média, format et date, titre (cliquable), extrait, « Lire sur [média] », « S'abonner à son infolettre » (ou son flux RSS s'il n'en a pas), étiquette « Réservé aux abonnés » si besoin. Un article est réservé aux abonnés quand son média l'est entièrement (statut du média), ou quand le flux le signale pour un média qui l'est en partie ; la fiche publique du média dit lequel des trois cas s'applique.
 - Bandeau « Vous lisez toujours ? » en tête de lettre, 60 jours après la dernière confirmation, avec un bouton (page du site, POST). Sans clic 30 jours après la première lettre qui l'a posé, les envois sont mis en pause et un dernier message explique comment reprendre ; l'adresse est effacée 6 mois après le début de la pause si rien ne bouge. Seul un clic déclaré compte : l'ouverture n'est jamais mesurée, et le bandeau ne change rien à la sélection (ADR 018).
 - Pied : pourquoi on reçoit l'email, préférences, pause, désinscription, critères de sélection.
 - En-têtes : List-Unsubscribe et List-Unsubscribe-Post, Expires calé sur l'envoi suivant.

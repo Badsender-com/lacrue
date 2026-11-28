@@ -109,7 +109,7 @@
       @if ($item->imageUrl)
         <a href="{{ $item->url }}" style="text-decoration:none;"><img src="{{ $item->imageUrl }}" alt="" width="536" class="lead-image" style="margin-bottom: 14px;"></a>
       @endif
-      <p class="libelle" style="margin:0 0 8px;">{{ $item->mediaName }} · {{ $item->formatLabel }} · {{ $item->dateLabel }}@if ($item->paywalled)&nbsp; <span class="etiquette">Accès payant</span>@endif</p>
+      <p class="libelle" style="margin:0 0 8px;">{{ $item->mediaName }} · {{ $item->formatLabel }} · {{ $item->dateLabel }}@if ($item->paywalled)&nbsp; <span class="etiquette">Réservé aux abonnés</span>@endif</p>
       <h3 class="titre-article"><a href="{{ $item->url }}" class="titre-lien">{{ $item->title }}</a></h3>
       @if ($item->excerpt)<p class="text" style="margin:8px 0 0;">{{ $item->excerpt }}</p>@endif
       <p style="margin:10px 0 0;"><a href="{{ $item->url }}" class="lien-action">{{ $item->readLabel }}</a></p>

@@ -119,9 +119,9 @@
             </fieldset>
 
             <fieldset class="lc-groupe">
-                <legend class="lc-label">Accès payant</legend>
+                <legend class="lc-label">Accès</legend>
                 <div class="lc-choix">
-                    <label class="lc-carte"><input class="lc-coche" type="checkbox" name="free" value="1" @checked($filters->free)>Sans accès payant</label>
+                    <label class="lc-carte"><input class="lc-coche" type="checkbox" name="free" value="1" @checked($filters->free)>Sans les médias réservés aux abonnés</label>
                 </div>
             </fieldset>
 
@@ -185,8 +185,8 @@
                                     <li><a class="lc-etiquette lc-etiquette--local" href="{{ route('media.index', ['region' => $entry->region]) }}" data-tag="region" data-value="{{ $entry->region }}">Local : {{ $entry->regionLabel }}</a></li>
                                 @endif
                                 @if ($entry->countryLabel)<li><span class="lc-etiquette lc-etiquette--pays">{{ $entry->countryLabel }}</span></li>@endif
-                                @if ($entry->paywall === \App\Enums\PaywallStatus::Paid)<li><span class="lc-etiquette lc-etiquette--format">Accès payant</span></li>
-                                @elseif ($entry->paywall === \App\Enums\PaywallStatus::Mixed)<li><span class="lc-etiquette lc-etiquette--format">Accès payant en partie</span></li>@endif
+                                @if ($entry->paywall === \App\Enums\PaywallStatus::Paid)<li><span class="lc-etiquette lc-etiquette--format">Réservé aux abonnés</span></li>
+                                @elseif ($entry->paywall === \App\Enums\PaywallStatus::Mixed)<li><span class="lc-etiquette lc-etiquette--format">En partie réservé aux abonnés</span></li>@endif
                                 @unless ($entry->included)<li><span class="lc-etiquette lc-etiquette--attente">Pas encore repris</span></li>@endunless
                             </ul>
                             @if (! $entry->included && $entry->reason)<p class="lc-aide">{{ $entry->reason }}</p>@endif

@@ -88,13 +88,13 @@ it('écrit l’objet, le préentête, le titre et le décompte d’après le cad
         ->not->toContain('L’info indépendante sort de son lit.');
 });
 
-it('parle d’accès payant et du « réglage de ce média », sans élision impossible', function (): void {
+it('dit « Réservé aux abonnés » et « réglage de ce média », sans élision impossible', function (): void {
     [, $html] = redesignRender();
 
-    expect($html)->toContain('Accès payant')
+    expect($html)->toContain('Réservé aux abonnés')
         ->toContain('Plus ou moins de ce média')
         ->not->toContain('Plus ou moins de Le Média')
-        ->not->toContain('Réservé aux abonnés');
+        ->not->toContain('Accès payant');
 });
 
 it('n’a ni point médian ni statut de suivi', function (): void {
