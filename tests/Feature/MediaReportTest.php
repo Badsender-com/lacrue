@@ -145,19 +145,15 @@ describe('la fiche publique', function (): void {
         $this->get('/medias/beta')->assertOk()->assertDontSee('id="rapport"', false)->assertDontSee('Clics vers ses articles');
     })->with(['to_follow', 'excluded']);
 
-    it('explique les limites de la mesure, avec les durées de la configuration', function (): void {
-        config(['lacrue.send.links_retention_days' => 200]);
-
+    it('explique en trois points comment lire les nombres', function (): void {
         $section = reportSection($this->get('/medias/alpha')->getContent());
 
         expect($section)
+            ->toContain('Pour lire ces nombres')
             ->toContain('moins de 10')
             ->toContain('les clics des personnes qui l’ont accepté')
-            ->toContain('robots de sécurité')
-            ->toContain('clique deux fois compte deux fois')
-            ->toContain('le jour où il a lieu')
-            ->toContain('restent valables 200 jours')
-            ->toContain('la première lettre, envoyée à l’inscription')
+            ->toContain('utm_source=lacrue')
+            ->toContain('Un clic n’est pas une personne')
             ->not->toContain('—');
     });
 

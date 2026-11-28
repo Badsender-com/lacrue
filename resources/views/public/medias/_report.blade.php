@@ -28,14 +28,10 @@
         </table>
     </div>
 
-    <h3>Ce que ces nombres disent, et ce qu’ils ne disent pas</h3>
+    <h3>Pour lire ces nombres</h3>
     <ul class="lc-liste lc-liste--puces report-limits">
-        <li><span>Sous {{ $min }}, nous écrivons “moins de {{ $min }}”, zéro compris : un nombre plus petit pourrait désigner un lecteur.</span></li>
-        <li><span>Nous ne comptons que les clics des personnes qui l’ont accepté. Pour les autres, les liens mènent directement à votre site, avec des paramètres qui indiquent dans vos statistiques que la visite vient de {{ config('lacrue.instance_name') }} (utm_source=lacrue). Les visites venues de la lettre sont donc plus nombreuses que ces chiffres.</span></li>
-        <li><span>Un clic n’est pas une personne : un lecteur qui clique deux fois compte deux fois, et un clic dans une lettre transférée à un proche compte aussi.</span></li>
-        <li><span>Les robots de sécurité des messageries, les préchargements et les outils automatiques sont écartés d’après leur signature. Ce tri se fait au mieux : un robot peut passer, un vrai clic peut être écarté.</span></li>
-        <li><span>Un clic compte le jour où il a lieu : une lettre de fin de mois peut apporter des clics le mois suivant. Les liens d’une lettre restent valables {{ $linksRetentionDays }} jours.</span></li>
-        <li><span>Une lettre compte quand au moins un article du média y est paru, une seule fois même s’il y en a plusieurs. Nous ne comptons pas la première lettre, envoyée à l’inscription, ni une simple mention dans la rubrique “Découvrir un média”.</span></li>
-        <li><span>Le mois en cours n’est pas terminé : ses nombres augmentent jusqu’à la fin du mois.</span></li>
+        <li><span>Sous {{ $min }}, nous écrivons “moins de {{ $min }}”, zéro compris, pour qu’aucun lecteur ne soit reconnaissable.</span></li>
+        <li><span>Seuls les clics des personnes qui l’ont accepté sont comptés. Les autres visites venues de la lettre apparaissent dans vos statistiques avec utm_source=lacrue.</span></li>
+        <li><span>Un clic n’est pas une personne, et le mois en cours n’est pas terminé.</span></li>
     </ul>
 </section>

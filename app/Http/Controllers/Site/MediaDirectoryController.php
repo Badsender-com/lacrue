@@ -8,7 +8,6 @@ use App\Domain\Classification\Dictionary;
 use App\Domain\Feeds\Diagnostic\Diagnostic;
 use App\Domain\Feeds\Diagnostic\DiagnosticLevel;
 use App\Domain\Feeds\Diagnostic\DiagnosticPresenter;
-use App\Domain\Feeds\Diagnostic\FeedReport;
 use App\Domain\Feeds\Diagnostic\MediaDiagnostic;
 use App\Domain\Feeds\Diagnostic\QualityScore;
 use App\Domain\Images\ImageLibrary;
@@ -95,7 +94,7 @@ final class MediaDirectoryController extends Controller
         ]);
     }
 
-    public function show(Media $media, MediaDiagnostic $mediaDiagnostic, DiagnosticPresenter $presenter, Dictionary $dictionary, QualityScore $quality, FeedReport $report, MediaReports $reports, ImageLibrary $images): View
+    public function show(Media $media, MediaDiagnostic $mediaDiagnostic, DiagnosticPresenter $presenter, Dictionary $dictionary, QualityScore $quality, MediaReports $reports, ImageLibrary $images): View
     {
         $media->load(['feeds', 'themes' => fn ($q) => $q->orderBy('rank')]);
         $themeLabels = $dictionary->themeLabels();
@@ -122,7 +121,6 @@ final class MediaDirectoryController extends Controller
                 'statusKey' => $row['diagnostic']->status->value,
                 'score' => $feedScore,
                 'criteria' => $this->groupCriteria($row['diagnostic'], $presenter),
-                'report' => $report->text($feed, $label),
             ];
         }
 
@@ -156,7 +154,6 @@ final class MediaDirectoryController extends Controller
             'contact' => (string) config('lacrue.contact_email'),
             // Rapport mensuel (T38) : seulement pour un média repris dans les lettres.
             'monthlyReport' => $media->follow_status === FollowStatus::Included ? $reports->forMedia($media->id, now()) : null,
-            'linksRetentionDays' => (int) config('lacrue.send.links_retention_days'),
         ]);
     }
 

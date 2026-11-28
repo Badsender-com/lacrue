@@ -60,7 +60,6 @@
     .feed-block > h3 { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
     .feed-url { font-family: var(--font-texte); font-weight: 400; font-size: 15px; color: var(--encre-douce); overflow-wrap: anywhere; }
     .feed-status { display: flex; flex-wrap: wrap; align-items: center; gap: var(--espace-1) 12px; }
-    .report pre { background: var(--fond-accent); padding: var(--espace-2); overflow-x: auto; white-space: pre-wrap; overflow-wrap: anywhere; font-family: var(--font-code); font-size: 14px; line-height: 1.5; }
     .table-wrap { overflow-x: auto; }
     .report-table th:not(:first-child), .report-table td { text-align: right; font-variant-numeric: tabular-nums; }
     .report-table th, .report-table td { padding-left: 12px; }
@@ -190,13 +189,6 @@
                         @endif
                         @include('public.medias._criteria', ['criteria' => $block['criteria'], 'h' => 4])
                     @endif
-
-                    <details class="report">
-                        <summary>Relevé technique, à transmettre à la personne qui gère votre site @include('public.partials.icon', ['name' => 'chevron', 'small' => true])</summary>
-                        <p class="lc-aide">Les chiffres mesurés à la dernière lecture complète du flux, sans interprétation.</p>
-                        <pre>{{ $block['report'] }}</pre>
-                        <button type="button" class="lc-bouton lc-bouton--secondaire copy" data-copy="{{ $block['report'] }}" hidden>Copier le relevé</button>
-                    </details>
                 </section>
             @endforeach
         @endif

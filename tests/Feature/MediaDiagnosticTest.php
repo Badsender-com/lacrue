@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 use App\Domain\Feeds\Diagnostic\Criterion;
 use App\Domain\Feeds\Diagnostic\DiagnosticStatus;
-use App\Domain\Feeds\Diagnostic\FeedReport;
 use App\Domain\Feeds\Diagnostic\MediaDiagnostic;
 use App\Domain\Media\FollowUp;
 use App\Enums\AuditStatus;
@@ -55,20 +54,7 @@ it('dit qu’un média sans flux n’en a pas', function (): void {
     expect(app(MediaDiagnostic::class)->diagnose($this->media)->mainReason?->key)->toBe('feed');
 });
 
-it('écrit un relevé technique en texte brut', function (): void {
-    $feed = $this->media->feeds()->create(['url' => 'https://multi.example/feed', 'is_active' => true, 'last_fetched_at' => '2026-11-24 13:53:00', 'last_http_status' => 200, 'last_published_at' => '2026-11-23 17:00:00', 'observation' => healthyObservation()]);
-
-    $text = app(FeedReport::class)->text($feed, 'Articles');
-
-    expect($text)->toContain('Flux : https://multi.example/feed')
-        ->toContain('Dernière lecture : 24/11/2026 14:53, réponse HTTP 200')
-        ->toContain('Articles dans le flux : 10')
-        ->toContain('Identifiant (guid) : 10 sur 10')
-        ->toContain('Catégories : 8 sur 10, 5 différentes')
-        ->toContain('ETag oui, Last-Modified non');
-});
-
-it('publie sur la fiche un diagnostic par flux, le relevé et les règles de catégories, sans nom', function (): void {
+it('publie sur la fiche un diagnostic par flux, et les règles de catégories, sans nom', function (): void {
     $this->media->feeds()->create(['url' => 'https://multi.example/feed', 'is_active' => true, 'last_fetched_at' => now(), 'last_published_at' => now()->subDay(), 'observation' => healthyObservation()]);
     $this->media->feeds()->create(['url' => 'https://multi.example/podcast', 'default_format' => 'podcast', 'is_active' => true]);
     CategoryMapping::create(['media_id' => $this->media->id, 'value' => 'Écologie', 'normalized_value' => 'ecologie', 'theme' => 'ecologie-et-climat', 'status' => MappingStatus::Validated, 'articles_count' => 42, 'validated_by' => 'Camille Secret']);
@@ -77,8 +63,8 @@ it('publie sur la fiche un diagnostic par flux, le relevé et les règles de cat
 
     $this->get('/medias/multi')->assertOk()
         ->assertSee('Ce média a 2 flux')
-        ->assertSeeInOrder(['Articles', 'multi.example/feed', 'Relevé technique', 'Podcast', 'multi.example/podcast', 'Relevé technique'])
-        ->assertSee('Copier le relevé')
+        ->assertSeeInOrder(['Articles', 'multi.example/feed', 'Podcast', 'multi.example/podcast'])
+        ->assertDontSee('Relevé technique')
         ->assertSeeInOrder(['Rangement par catégorie', 'Écologie', 'Écologie et climat', '42', 'Agenda', 'Ignorée', '12', '1 catégorie en attente d’examen', 'Monde', '3'])
         ->assertDontSee('Camille Secret');
 });
