@@ -24,7 +24,7 @@ use Illuminate\Validation\ValidationException;
 final class MediaEditor
 {
     /** Champs modifiables directement ; le reste a son chemin (thèmes, flux, suivi). */
-    public const FIELDS = ['name', 'website_url', 'country', 'network', 'has_newsletter', 'newsletter_url', 'mastodon_url', 'social_links', 'donation_url', 'subscription_url', 'logo_url', 'description', 'team_note', 'last_contacted_at'];
+    public const FIELDS = ['name', 'website_url', 'country', 'network', 'has_newsletter', 'newsletter_url', 'mastodon_url', 'social_links', 'donation_url', 'subscription_url', 'logo_url', 'favicon_url', 'description', 'team_note', 'last_contacted_at'];
 
     public function __construct(
         private readonly AdminJournal $journal,
@@ -178,6 +178,8 @@ final class MediaEditor
             'subscription_url' => ['nullable', 'url:http,https', 'max:2048'],
             // Logo : copié par l'instance (lacrue:cache-images), jamais chargé chez le média par un lecteur (ADR 019).
             'logo_url' => ['nullable', 'url:http,https', 'max:2048'],
+            // Favicon : copié comme une icône (PNG carré), gardé pour la lettre (ADR 019).
+            'favicon_url' => ['nullable', 'url:http,https', 'max:2048'],
             'description' => ['nullable', 'string', 'max:300'],
             'team_note' => ['nullable', 'string', 'max:5000'],
             'last_contacted_at' => ['nullable', 'date', 'before_or_equal:today'],
@@ -196,6 +198,7 @@ final class MediaEditor
             'donation_url.url' => 'La page de don doit être une adresse http:// ou https://.',
             'subscription_url.url' => 'La page d’abonnement doit être une adresse http:// ou https://.',
             'logo_url.url' => 'Le logo doit être une adresse d’image http:// ou https://.',
+            'favicon_url.url' => 'Le favicon doit être une adresse d’image http:// ou https://.',
             'newsletter_url.url' => 'L’adresse d’inscription à l’infolettre doit commencer par http:// ou https://.',
             'website_url.url' => 'Le site doit être une adresse http:// ou https://.',
             'country.in' => 'Pays inconnu : utilisez un code de config/lacrue.php (FR, BE, CH…).',

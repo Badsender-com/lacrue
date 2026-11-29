@@ -33,7 +33,7 @@ final class ImageCopier
      * @param  (callable(string, string): void)|null  $onFailure  adresse, raison
      * @return array{copied: int, known: int, failed: int, skipped: int}
      */
-    public function copyAll(iterable $sourceUrls, ?float $deadline = null, ?callable $onFailure = null): array
+    public function copyAll(iterable $sourceUrls, ?float $deadline = null, ?callable $onFailure = null, ImagePurpose $purpose = ImagePurpose::Article): array
     {
         $stats = ['copied' => 0, 'known' => 0, 'failed' => 0, 'skipped' => 0];
         $unreachable = [];
@@ -59,7 +59,7 @@ final class ImageCopier
             }
 
             try {
-                $this->copy($url);
+                $this->copy($url, $purpose);
                 $stats['copied']++;
             } catch (ImageCopyFailed $e) {
                 $stats['failed']++;
@@ -115,7 +115,7 @@ final class ImageCopier
      *
      * @throws ImageCopyFailed
      */
-    public function copy(string $sourceUrl): ImageCopy
+    public function copy(string $sourceUrl, ImagePurpose $purpose = ImagePurpose::Article): ImageCopy
     {
         $sourceUrl = trim($sourceUrl);
         $hash = ImageUrls::hash($sourceUrl);
@@ -130,7 +130,7 @@ final class ImageCopier
                 throw new ImageCopyFailed('Adresse trop longue.');
             }
             $bytes = $this->downloader->download($sourceUrl);
-            $slim = $this->slimmer->slim($bytes, $this->inspector->inspect($bytes));
+            $slim = $this->slimmer->slim($bytes, $this->inspector->inspect($bytes), $purpose);
             // La copie est revérifiée : on ne sert jamais que ce qu'on sait être une image.
             $check = $this->inspector->inspect($slim->bytes);
             if ($check->type !== $slim->type) {

@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Domain\Images\ImageUrls;
+use App\Domain\Images\LogoFrame;
 use App\Mcp\Servers\AdminServer;
 use App\Mcp\Tools;
 use App\Models\AdminChange;
@@ -66,4 +67,31 @@ it('change le logo par l’outil MCP update-media, et dit où en est la copie', 
     AdminServer::actingAs($admin)->tool(Tools\GetMediaTool::class, ['media' => 'basta'])->assertOk()->assertSee('en attente de copie');
 
     expect($this->media->fresh()->logo_url)->toBe('https://basta.example/logo.png');
+});
+
+it('copie le logo recadré, avec une marge, en PNG : jamais collé au bord de sa plaque', function (): void {
+    $this->media->update(['logo_url' => 'https://basta.example/logo.png']);
+    Http::fake(['https://basta.example/logo.png' => Http::response(logoPng(215, 70, 0, background: [0xFF, 0xFF, 0xFF]), 200, ['Content-Type' => 'image/png'])]);
+
+    $this->artisan('lacrue:cache-images')->assertSuccessful();
+    $copy = ImageCopy::findOrFail(ImageUrls::hash('https://basta.example/logo.png'));
+    $margins = LogoFrame::margins(imagecreatefromstring((string) base64_decode((string) $copy->content)));
+
+    expect($copy->mime_type)->toBe('image/png')->and($margins)->not->toBeNull()
+        ->and(min($margins))->toBeGreaterThanOrEqual(LogoFrame::MIN_MARGIN);
+});
+
+it('enregistre et copie le favicon, sans l’afficher sur la fiche', function (): void {
+    $admin = User::factory()->create(['name' => 'Camille Admin', 'two_factor_confirmed_at' => now()]);
+
+    AdminServer::actingAs($admin)->tool(Tools\UpdateMediaTool::class, ['media' => 'basta', 'favicon_url' => 'https://basta.example/icon.png', 'apply' => true])->assertOk();
+    AdminServer::actingAs($admin)->tool(Tools\UpdateMediaTool::class, ['media' => 'basta', 'favicon_url' => 'javascript:alert(1)', 'apply' => true])->assertHasErrors();
+    Http::fake(['https://basta.example/icon.png' => Http::response(logoPng(180, 180, 20), 200, ['Content-Type' => 'image/png'])]);
+    $this->artisan('lacrue:cache-images')->assertSuccessful();
+
+    $copy = ImageCopy::findOrFail(ImageUrls::hash('https://basta.example/icon.png'));
+    expect($copy->mime_type)->toBe('image/png')->and($copy->width)->toBe(180);
+    AdminServer::actingAs($admin)->tool(Tools\GetMediaTool::class, ['media' => 'basta'])->assertOk()->assertSee('copié (180 × 180 px');
+    $this->actingAs(adminUser())->get('/admin/suivi?statut=tous')->assertOk()->assertSee('name="favicon_url"', false);
+    expect((string) $this->get('/medias/basta')->getContent())->not->toContain($copy->hash);
 });

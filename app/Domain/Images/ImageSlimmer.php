@@ -13,6 +13,9 @@ use GdImage;
  *   orientation EXIF, réduite à 1040 px de large au plus, posée sur le fond de la lettre (pour les
  *   images transparentes) et réencodée en JPEG progressif. Le JPEG réencodé ne garde aucune
  *   métadonnée (EXIF, GPS, XMP, commentaires).
+ * - Un logo (ImagePurpose::Logo) est en plus recadré sur son contenu et entouré d'une marge
+ *   (LogoFrame), puis réencodé en PNG ; une icône (ImagePurpose::Icon) est réduite à 256 px et
+ *   réencodée en PNG avec sa transparence. Aucun des deux ne garde de métadonnée.
  * - Sans GD : seuls un JPEG ou un PNG déjà légers (300 Ko par défaut) sont gardés, métadonnées
  *   retirées sans décoder l'image ; sinon, pas de copie, donc pas d'image dans la lettre.
  */
@@ -38,11 +41,14 @@ final class ImageSlimmer
         return $this->gd;
     }
 
+    /** Côté maximal d'une icône copiée. */
+    public const ICON_SIZE = 256;
+
     /** @throws ImageCopyFailed */
-    public function slim(string $bytes, ImageInfo $info): SlimImage
+    public function slim(string $bytes, ImageInfo $info, ImagePurpose $purpose = ImagePurpose::Article): SlimImage
     {
         if ($this->gd && $this->gdReads($info->type)) {
-            return $this->reencode($bytes, $info);
+            return $this->reencode($bytes, $info, $purpose);
         }
 
         return $this->keepOriginal($bytes, $info);
@@ -61,7 +67,7 @@ final class ImageSlimmer
         return new SlimImage($clean, $info->type, $info->width, $info->height);
     }
 
-    private function reencode(string $bytes, ImageInfo $info): SlimImage
+    private function reencode(string $bytes, ImageInfo $info, ImagePurpose $purpose): SlimImage
     {
         // Mémoire nécessaire au décodage (4 octets par pixel et une marge) : mieux vaut refuser
         // une image que faire tomber la commande sur la limite de PHP.
@@ -78,17 +84,23 @@ final class ImageSlimmer
         if ($info->type === ImageType::Jpeg) {
             $source = self::orient($source, MetadataStripper::jpegOrientation($bytes));
         }
+        if ($purpose === ImagePurpose::Icon) {
+            return $this->icon($source);
+        }
+        if ($purpose === ImagePurpose::Logo) {
+            // Réduit d'abord (le recadrage lit chaque pixel), puis cadré ; le cadre est réduit à son tour s'il déborde.
+            [$fitWidth, $fitHeight] = ImageDimensions::fit(imagesx($source), imagesy($source), $this->maxWidth);
+            $source = LogoFrame::apply(self::flatten($source, $fitWidth, $fitHeight));
+        }
         $width = imagesx($source);
         $height = imagesy($source);
         [$targetWidth, $targetHeight] = ImageDimensions::fit($width, $height, $this->maxWidth);
 
-        $target = imagecreatetruecolor($targetWidth, $targetHeight);
-        if (! $target instanceof GdImage) {
-            throw new ImageCopyFailed('Réduction impossible.');
-        }
-        imagefill($target, 0, 0, (int) imagecolorallocate($target, ...self::BACKGROUND));
-        imagecopyresampled($target, $source, 0, 0, 0, 0, $targetWidth, $targetHeight, $width, $height);
+        $target = self::flatten($source, $targetWidth, $targetHeight);
         unset($source);
+        if ($purpose === ImagePurpose::Logo) {
+            return new SlimImage(self::encodePng($target), ImageType::Png, $targetWidth, $targetHeight);
+        }
         imageinterlace($target, true);
         ob_start();
         $ok = imagejpeg($target, null, $this->quality);
@@ -101,6 +113,52 @@ final class ImageSlimmer
         return new SlimImage($jpeg, ImageType::Jpeg, $targetWidth, $targetHeight);
     }
 
+    /** L'image réduite à la taille voulue, posée sur le fond de la lettre (la transparence disparaît). */
+    private static function flatten(GdImage $source, int $targetWidth, int $targetHeight): GdImage
+    {
+        $target = imagecreatetruecolor($targetWidth, $targetHeight);
+        if (! $target instanceof GdImage) {
+            throw new ImageCopyFailed('Réduction impossible.');
+        }
+        imagefill($target, 0, 0, (int) imagecolorallocate($target, ...self::BACKGROUND));
+        imagecopyresampled($target, $source, 0, 0, 0, 0, $targetWidth, $targetHeight, imagesx($source), imagesy($source));
+
+        return $target;
+    }
+
+    /** Icône : réduite à ICON_SIZE de côté au plus, transparence gardée. */
+    private function icon(GdImage $source): SlimImage
+    {
+        $width = imagesx($source);
+        $height = imagesy($source);
+        $scale = min(1, self::ICON_SIZE / max($width, $height));
+        $targetWidth = max(1, (int) round($width * $scale));
+        $targetHeight = max(1, (int) round($height * $scale));
+
+        $target = imagecreatetruecolor($targetWidth, $targetHeight);
+        if (! $target instanceof GdImage) {
+            throw new ImageCopyFailed('Réduction impossible.');
+        }
+        imagealphablending($target, false);
+        imagesavealpha($target, true);
+        imagefill($target, 0, 0, (int) imagecolorallocatealpha($target, 0, 0, 0, 127));
+        imagecopyresampled($target, $source, 0, 0, 0, 0, $targetWidth, $targetHeight, $width, $height);
+
+        return new SlimImage(self::encodePng($target), ImageType::Png, $targetWidth, $targetHeight);
+    }
+
+    private static function encodePng(GdImage $image): string
+    {
+        ob_start();
+        $ok = imagepng($image, null, 9);
+        $png = (string) ob_get_clean();
+        if (! $ok || $png === '') {
+            throw new ImageCopyFailed('Réencodage impossible.');
+        }
+
+        return $png;
+    }
+
     private function gdReads(ImageType $type): bool
     {
         $flag = match ($type) {
@@ -110,7 +168,7 @@ final class ImageSlimmer
             ImageType::Gif => IMG_GIF,
         };
 
-        return (imagetypes() & $flag) !== 0 && (imagetypes() & IMG_JPG) !== 0;
+        return (imagetypes() & $flag) !== 0 && (imagetypes() & IMG_JPG) !== 0 && (imagetypes() & IMG_PNG) !== 0;
     }
 
     /** Applique l'orientation EXIF (1 à 8) : rotation, puis miroir s'il le faut. */

@@ -47,6 +47,7 @@ return [
         'paywall_status' => 'statut payant',
         'newsletter_url' => 'infolettre',
         'mastodon_url' => 'compte Mastodon',
+        'favicon_url' => 'favicon',
         'donation_url' => 'page de don',
         'subscription_url' => 'page d’abonnement',
         'description' => 'description',

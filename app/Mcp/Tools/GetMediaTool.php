@@ -53,7 +53,9 @@ final class GetMediaTool extends AdminTool
             'subscription_url' => $media->subscription_url,
             'social_links' => array_map(static fn (string $url): array => ['network' => SocialLinks::label($url), 'url' => $url], SocialLinks::clean($media->social_links ?? [])),
             'logo_url' => $media->logo_url,
-            'logo_copy' => $this->logoCopy($media->logo_url),
+            'logo_copy' => $this->imageCopy($media->logo_url),
+            'favicon_url' => $media->favicon_url,
+            'favicon_copy' => $this->imageCopy($media->favicon_url),
             'description' => $media->description,
             'status' => $media->follow_status?->value,
             'excluded_reason' => $media->excluded_reason,
@@ -79,8 +81,8 @@ final class GetMediaTool extends AdminTool
         ]);
     }
 
-    /** État de la copie du logo servie par l'instance (ADR 019). */
-    private function logoCopy(?string $url): ?string
+    /** État de la copie d'un logo ou d'un favicon servie par l'instance (ADR 019). */
+    private function imageCopy(?string $url): ?string
     {
         if ($url === null) {
             return null;

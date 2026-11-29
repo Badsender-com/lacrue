@@ -25,6 +25,7 @@ final class PurgeOldImages extends Command
     {
         $limit = Carbon::now()->subDays(max(1, (int) config('lacrue.images.retention_days', 90)));
         $logos = Media::query()->whereNotNull('logo_url')->pluck('logo_url')
+            ->concat(Media::query()->whereNotNull('favicon_url')->pluck('favicon_url'))
             ->map(static fn (string $url): string => ImageUrls::hash($url))->flip();
 
         $count = 0;

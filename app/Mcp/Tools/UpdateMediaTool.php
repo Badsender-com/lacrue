@@ -13,7 +13,7 @@ use Laravel\Mcp\Server\Attributes\Description;
 use Laravel\Mcp\Server\Attributes\Name;
 
 #[Name('update-media')]
-#[Description('Modifie l’identité ou les liens d’un média : nom, site, pays, réseau, infolettre, Mastodon, logo (adresse d’une image, copiée par l’instance puis affichée sur la fiche publique), description publique, note de l’équipe (jamais publiée, ne nommez personne), date du dernier contact. Seuls les champs donnés changent. Sans apply=true, essai seulement.')]
+#[Description('Modifie l’identité ou les liens d’un média : nom, site, pays, réseau, infolettre, Mastodon, logo (adresse d’une image, copiée, recadrée et entourée d’une marge par l’instance, puis affichée sur la fiche publique), favicon (icône du site, copiée pour la lettre), description publique, note de l’équipe (jamais publiée, ne nommez personne), date du dernier contact. Seuls les champs donnés changent. Sans apply=true, essai seulement.')]
 final class UpdateMediaTool extends AdminTool
 {
     public function handle(Request $request, MediaEditor $editor): Response
@@ -47,6 +47,7 @@ final class UpdateMediaTool extends AdminTool
             'subscription_url' => $schema->string()->nullable()->description('Page d’abonnement payant (numérique ou papier).'),
             'social_links' => $schema->array()->items($schema->string())->nullable()->description('Comptes sur les autres réseaux (Bluesky, YouTube, Instagram, Facebook…), adresses https ; la liste remplace la précédente. Le réseau se déduit de l’adresse.'),
             'logo_url' => $schema->string()->nullable()->description('Adresse http(s) d’une image JPEG, PNG, WebP ou GIF ; copiée par l’instance (jamais de SVG).'),
+            'favicon_url' => $schema->string()->nullable()->description('Adresse http(s) de l’icône du site en PNG, JPEG, WebP ou GIF (de préférence apple-touch-icon, 180 px) ; ni ICO ni SVG.'),
             'description' => $schema->string()->nullable()->description('300 caractères au plus.'),
             'team_note' => $schema->string()->nullable()->description('Interne ; ne nommez personne.'),
             'last_contacted_at' => $schema->string()->nullable()->description('AAAA-MM-JJ.'),

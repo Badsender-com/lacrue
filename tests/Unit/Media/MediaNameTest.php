@@ -21,6 +21,7 @@ it('écrit « de » devant le nom, avec élision et contraction', function (stri
     ["L'Humanité", "de L'Humanité"],
     ['Lemonde', 'de Lemonde'],
     ['Lesbos info', 'de Lesbos info'],
+    ['À bâbord !', 'd’À bâbord !'],
 ]);
 
 it('écrit « à » devant le nom, avec contraction', function (string $name, string $expected): void {
@@ -31,4 +32,7 @@ it('écrit « à » devant le nom, avec contraction', function (string $name, st
     ['Les Jours', 'aux Jours'],
     ['La Brèche', 'à La Brèche'],
     ["L'Humanité", "à L'Humanité"],
+    ['À bâbord !', 'au média À bâbord !'],
+    ['Au Poste', 'au média Au Poste'],
+    ['Aurore', 'à Aurore'],
 ]);
