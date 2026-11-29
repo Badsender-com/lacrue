@@ -62,6 +62,23 @@ it('garde le fond d’un logo sur aplat foncé, marge comprise', function (): vo
     marginsOf($result->bytes);
 });
 
+it('prend pour marge la couleur du fond, pas celle d’un bord abîmé par la compression JPEG', function (): void {
+    // Aplat rouge comme le logo d'Alternatives économiques, dont chaque coin a dérivé de quelques teintes.
+    $image = imagecreatetruecolor(200, 100);
+    imagefill($image, 0, 0, (int) imagecolorallocate($image, 232, 49, 51));
+    imagefilledrectangle($image, 40, 30, 160, 70, (int) imagecolorallocate($image, 255, 255, 255));
+    foreach ([[0, 0, [230, 56, 57]], [199, 0, [230, 71, 68]], [0, 99, [233, 55, 55]], [199, 99, [228, 68, 70]]] as [$x, $y, $c]) {
+        imagesetpixel($image, $x, $y, (int) imagecolorallocate($image, ...$c));
+    }
+    // Et la première rangée de pixels, plus claire tout autour, comme dans le vrai fichier.
+    imagerectangle($image, 0, 0, 199, 99, (int) imagecolorallocate($image, 232, 55, 56));
+
+    $framed = LogoFrame::apply($image);
+
+    expect(imagecolorat($framed, 0, 0) & 0xFFFFFF)->toBe(0xE83133)
+        ->and(LogoFrame::margins($framed))->toBe([10, 10, 10, 10]);
+});
+
 it('refuse un logo clair sur fond transparent, invisible sur du blanc', function (): void {
     slimLogo(logoPng(200, 80, 0, ink: [0xFF, 0xFF, 0xFF], mark: false));
 })->throws(ImageCopyFailed::class, 'Logo invisible');
