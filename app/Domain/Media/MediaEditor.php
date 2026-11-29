@@ -7,9 +7,11 @@ namespace App\Domain\Media;
 use App\Domain\Admin\AdminJournal;
 use App\Domain\Classification\Dictionary;
 use App\Domain\Feeds\FeedEditor;
+use App\Domain\Images\ImagePurpose;
 use App\Enums\ContentFormat;
 use App\Enums\FollowStatus;
 use App\Enums\PaywallStatus;
+use App\Jobs\CopyMediaImage;
 use App\Models\Media;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
@@ -79,6 +81,7 @@ final class MediaEditor
             $this->feeds->add($media, (string) $feed['url'], isset($feed['format']) ? ContentFormat::from((string) $feed['format']) : null);
         }
         $this->followUp->refreshOne($media->refresh());
+        $this->copyImages($media, ['logo_url', 'favicon_url']);
 
         return $media->refresh();
     }
@@ -101,8 +104,25 @@ final class MediaEditor
         }
         $media->save();
         $this->journal->record('media.update', 'media', $media->id, $media->name, $before, $this->snapshot($media));
+        $this->copyImages($media, array_keys($media->getChanges()));
 
         return $media;
+    }
+
+    /**
+     * Logo et favicon nouveaux : copiés tout de suite par la file d'attente, pour que la fiche les
+     * montre sans attendre le passage régulier de lacrue:cache-images (qui reste le filet de sécurité).
+     *
+     * @param  list<string>  $fields  champs qui viennent de changer
+     */
+    private function copyImages(Media $media, array $fields): void
+    {
+        foreach (['logo_url' => ImagePurpose::Logo, 'favicon_url' => ImagePurpose::Icon] as $field => $purpose) {
+            $url = $media->getAttribute($field);
+            if (in_array($field, $fields, true) && is_string($url) && $url !== '') {
+                CopyMediaImage::dispatch($url, $purpose)->afterCommit();
+            }
+        }
     }
 
     /**

@@ -5,6 +5,8 @@ declare(strict_types=1);
 use App\Domain\Images\ImagePurpose;
 use App\Domain\Images\ImageUrls;
 use App\Domain\Images\LogoFrame;
+use App\Domain\Media\MediaEditor;
+use App\Jobs\CopyMediaImage;
 use App\Mcp\Servers\AdminServer;
 use App\Mcp\Tools;
 use App\Models\AdminChange;
@@ -14,6 +16,7 @@ use App\Models\Media;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Queue;
 
 require_once __DIR__.'/../../Unit/Images/fixtures.php';
 
@@ -62,6 +65,7 @@ it('montre le champ du logo dans l’administration', function (): void {
 });
 
 it('change le logo par l’outil MCP update-media, et dit où en est la copie', function (): void {
+    Queue::fake(); // la copie immédiate attend : get-media dit « en attente »
     $admin = User::factory()->create(['name' => 'Camille Admin', 'two_factor_confirmed_at' => now()]);
 
     AdminServer::actingAs($admin)->tool(Tools\UpdateMediaTool::class, ['media' => 'basta', 'logo_url' => 'https://basta.example/logo.png', 'apply' => true])->assertOk();
@@ -86,10 +90,9 @@ it('copie le logo recadré, avec une marge, en PNG : jamais collé au bord de sa
 it('enregistre et copie le favicon, sans l’afficher sur la fiche', function (): void {
     $admin = User::factory()->create(['name' => 'Camille Admin', 'two_factor_confirmed_at' => now()]);
 
+    Http::fake(['https://basta.example/icon.png' => Http::response(logoPng(180, 180, 20), 200, ['Content-Type' => 'image/png'])]);
     AdminServer::actingAs($admin)->tool(Tools\UpdateMediaTool::class, ['media' => 'basta', 'favicon_url' => 'https://basta.example/icon.png', 'apply' => true])->assertOk();
     AdminServer::actingAs($admin)->tool(Tools\UpdateMediaTool::class, ['media' => 'basta', 'favicon_url' => 'javascript:alert(1)', 'apply' => true])->assertHasErrors();
-    Http::fake(['https://basta.example/icon.png' => Http::response(logoPng(180, 180, 20), 200, ['Content-Type' => 'image/png'])]);
-    $this->artisan('lacrue:cache-images')->assertSuccessful();
 
     $copy = ImageCopy::findOrFail(ImageUrls::hash('https://basta.example/icon.png', ImagePurpose::Icon));
     expect($copy->mime_type)->toBe('image/png')->and($copy->width)->toBe(180);
@@ -112,4 +115,36 @@ it('copie à part, avec sa marge, un logo qui sert aussi d’image aux articles'
     expect($article->mime_type)->toBe('image/jpeg')->and($logo->mime_type)->toBe('image/png')
         ->and(min(LogoFrame::margins(imagecreatefromstring((string) base64_decode((string) $logo->content)))))->toBeGreaterThanOrEqual(8)
         ->and((string) $this->get('/medias/basta')->getContent())->toContain('/i/'.$logo->hash.'.png');
+});
+
+it('copie le logo et le favicon dès qu’ils sont enregistrés, sans attendre le passage régulier', function (): void {
+    Http::fake([
+        'https://basta.example/logo.png' => Http::response(logoPng(215, 70, 0, background: [0xFF, 0xFF, 0xFF]), 200, ['Content-Type' => 'image/png']),
+        'https://basta.example/icon.png' => Http::response(logoPng(180, 180, 20), 200, ['Content-Type' => 'image/png']),
+    ]);
+
+    app(MediaEditor::class)->update($this->media, ['logo_url' => 'https://basta.example/logo.png', 'favicon_url' => 'https://basta.example/icon.png']);
+
+    expect(ImageCopy::find(ImageUrls::hash('https://basta.example/logo.png', ImagePurpose::Logo))?->isCopied())->toBeTrue()
+        ->and(ImageCopy::find(ImageUrls::hash('https://basta.example/icon.png', ImagePurpose::Icon))?->isCopied())->toBeTrue();
+});
+
+it('ne relance pas de copie quand le logo ne change pas', function (): void {
+    Queue::fake();
+    $this->media->update(['logo_url' => 'https://basta.example/logo.png']);
+
+    app(MediaEditor::class)->update($this->media, ['logo_url' => 'https://basta.example/logo.png', 'description' => 'Autre chose.']);
+    Queue::assertNothingPushed();
+
+    app(MediaEditor::class)->update($this->media, ['logo_url' => 'https://basta.example/nouveau.png']);
+    Queue::assertPushed(CopyMediaImage::class, fn ($job): bool => $job->sourceUrl === 'https://basta.example/nouveau.png' && $job->purpose === ImagePurpose::Logo);
+});
+
+it('note l’échec d’une copie immédiate sans bloquer l’enregistrement', function (): void {
+    Http::fake(['https://basta.example/logo.png' => Http::response('absent', 404)]);
+
+    app(MediaEditor::class)->update($this->media, ['logo_url' => 'https://basta.example/logo.png']);
+
+    expect($this->media->fresh()->logo_url)->toBe('https://basta.example/logo.png')
+        ->and(ImageCopy::find(ImageUrls::hash('https://basta.example/logo.png', ImagePurpose::Logo))?->failure)->not->toBeNull();
 });
