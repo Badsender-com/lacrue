@@ -1,8 +1,8 @@
 {{-- Rapport mensuel aux médias (T38) : des totaux par mois, passés au seuil ; rien sur les lecteurs. --}}
 @php($min = $monthlyReport->threshold)
 <section class="part" aria-labelledby="rapport">
-    <h2 id="rapport">Ce que la lettre apporte à ce média, mois par mois</h2>
-    <p>Ce tableau compte les clics des lectrices et lecteurs de {{ config('lacrue.instance_name') }} vers ce média, et les lettres où il est paru. Ce sont des totaux par mois, en heure de Paris : rien ne dit qui a lu, ni qui a cliqué.</p>
+    <h2 id="rapport">Ce que la lettre apporte {{ $nameTo }}, mois par mois</h2>
+    <p>Ce tableau compte les clics des lectrices et lecteurs de {{ config('lacrue.instance_name') }} vers {{ $media->name }}, et les lettres où ses articles sont parus. Ce sont des totaux par mois, en heure de Paris : rien ne dit qui a lu, ni qui a cliqué.</p>
 
     <div class="table-wrap">
         <table class="lc-table report-table">
@@ -12,7 +12,7 @@
                     <th scope="col">Mois</th>
                     <th scope="col">Clics vers ses articles</th>
                     <th scope="col">Clics vers son infolettre</th>
-                    <th scope="col">Lettres où il est paru</th>
+                    <th scope="col">Lettres où ses articles sont parus</th>
                 </tr>
             </thead>
             <tbody>

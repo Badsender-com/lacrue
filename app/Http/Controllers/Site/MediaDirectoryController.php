@@ -16,6 +16,9 @@ use App\Domain\Media\DirectoryFilters;
 use App\Domain\Media\DirectoryQuestions;
 use App\Domain\Media\DirectoryStructuredData;
 use App\Domain\Media\MediaDirectory;
+use App\Domain\Media\MediaName;
+use App\Domain\Media\MediaStructuredData;
+use App\Domain\Media\SocialLinks;
 use App\Domain\Reports\MediaReports;
 use App\Enums\ContentFormat;
 use App\Enums\FollowStatus;
@@ -129,10 +132,27 @@ final class MediaDirectoryController extends Controller
             $grid[] = ['label' => (string) __("diagnostic.criteria.{$key}.label"), 'points' => $points];
         }
 
+        // Logo servi par l'instance (ADR 019) : sans copie, pas de logo, jamais l'adresse du média.
+        $logoPath = $images->pagePath($media->logo_url);
+        $socials = SocialLinks::forDisplay($media->mastodon_url, $media->social_links);
+        $siteUrl = rtrim((string) config('app.url'), '/');
+
         return view('public.medias.show', [
             'media' => $media,
-            // Logo servi par l'instance (ADR 019) : sans copie, pas de logo, jamais l'adresse du média.
-            'logoPath' => $images->pagePath($media->logo_url),
+            'logoPath' => $logoPath,
+            'socials' => $socials,
+            'nameOf' => MediaName::of($media->name),
+            'nameTo' => MediaName::to($media->name),
+            'structuredData' => MediaStructuredData::build(
+                $media->name,
+                $siteUrl.'/medias/'.$media->slug,
+                $media->website_url,
+                $media->description,
+                $logoPath === null ? null : $siteUrl.$logoPath,
+                array_column($socials, 'url'),
+                (string) config('lacrue.instance_name'),
+                $siteUrl.'/',
+            ),
             'score' => $score,
             'scoreLabel' => $quality->label($score),
             'grid' => $grid,

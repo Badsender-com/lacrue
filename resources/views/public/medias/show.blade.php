@@ -1,10 +1,14 @@
 @extends('public.layout')
 
 @section('title', $media->name)
-@section('description', $media->description ?: 'Fiche de '.$media->name.' : ce que couvre le média, comment le suivre, et le diagnostic de son flux RSS.')
+@section('description', $media->description ?: 'Fiche '.\App\Domain\Media\MediaName::of($media->name).' : ce que couvre ce média indépendant, comment le suivre et le soutenir, et le diagnostic de son flux RSS.')
 @section('canonical', rtrim((string) config('app.url'), '/').'/medias/'.$media->slug)
 
 @php($statusClass = fn (string $key): string => match ($key) { 'included' => 'statut-repris', 'included_with_issues' => 'statut-a-ameliorer', default => 'statut-bloque' })
+
+@push('head')
+    <script type="application/ld+json" nonce="{{ $cspNonce ?? '' }}">@json($structuredData, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP)</script>
+@endpush
 
 @push('styles')
 <style>
@@ -15,11 +19,21 @@
         .fiche-cote { grid-column: 2; grid-row: 1; position: sticky; top: var(--espace-3); }
         .fiche-corps { grid-column: 1; grid-row: 1; }
     }
-    .fiche-faits { margin: 0; }
-    .fiche-faits dt { padding-top: 12px; border-top: 1px solid var(--filet); }
-    .fiche-faits dt:first-child { border-top: 0; padding-top: 0; }
-    .fiche-faits dd { margin: 4px 0 12px; overflow-wrap: anywhere; }
+    .identite { box-shadow: inset 0 0 0 1px var(--bord-carte); padding: var(--espace-3); }
+    .identite-groupe + .identite-groupe { margin-top: var(--espace-4); }
+    .identite-groupe h3 { margin: 0 0 var(--espace-1); }
+    .fiche-faits { margin: 0; display: grid; grid-template-columns: 11rem minmax(0, 1fr); column-gap: var(--espace-3); }
+    .fiche-faits dt, .fiche-faits dd { margin: 0; padding: 4px 0; border-top: 1px solid var(--filet); }
+    /* Chaque ligne fait au moins une zone de clic ; le libellé s'aligne sur la première ligne de la valeur. */
+    .fiche-faits dt { line-height: var(--zone-clic); }
+    .fiche-faits dd { min-height: var(--zone-clic); display: flex; flex-direction: column; justify-content: center; overflow-wrap: anywhere; }
     .fiche-faits dd a { display: inline-flex; align-items: center; min-height: var(--zone-clic); }
+    @media (max-width: 599px) {
+        .identite { padding: var(--espace-2); }
+        .fiche-faits { grid-template-columns: minmax(0, 1fr); }
+        .fiche-faits dt { line-height: 1.4; padding-top: 12px; }
+        .fiche-faits dd { border-top: 0; padding-top: 0; min-height: 0; }
+    }
     .feeds { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--espace-1); }
     .feeds li { display: flex; flex-wrap: wrap; align-items: center; gap: 0 12px; }
     .feeds .feed-kind { font-family: var(--font-titre); font-weight: 600; }
@@ -95,63 +109,31 @@
     </div>
 
     <div class="lc-deux-colonnes lc-section">
-        {{-- 1. Présentation du média : la fiche, puis le sommaire (en tête sur mobile, à droite sur ordinateur). --}}
-        <div class="fiche-cote lc-pile lc-pile--large">
-            <dl class="fiche-faits">
-                <dt class="lc-libelle">Site</dt><dd><a class="lc-lien" href="{{ $media->website_url }}">{{ preg_replace('#^https?://(www\.)?#', '', rtrim($media->website_url, '/')) }}</a></dd>
-                @if ($media->country)<dt class="lc-libelle">Pays</dt><dd>{{ config('lacrue.country_labels')[$media->country] ?? $media->country }}{{ $region ? ' · '.$region : '' }}</dd>@endif
-                @if ($themes)<dt class="lc-libelle">{{ count($themes) > 1 ? 'Thèmes' : 'Thème' }}</dt><dd>{{ implode(', ', $themes) }}</dd>@endif
-                @if ($media->paywall_status)<dt class="lc-libelle">Accès</dt><dd>{{ $media->paywall_status->sentence() }}</dd>@endif
-                <dt class="lc-libelle">Infolettre</dt>
-                <dd>
-                    @if ($media->newsletter_url)<a class="lc-lien" href="{{ $media->newsletter_url }}">S’abonner à son infolettre</a>
-                    @elseif ($media->has_newsletter)Oui, sur <a class="lc-lien" href="{{ $media->website_url }}">son site</a>
-                    @else Pas d’infolettre connue @endif
-                </dd>
-                <dt class="lc-libelle">Flux RSS</dt>
-                <dd>
-                    @if ($feeds)
-                        <ul class="feeds">
-                            @foreach ($feeds as $f)
-                                <li>
-                                    <span class="feed-kind">{{ $f['label'] }}</span>
-                                    <a class="lc-lien" href="{{ $f['url'] }}">{{ $f['url'] }}</a>
-                                    <button type="button" class="lc-bouton lc-bouton--secondaire copy" data-copy="{{ $f['url'] }}" hidden>Copier<span class="visually-hidden"> l’adresse du flux : {{ mb_strtolower($f['label']) }}</span></button>
-                                </li>
-                            @endforeach
-                        </ul>
-                        <p class="copy-status visually-hidden" role="status" data-copy-status></p>
-                    @else Pas de flux connu @endif
-                </dd>
-                @if ($media->donation_url || $media->subscription_url)
-                    <dt class="lc-libelle">Soutenir</dt>
-                    <dd><ul class="reseaux">@if ($media->donation_url)<li><a class="lc-lien" href="{{ $media->donation_url }}" rel="noopener">Faire un don</a></li>@endif @if ($media->subscription_url)<li><a class="lc-lien" href="{{ $media->subscription_url }}" rel="noopener">S’abonner (numérique ou papier)</a></li>@endif</ul></dd>
-                @endif
-                @php($socials = \App\Domain\Media\SocialLinks::forDisplay($media->mastodon_url, $media->social_links))
-                <dt class="lc-libelle">Réseaux sociaux</dt>
-                <dd>@if ($socials === [])Pas de compte connu @else<ul class="reseaux">@foreach ($socials as $social)<li>{{ $social['label'] }} : <a class="lc-lien" href="{{ $social['url'] }}" rel="noopener">{{ $social['label'] === 'Mastodon' ? $social['text'] : preg_replace('#^https://(www\.)?#', '', rtrim($social['url'], '/')) }}</a></li>@endforeach</ul>@endif</dd>
-                <dt class="lc-libelle">Ces 30 derniers jours</dt><dd>{{ $recentCount }} {{ $recentCount > 1 ? 'articles reçus' : 'article reçu' }}</dd>
-            </dl>
-
+        {{-- Le sommaire : en tête sur mobile, à droite sur ordinateur, où il reste visible. --}}
+        <div class="fiche-cote">
             <nav aria-labelledby="sommaire-titre">
                 <p class="lc-libelle" id="sommaire-titre">Sur cette page</p>
                 <ol class="lc-sommaire">
-                    @if ($monthlyReport)<li><a class="lc-lien" href="#rapport">Ce que la lettre apporte à ce média</a></li>@endif
+                    <li><a class="lc-lien" href="#identite">{{ $media->name }} en bref</a></li>
+                    @if ($monthlyReport)<li><a class="lc-lien" href="#rapport">Ce que la lettre lui apporte</a></li>@endif
                     <li><a class="lc-lien" href="#diagnostic">Diagnostic du flux RSS</a></li>
                     <li><a class="lc-lien" href="#categories">Rangement par catégorie</a></li>
-                    <li><a class="lc-lien" href="#vous">Vous faites partie de ce média ?</a></li>
+                    <li><a class="lc-lien" href="#vous">Vous faites partie {{ $nameOf }} ?</a></li>
                 </ol>
             </nav>
         </div>
 
         <div class="fiche-corps">
+    {{-- 1. Fiche d'identité --}}
+    @include('public.medias._identity')
+
     @if ($monthlyReport)
         @include('public.medias._report')
     @endif
 
     {{-- 2. Diagnostic du flux --}}
     <section class="part" aria-labelledby="diagnostic">
-        <h2 id="diagnostic">Diagnostic du flux RSS</h2>
+        <h2 id="diagnostic">Diagnostic du flux RSS {{ $nameOf }}</h2>
         <p>Ce diagnostic se fait automatiquement, à partir de la lecture régulière du flux. Il dit ce qui marche, ce qui nous empêche de reprendre le média, et ce qui rendrait ses articles plus faciles à lire et à ranger. Il ne joue pas sur la sélection.</p>
 
         <div class="score-carte score-{{ $score >= 65 ? 'haut' : ($score >= 40 ? 'moyen' : 'bas') }}">
@@ -182,7 +164,7 @@
             @include('public.medias._criteria', ['criteria' => $criteria, 'h' => 3])
         @else
             @if (count($feedBlocks) > 1)
-                <p>Ce média a {{ count($feedBlocks) }} flux. Son statut et son score sont ceux de son meilleur flux{{ collect($feedBlocks)->contains('active', true) ? ' actif' : '' }} ; chacun est détaillé ci-dessous.</p>
+                <p>{{ $media->name }} a {{ count($feedBlocks) }} flux. Son statut et son score sont ceux de son meilleur flux{{ collect($feedBlocks)->contains('active', true) ? ' actif' : '' }} ; chacun est détaillé ci-dessous.</p>
             @endif
 
             @php($anyActive = collect($feedBlocks)->contains('active', true))
@@ -205,7 +187,7 @@
 
     {{-- 3. Rangement par catégorie --}}
     <section class="part" aria-labelledby="categories">
-        <h2 id="categories">Rangement par catégorie</h2>
+        <h2 id="categories">Rangement des articles {{ $nameOf }} par catégorie</h2>
         <p>Quand un article porte une rubrique ou une étiquette dans le flux, ou une rubrique dans son adresse (écrite ici entre barres, comme «&nbsp;/monde/&nbsp;»), nous pouvons la faire correspondre à un de nos thèmes. Ces correspondances sont préparées avec un assistant d’IA, puis validées par l’équipe.</p>
         <ul class="lc-liste lc-liste--puces">
             <li><span>Une catégorie validée range l’article dans ce thème.</span></li>
@@ -216,7 +198,7 @@
         @php($decided = array_values(array_filter($mappings, fn ($m) => $m['state'] !== 'proposed')))
         @php($pending = array_values(array_filter($mappings, fn ($m) => $m['state'] === 'proposed')))
         @if ($mappings === [])
-            <p>Nous n’avons relevé aucune catégorie dans les articles de ce média : ils sont rangés d’après leurs mots.</p>
+            <p>Nous n’avons relevé aucune catégorie dans les articles {{ $nameOf }} : ils sont rangés d’après leurs mots.</p>
         @else
             @if ($decided === [])
                 <p>Aucune de ses catégories n’a encore été examinée : ses articles sont rangés d’après leurs mots.</p>
@@ -258,7 +240,7 @@
     </section>
 
     <section class="lc-encart" aria-labelledby="vous">
-        <h2 id="vous">@include('public.partials.icon', ['name' => 'media'])Vous faites partie de ce média ?</h2>
+        <h2 id="vous">@include('public.partials.icon', ['name' => 'media'])Vous faites partie {{ $nameOf }} ?</h2>
         <p>
             Nous ne gardons pas vos lecteurs : nous vous les envoyons.
             {{ config('lacrue.instance_name') }} est une infolettre qui renvoie ses lectrices et lecteurs vers les médias indépendants : un titre, un court extrait,

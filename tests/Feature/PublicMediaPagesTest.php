@@ -98,10 +98,11 @@ it('montre la fiche d’un média repris, son infolettre et son diagnostic', fun
     $this->get('/medias/alpha')
         ->assertOk()
         ->assertSee('Repris')
-        ->assertSee('S’abonner à son infolettre')
+        ->assertSee('S’abonner à l’infolettre d’Alpha')
         ->assertSee('https://alpha.example/lettre')
         ->assertSee('Écologie et climat')
-        ->assertSee('Vous faites partie de ce média ?')
+        ->assertSee('Vous faites partie d’Alpha ?')
+        ->assertSee('Ce que la lettre apporte à Alpha, mois par mois')
         ->assertSee('mailto:contact@lacrue.media', false);
 });
 
@@ -199,7 +200,7 @@ it('ne propose pas un flux désactivé à suivre, et le signale à part dans le 
 
     $page = $this->get('/medias/alpha')->assertOk()
         ->assertDontSee('data-copy="https://alpha.example/ancien.xml"', false)
-        ->assertSee('Ce média a 2 flux')
+        ->assertSee('Alpha a 2 flux')
         ->assertSee('Ce flux est désactivé : nous ne le lisons plus. Il n’entre pas dans le score.')
         ->getContent();
     expect(substr_count($page, 'href="https://alpha.example/ancien.xml"'))->toBe(0);
@@ -211,7 +212,7 @@ describe('fiche en deux parties (T33)', function (): void {
 
         $this->get('/medias/alpha')
             ->assertOk()
-            ->assertSeeInOrder(['Alpha', 'Média indépendant des vallées alpines.', 'Site', 'Pays', 'Thème', 'Infolettre', 'Flux RSS', 'Réseaux sociaux', 'Mastodon', 'Ces 30 derniers jours', 'Diagnostic du flux RSS', '/100', 'Comment ce score est calculé'])
+            ->assertSeeInOrder(['Alpha', 'Média indépendant des vallées alpines.', 'Sur cette page', 'Alpha en bref', 'Le média', 'Site', 'Pays', 'Thème', 'Ces 30 derniers jours', 'Suivre Alpha', 'Infolettre', 'Réseaux sociaux', 'Mastodon', 'Flux RSS', 'Diagnostic du flux RSS d’Alpha', '/100', 'Comment ce score est calculé'])
             ->assertSee('@alpha@piaille.fr')
             ->assertSee('https://alpha.example/feed');
     });
@@ -219,16 +220,16 @@ describe('fiche en deux parties (T33)', function (): void {
     it('écrit « Pas de compte connu » quand le média n’a aucun réseau social', function (): void {
         Media::where('slug', 'alpha')->update(['mastodon_url' => null, 'social_links' => null]);
 
-        $this->get('/medias/alpha')->assertOk()->assertSeeInOrder(['Réseaux sociaux', 'Pas de compte connu', 'Ces 30 derniers jours']);
+        $this->get('/medias/alpha')->assertOk()->assertSeeInOrder(['Réseaux sociaux', 'Pas de compte connu', 'Flux RSS']);
     });
 
     it('donne les pages pour soutenir le média, seulement quand elles sont connues', function (): void {
-        $this->get('/medias/alpha')->assertOk()->assertDontSee('Faire un don')->assertDontSee('Soutenir');
+        $this->get('/medias/alpha')->assertOk()->assertDontSee('Faire un don')->assertDontSee('Soutenir Alpha');
 
         Media::where('slug', 'alpha')->update(['donation_url' => 'https://alpha.example/don', 'subscription_url' => 'https://alpha.example/abonnement']);
 
         $page = $this->get('/medias/alpha')->assertOk()
-            ->assertSeeInOrder(['Infolettre', 'Soutenir', 'Faire un don', 'S’abonner (numérique ou papier)', 'Réseaux sociaux'])
+            ->assertSeeInOrder(['Suivre Alpha', 'Flux RSS', 'Soutenir Alpha', 'Faire un don à Alpha', 'S’abonner (numérique ou papier)', 'Diagnostic du flux RSS'])
             ->getContent();
         expect($page)->toContain('href="https://alpha.example/don" rel="noopener"')->toContain('href="https://alpha.example/abonnement" rel="noopener"');
     });
@@ -240,10 +241,23 @@ describe('fiche en deux parties (T33)', function (): void {
         ]);
 
         $page = $this->get('/medias/alpha')->assertOk()
-            ->assertSeeInOrder(['Réseaux sociaux', 'Mastodon', '@alpha@piaille.fr', 'Bluesky', 'bsky.app/profile/alpha.bsky.social', 'YouTube', 'youtube.com/@alpha', 'Ces 30 derniers jours'])
+            ->assertSeeInOrder(['Réseaux sociaux', 'Mastodon', '@alpha@piaille.fr', 'Bluesky', 'bsky.app/profile/alpha.bsky.social', 'YouTube', 'youtube.com/@alpha', 'Flux RSS'])
             ->getContent();
         expect($page)->toContain('href="https://www.youtube.com/@alpha" rel="noopener"')
             ->not->toContain('<iframe')->not->toContain('<script src="https://');
+    });
+
+    it('décrit le média en données structurées, avec ses comptes publics', function (): void {
+        Media::where('slug', 'alpha')->update(['description' => 'Média des vallées.', 'mastodon_url' => 'https://piaille.fr/@alpha', 'social_links' => ['https://bsky.app/profile/alpha.bsky.social']]);
+
+        $page = (string) $this->get('/medias/alpha')->assertOk()->getContent();
+        expect(preg_match('#<script type="application/ld\+json"[^>]*>(.+?)</script>#s', $page, $m))->toBe(1);
+        $data = json_decode($m[1], true, 512, JSON_THROW_ON_ERROR);
+        expect($data['@type'])->toBe('ProfilePage')
+            ->and($data['mainEntity']['@type'])->toBe('NewsMediaOrganization')
+            ->and($data['mainEntity']['name'])->toBe('Alpha')
+            ->and($data['mainEntity']['description'])->toBe('Média des vallées.')
+            ->and($data['mainEntity']['sameAs'])->toBe(['https://piaille.fr/@alpha', 'https://bsky.app/profile/alpha.bsky.social']);
     });
 
     it('donne 0 et « pas encore repris » à un média sans flux', function (): void {

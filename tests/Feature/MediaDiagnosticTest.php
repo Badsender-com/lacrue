@@ -62,15 +62,15 @@ it('publie sur la fiche un diagnostic par flux, et les règles de catégories, s
     CategoryMapping::create(['media_id' => $this->media->id, 'value' => 'Monde', 'normalized_value' => 'monde', 'theme' => 'international', 'status' => MappingStatus::Proposed, 'articles_count' => 3]);
 
     $this->get('/medias/multi')->assertOk()
-        ->assertSee('Ce média a 2 flux')
+        ->assertSee('Multi a 2 flux')
         ->assertSeeInOrder(['Articles', 'multi.example/feed', 'Podcast', 'multi.example/podcast'])
         ->assertDontSee('Relevé technique')
-        ->assertSeeInOrder(['Rangement par catégorie', 'Écologie', 'Écologie et climat', '42', 'Agenda', 'Ignorée', '12', '1 catégorie en attente d’examen', 'Monde', '3'])
+        ->assertSeeInOrder(['Rangement des articles de Multi par catégorie', 'Écologie', 'Écologie et climat', '42', 'Agenda', 'Ignorée', '12', '1 catégorie en attente d’examen', 'Monde', '3'])
         ->assertDontSee('Camille Secret');
 });
 
 it('dit qu’un média sans catégorie est rangé d’après ses mots', function (): void {
-    $this->get('/medias/multi')->assertOk()->assertSee('Nous n’avons relevé aucune catégorie dans les articles de ce média');
+    $this->get('/medias/multi')->assertOk()->assertSee('Nous n’avons relevé aucune catégorie dans les articles de Multi');
 });
 
 it('mesure en base l’usage réel des rubriques : en attente, puis utilisées une fois validées', function (): void {
