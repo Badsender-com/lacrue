@@ -178,7 +178,7 @@ Commande `lacrue:send-due`, chaque minute. Elle prend les abonnés actifs et con
 
 1. **Fenêtre de fraîcheur** (ADR 008) : articles dont la date effective (publication, à défaut collecte) date de moins de 3 jours (10 pour l'hebdomadaire). À la première lecture d'un flux, ses archives gardent leur date de publication comme date de collecte.
 2. **Candidats** : articles de la période (par `premiere_vue`) qui passent ses filtres : thèmes, pays, régions, formats, seulement enquêtes, payants exclus, médias exclus.
-3. **Rubriques** : une par thème choisi, plus une par région choisie. Un article va dans la première rubrique, dans l'ordre du lecteur, où il a sa place.
+3. **Rubriques** : une par thème choisi, plus une par région choisie. Un article va dans la première rubrique, dans l'ordre du lecteur, où il a sa place. Un article de média local rangé hors de la rubrique de sa région porte l'étiquette « Local », comme « Abonnés » pour un article payant ; les lecteurs d'écran entendent « Média local, » suivi de la région (`mail.partials.tag`, `ItemView::$placeLabel`, calculé par `EditionViewFactory`) : un affichage, sans effet sur la sélection.
 4. **Répartition du volume** : `volume_max` réparti entre rubriques au prorata des articles disponibles, avec un minimum d'un par rubrique non vide.
 5. **Règle de diversité** (`DiversityPicker`), par rubrique :
    - grouper les candidats par média ;

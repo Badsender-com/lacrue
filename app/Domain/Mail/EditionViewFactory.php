@@ -70,7 +70,12 @@ final class EditionViewFactory
                 $article = $articles->get($card->id);
                 $item = $article instanceof Article ? $media->get($article->media_id) : null;
                 if ($article instanceof Article && $item instanceof Media) {
-                    $items[] = $this->item($article, $item, $card->id === $edition->lead?->id, $timezone, $links);
+                    // Un média local se signale par sa région, sauf dans la rubrique de cette région,
+                    // qui la nomme déjà : le lecteur reconnaît le local où qu'il soit rangé.
+                    $place = $item->region !== null && ! ($section->kind === Section::REGION && $section->slug === $item->region)
+                        ? (string) ($regions[$item->region] ?? $item->region)
+                        : null;
+                    $items[] = $this->item($article, $item, $card->id === $edition->lead?->id, $timezone, $links, $place);
                 }
             }
             $sections[] = new SectionView(
@@ -154,7 +159,7 @@ final class EditionViewFactory
         return array_values($names);
     }
 
-    private function item(Article $article, Media $media, bool $isLead, string $timezone, LinkBuilder $links): ItemView
+    private function item(Article $article, Media $media, bool $isLead, string $timezone, LinkBuilder $links, ?string $placeLabel = null): ItemView
     {
         $date = ($article->published_at ?? $article->first_seen_at)->toImmutable()->setTimezone($timezone)->locale('fr');
         $format = $article->format;
@@ -180,6 +185,7 @@ final class EditionViewFactory
             // Seulement la copie servie par l'instance (ADR 019) ; sans copie, pas d'image, jamais
             // l'adresse d'origine : le serveur du média ne voit pas l'adresse IP des lecteurs.
             imageUrl: $isLead ? $this->images->emailUrl($article->image_url) : null,
+            placeLabel: $placeLabel,
         );
     }
 

@@ -21,5 +21,7 @@ final readonly class ItemView
         public ?string $feedUrl,
         public bool $paywalled,
         public ?string $imageUrl = null,
+        /** Région d'un média local, montrée hors de la rubrique de sa région ; null sinon. */
+        public ?string $placeLabel = null,
     ) {}
 }

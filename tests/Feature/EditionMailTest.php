@@ -92,6 +92,26 @@ it('tire les médias de l’objet d’après l’édition, jamais d’après le 
     expect($make('2026-11-21 06:00:00', 'a@example.org'))->toBe($make('2026-11-21 06:00:00', 'b@example.org'));
 });
 
+it('signale la région d’un média local rangé hors de la rubrique de sa région', function (): void {
+    $this->postillon->update(['region' => 'auvergne-rhone-alpes']);
+    $strike = mailArticle($this->postillon, 'Grève des agents du téléphérique');
+    $leadCard = cardOf($this->lead, true);
+    test()->edition = new ComposedEdition([
+        new Section(Section::THEME, 'social-et-travail', [$leadCard, cardOf($strike)]),
+        new Section(Section::REGION, 'auvergne-rhone-alpes', [cardOf($this->local)]),
+    ], $leadCard, null, null);
+
+    [$view, $html, $text] = render();
+    [$theme, $region] = $view->sections;
+
+    expect($theme->items[1]->placeLabel)->toBe('Auvergne-Rhône-Alpes')
+        ->and($theme->items[0]->placeLabel)->toBeNull()
+        ->and($region->items[0]->placeLabel)->toBeNull()
+        ->and($html)->toMatch('#Le Postillon · Article · ven\. 20 nov\.(&nbsp;|\x{00A0}) <span class="etiquette" title="Média local, Auvergne-Rhône-Alpes"[^>]*><span aria-hidden="true">Local</span><span style="[^"]*mso-hide:\s*all[^"]*">Média local, Auvergne-Rhône-Alpes</span></span>#u')
+        ->and(substr_count($html, '>Média local, Auvergne-Rhône-Alpes<'))->toBe(1)
+        ->and($text)->toContain('Le Postillon · Article · ven. 20 nov. · Média local, Auvergne-Rhône-Alpes');
+});
+
 it('montre titre, extrait, média, format, date et liens de chaque article, jamais plus', function (): void {
     [, $html] = render();
 
@@ -103,7 +123,8 @@ it('montre titre, extrait, média, format, date et liens de chaque article, jama
         ->toContain('https://basta.example/greve-a-la-papeterie-la-direction-recule?utm_source=lacrue&amp;utm_medium=email&amp;utm_content=article')
         ->toContain('https://basta.example/lettre?utm_source=lacrue')
         ->toContain('Mediapart · Enquête')
-        ->toContain('Réservé aux abonnés');
+        ->toContain('<span aria-hidden="true">Abonnés</span>')
+        ->toContain('>Réservé aux abonnés</span>');
 });
 
 it('propose le flux RSS d’un média sans infolettre', function (): void {
