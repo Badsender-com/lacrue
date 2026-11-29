@@ -25,7 +25,7 @@ return [
     // Domaine public de l'instance (site, préférences, redirections /r/{code}).
     'domain' => (env('LACRUE_DOMAIN') ?: 'lacrue.media'),
 
-    // Comptes de l'instance sur les réseaux sociaux (programme de bienvenue, encart « Les réseaux »),
+    // Comptes de l'instance sur les réseaux sociaux (pied de page du site, programme de bienvenue),
     // dans l'ordre d'affichage. Adresses https:// publiques, sans paramètre de suivi ; un réseau
     // vide n'est pas affiché, et l'encart disparaît si aucun compte n'est renseigné.
     'social' => [
@@ -36,6 +36,10 @@ return [
         'Facebook' => env('LACRUE_SOCIAL_FACEBOOK'),
         'WhatsApp' => env('LACRUE_SOCIAL_WHATSAPP'),
     ],
+
+    // Code source du logiciel, lié depuis le pied de page du site. Une instance qui modifie
+    // le logiciel indique ici l'adresse de sa propre version.
+    'source_url' => (env('LACRUE_SOURCE_URL') ?: 'https://github.com/Badsender-com/lacrue'),
 
     // Adresse de contact publique de l'instance (fiches des médias, robot de collecte).
     'contact_email' => (env('LACRUE_CONTACT_EMAIL') ?: 'contact@lacrue.media'),

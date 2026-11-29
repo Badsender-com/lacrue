@@ -53,7 +53,11 @@
                 @include('public.partials.logo', ['size' => 20])
                 <p><a class="lc-lien" href="{{ route('media.index') }}">Les médias</a><span class="lc-sep"> · </span><a class="lc-lien" href="{{ route('rule') }}">La règle</a><span class="lc-sep"> · </span><a class="lc-lien" href="{{ route('privacy') }}">Mentions légales et vie privée</a><span class="lc-sep"> · </span>Contact : <a class="lc-lien" href="mailto:{{ config('lacrue.contact_email') }}">{{ config('lacrue.contact_email') }}</a></p>
             </div>
-            <p class="lc-pied-note">Ces pages ne déposent aucun cookie et ne mesurent pas leur audience. {{ config('lacrue.instance_name') }} est un logiciel libre, porté par l’équipe de Badsender.</p>
+            @php($instanceLinks = \App\Domain\Instance\InstanceLinks::fromConfig())
+            @if ($instanceLinks->social() !== [])
+                <p>Suivre {{ config('lacrue.instance_name') }} : @foreach ($instanceLinks->social() as $account)@if (! $loop->first)<span class="lc-sep"> · </span>@endif<a class="lc-lien" href="{{ $account['url'] }}" rel="{{ $account['name'] === 'Mastodon' ? 'me noopener' : 'noopener' }}">{{ $account['name'] }}</a>@endforeach</p>
+            @endif
+            <p class="lc-pied-note">Ces pages ne déposent aucun cookie et ne mesurent pas leur audience. {{ config('lacrue.instance_name') }} est un logiciel libre, porté par l’équipe de Badsender.@if ($source = $instanceLinks->source()) Son code source est public, <a class="lc-lien" href="{{ $source['url'] }}" rel="noopener">{{ $source['label'] }}</a>.@endif</p>
         </div>
     </footer>
 </body>

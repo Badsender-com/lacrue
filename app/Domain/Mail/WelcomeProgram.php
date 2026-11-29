@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Domain\Mail;
 
+use App\Domain\Instance\InstanceLinks;
+
 /**
  * Programme de bienvenue (roadmap, textes n° 55 à 58) : les premières lettres planifiées après
  * la confirmation portent chacune un encart, dans un ordre fixe. L'étape dépend seulement du
@@ -103,13 +105,6 @@ final class WelcomeProgram
     /** @return list<array{name: string, url: string}> */
     private function socialLinks(): array
     {
-        $links = [];
-        foreach ($this->social as $name => $url) {
-            if (is_string($url) && str_starts_with($url, 'https://')) {
-                $links[] = ['name' => (string) $name, 'url' => $url];
-            }
-        }
-
-        return $links;
+        return (new InstanceLinks($this->social))->social();
     }
 }
