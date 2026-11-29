@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Domain\Images\ImageLibrary;
+use App\Domain\Images\ImagePurpose;
 use App\Domain\Images\ImageUrls;
 use App\Models\ImageCopy;
 use App\Models\Media;
@@ -10,10 +11,10 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 
 uses(RefreshDatabase::class);
 
-function copyUsed(string $source, ?string $lastUsed, bool $copied = true): ImageCopy
+function copyUsed(string $source, ?string $lastUsed, bool $copied = true, ImagePurpose $purpose = ImagePurpose::Article): ImageCopy
 {
     return ImageCopy::create([
-        'hash' => ImageUrls::hash($source), 'source_url' => $source,
+        'hash' => ImageUrls::hash($source, $purpose), 'source_url' => $source,
         'mime_type' => $copied ? 'image/jpeg' : null, 'content' => $copied ? base64_encode('octets') : null,
         'failure' => $copied ? null : 'Réponse HTTP 404.', 'attempts' => 1,
         'last_used_at' => $lastUsed === null ? null : now()->modify($lastUsed),
@@ -41,8 +42,8 @@ it('suit la durée de conservation de la configuration', function (): void {
 
 it('garde le logo d’un média tant qu’il est affiché sur sa fiche', function (): void {
     Media::create(['slug' => 'basta', 'name' => 'Basta!', 'website_url' => 'https://basta.example', 'logo_url' => 'https://basta.example/logo.png']);
-    copyUsed('https://basta.example/logo.png', '-400 days');
-    copyUsed('https://basta.example/ancien-logo.png', '-400 days');
+    copyUsed('https://basta.example/logo.png', '-400 days', purpose: ImagePurpose::Logo);
+    copyUsed('https://basta.example/ancien-logo.png', '-400 days', purpose: ImagePurpose::Logo);
 
     $this->artisan('lacrue:purge-images')->assertSuccessful();
 

@@ -47,7 +47,7 @@ final class CacheImages extends Command
         $total = ['pending' => 0, 'copied' => 0, 'failed' => 0, 'left' => 0];
         foreach ($groups as $purpose => $urls) {
             $candidates = $urls->filter(static fn ($url): bool => is_string($url) && OutboundUrlGuard::isReachableLink($url))->values()->all();
-            $pending = $limit > $total['pending'] ? $copier->pending($candidates, $limit - $total['pending']) : [];
+            $pending = $limit > $total['pending'] ? $copier->pending($candidates, $limit - $total['pending'], ImagePurpose::from($purpose)) : [];
             $stats = $copier->copyAll(
                 $pending,
                 $deadline,

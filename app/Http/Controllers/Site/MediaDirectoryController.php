@@ -11,6 +11,7 @@ use App\Domain\Feeds\Diagnostic\DiagnosticPresenter;
 use App\Domain\Feeds\Diagnostic\MediaDiagnostic;
 use App\Domain\Feeds\Diagnostic\QualityScore;
 use App\Domain\Images\ImageLibrary;
+use App\Domain\Images\ImagePurpose;
 use App\Domain\Media\DirectoryEntry;
 use App\Domain\Media\DirectoryFilters;
 use App\Domain\Media\DirectoryQuestions;
@@ -133,7 +134,7 @@ final class MediaDirectoryController extends Controller
         }
 
         // Logo servi par l'instance (ADR 019) : sans copie, pas de logo, jamais l'adresse du média.
-        $logoPath = $images->pagePath($media->logo_url);
+        $logoPath = $images->pagePath($media->logo_url, ImagePurpose::Logo);
         $socials = SocialLinks::forDisplay($media->mastodon_url, $media->social_links);
         $siteUrl = rtrim((string) config('app.url'), '/');
 

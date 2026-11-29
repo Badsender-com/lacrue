@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Console\Commands;
 
+use App\Domain\Images\ImagePurpose;
 use App\Domain\Images\ImageUrls;
 use App\Models\ImageCopy;
 use App\Models\Media;
@@ -24,9 +25,9 @@ final class PurgeOldImages extends Command
     public function handle(): int
     {
         $limit = Carbon::now()->subDays(max(1, (int) config('lacrue.images.retention_days', 90)));
-        $logos = Media::query()->whereNotNull('logo_url')->pluck('logo_url')
-            ->concat(Media::query()->whereNotNull('favicon_url')->pluck('favicon_url'))
-            ->map(static fn (string $url): string => ImageUrls::hash($url))->flip();
+        $logos = Media::query()->whereNotNull('logo_url')->pluck('logo_url')->map(static fn (string $url): string => ImageUrls::hash($url, ImagePurpose::Logo))
+            ->concat(Media::query()->whereNotNull('favicon_url')->pluck('favicon_url')->map(static fn (string $url): string => ImageUrls::hash($url, ImagePurpose::Icon)))
+            ->flip();
 
         $count = 0;
         ImageCopy::query()->select(['hash'])

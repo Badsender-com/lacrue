@@ -39,7 +39,7 @@ final class ImageCopier
         $unreachable = [];
         $seen = [];
         foreach ($sourceUrls as $url) {
-            $hash = ImageUrls::hash($url);
+            $hash = ImageUrls::hash($url, $purpose);
             if (isset($seen[$hash])) {
                 continue;
             }
@@ -82,13 +82,13 @@ final class ImageCopier
      * @param  iterable<string>  $sourceUrls
      * @return list<string>
      */
-    public function pending(iterable $sourceUrls, int $limit): array
+    public function pending(iterable $sourceUrls, int $limit, ImagePurpose $purpose = ImagePurpose::Article): array
     {
         $byHash = [];
         foreach ($sourceUrls as $url) {
             $url = trim($url);
             if ($url !== '') {
-                $byHash[ImageUrls::hash($url)] ??= $url;
+                $byHash[ImageUrls::hash($url, $purpose)] ??= $url;
             }
         }
 
@@ -118,7 +118,7 @@ final class ImageCopier
     public function copy(string $sourceUrl, ImagePurpose $purpose = ImagePurpose::Article): ImageCopy
     {
         $sourceUrl = trim($sourceUrl);
-        $hash = ImageUrls::hash($sourceUrl);
+        $hash = ImageUrls::hash($sourceUrl, $purpose);
         $existing = ImageCopy::query()->find($hash);
         if ($existing?->isCopied() === true) {
             return $existing;

@@ -39,17 +39,17 @@ final class ImageLibrary
     }
 
     /** Chemin de la copie sur le site (fiche d'un média : la politique de contenu n'accepte que l'instance). */
-    public function pagePath(?string $sourceUrl): ?string
+    public function pagePath(?string $sourceUrl, ImagePurpose $purpose = ImagePurpose::Article): ?string
     {
-        $hash = $this->hashOf($sourceUrl);
+        $hash = $this->hashOf($sourceUrl, $purpose);
         $type = $hash === null ? null : $this->typeOf($hash);
 
         return $hash === null || $type === null ? null : ImageUrls::path($hash, $type);
     }
 
-    private function hashOf(?string $sourceUrl): ?string
+    private function hashOf(?string $sourceUrl, ImagePurpose $purpose = ImagePurpose::Article): ?string
     {
-        return $sourceUrl === null || trim($sourceUrl) === '' ? null : ImageUrls::hash($sourceUrl);
+        return $sourceUrl === null || trim($sourceUrl) === '' ? null : ImageUrls::hash($sourceUrl, $purpose);
     }
 
     private function typeOf(string $hash): ?ImageType

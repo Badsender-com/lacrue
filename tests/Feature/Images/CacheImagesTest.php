@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Domain\Images\ImageCopier;
 use App\Domain\Images\ImageInspector;
+use App\Domain\Images\ImagePurpose;
 use App\Domain\Images\ImageUrls;
 use App\Domain\Network\HostResolver;
 use App\Enums\FollowStatus;
@@ -58,7 +59,7 @@ it('copie les images des articles récents et les logos, puis les sert depuis l�
         ->and((new ImageInspector)->inspect($photo->bytes())->type)->toBe($photo->type())
         ->and($photo->size)->toBe(strlen($photo->bytes()))
         ->and($photo->width)->toBe(extension_loaded('gd') ? 1040 : 1600)
-        ->and(copyOf('https://basta.example/logo.png')?->isCopied())->toBeTrue();
+        ->and(ImageCopy::find(ImageUrls::hash('https://basta.example/logo.png', ImagePurpose::Logo))?->isCopied())->toBeTrue();
 });
 
 it('ne retélécharge pas une image déjà copiée (idempotent)', function (): void {

@@ -2,11 +2,13 @@
 
 declare(strict_types=1);
 
+use App\Domain\Images\ImagePurpose;
 use App\Domain\Images\ImageUrls;
 use App\Domain\Images\LogoFrame;
 use App\Mcp\Servers\AdminServer;
 use App\Mcp\Tools;
 use App\Models\AdminChange;
+use App\Models\Article;
 use App\Models\ImageCopy;
 use App\Models\Media;
 use App\Models\User;
@@ -25,7 +27,7 @@ it('affiche sur la fiche publique le logo copié, servi depuis l’instance', fu
     $this->media->update(['logo_url' => 'https://basta.example/logo.png']);
     Http::fake(['https://basta.example/logo.png' => Http::response(imageFixture('transparent-texte.png'), 200, ['Content-Type' => 'image/png'])]);
     $this->artisan('lacrue:cache-images')->assertSuccessful();
-    $copy = ImageCopy::findOrFail(ImageUrls::hash('https://basta.example/logo.png'));
+    $copy = ImageCopy::findOrFail(ImageUrls::hash('https://basta.example/logo.png', ImagePurpose::Logo));
 
     $html = (string) $this->get('/medias/basta')->assertOk()->getContent();
 
@@ -74,7 +76,7 @@ it('copie le logo recadré, avec une marge, en PNG : jamais collé au bord de sa
     Http::fake(['https://basta.example/logo.png' => Http::response(logoPng(215, 70, 0, background: [0xFF, 0xFF, 0xFF]), 200, ['Content-Type' => 'image/png'])]);
 
     $this->artisan('lacrue:cache-images')->assertSuccessful();
-    $copy = ImageCopy::findOrFail(ImageUrls::hash('https://basta.example/logo.png'));
+    $copy = ImageCopy::findOrFail(ImageUrls::hash('https://basta.example/logo.png', ImagePurpose::Logo));
     $margins = LogoFrame::margins(imagecreatefromstring((string) base64_decode((string) $copy->content)));
 
     expect($copy->mime_type)->toBe('image/png')->and($margins)->not->toBeNull()
@@ -89,9 +91,25 @@ it('enregistre et copie le favicon, sans l’afficher sur la fiche', function ()
     Http::fake(['https://basta.example/icon.png' => Http::response(logoPng(180, 180, 20), 200, ['Content-Type' => 'image/png'])]);
     $this->artisan('lacrue:cache-images')->assertSuccessful();
 
-    $copy = ImageCopy::findOrFail(ImageUrls::hash('https://basta.example/icon.png'));
+    $copy = ImageCopy::findOrFail(ImageUrls::hash('https://basta.example/icon.png', ImagePurpose::Icon));
     expect($copy->mime_type)->toBe('image/png')->and($copy->width)->toBe(180);
     AdminServer::actingAs($admin)->tool(Tools\GetMediaTool::class, ['media' => 'basta'])->assertOk()->assertSee('copié (180 × 180 px');
     $this->actingAs(adminUser())->get('/admin/suivi?statut=tous')->assertOk()->assertSee('name="favicon_url"', false);
     expect((string) $this->get('/medias/basta')->getContent())->not->toContain($copy->hash);
+});
+
+it('copie à part, avec sa marge, un logo qui sert aussi d’image aux articles', function (): void {
+    $url = 'https://basta.example/partage.png';
+    $this->media->update(['logo_url' => $url]);
+    $feed = $this->media->feeds()->create(['url' => 'https://basta.example/feed', 'is_active' => true, 'interval_minutes' => 60]);
+    Article::create(['media_id' => $this->media->id, 'feed_id' => $feed->id, 'guid' => 'a1', 'url' => 'https://basta.example/a1', 'title' => 'Un article', 'image_url' => $url, 'published_at' => now(), 'first_seen_at' => now()]);
+    Http::fake([$url => Http::response(logoPng(215, 70, 0, background: [0xFF, 0xFF, 0xFF]), 200, ['Content-Type' => 'image/png'])]);
+
+    $this->artisan('lacrue:cache-images')->assertSuccessful();
+
+    $article = ImageCopy::findOrFail(ImageUrls::hash($url));
+    $logo = ImageCopy::findOrFail(ImageUrls::hash($url, ImagePurpose::Logo));
+    expect($article->mime_type)->toBe('image/jpeg')->and($logo->mime_type)->toBe('image/png')
+        ->and(min(LogoFrame::margins(imagecreatefromstring((string) base64_decode((string) $logo->content)))))->toBeGreaterThanOrEqual(8)
+        ->and((string) $this->get('/medias/basta')->getContent())->toContain('/i/'.$logo->hash.'.png');
 });

@@ -6,6 +6,7 @@ namespace App\Mcp\Tools;
 
 use App\Domain\Feeds\Diagnostic\DiagnosticPresenter;
 use App\Domain\Feeds\Diagnostic\MediaDiagnostic;
+use App\Domain\Images\ImagePurpose;
 use App\Domain\Images\ImageUrls;
 use App\Domain\Media\SocialLinks;
 use App\Models\Article;
@@ -53,9 +54,9 @@ final class GetMediaTool extends AdminTool
             'subscription_url' => $media->subscription_url,
             'social_links' => array_map(static fn (string $url): array => ['network' => SocialLinks::label($url), 'url' => $url], SocialLinks::clean($media->social_links ?? [])),
             'logo_url' => $media->logo_url,
-            'logo_copy' => $this->imageCopy($media->logo_url),
+            'logo_copy' => $this->imageCopy($media->logo_url, ImagePurpose::Logo),
             'favicon_url' => $media->favicon_url,
-            'favicon_copy' => $this->imageCopy($media->favicon_url),
+            'favicon_copy' => $this->imageCopy($media->favicon_url, ImagePurpose::Icon),
             'description' => $media->description,
             'status' => $media->follow_status?->value,
             'excluded_reason' => $media->excluded_reason,
@@ -82,12 +83,12 @@ final class GetMediaTool extends AdminTool
     }
 
     /** État de la copie d'un logo ou d'un favicon servie par l'instance (ADR 019). */
-    private function imageCopy(?string $url): ?string
+    private function imageCopy(?string $url, ImagePurpose $purpose): ?string
     {
         if ($url === null) {
             return null;
         }
-        $copy = ImageCopy::query()->select(['hash', 'width', 'height', 'size', 'failure', 'attempts'])->selectRaw('content is not null as copied')->find(ImageUrls::hash($url));
+        $copy = ImageCopy::query()->select(['hash', 'width', 'height', 'size', 'failure', 'attempts'])->selectRaw('content is not null as copied')->find(ImageUrls::hash($url, $purpose));
 
         return match (true) {
             $copy === null => 'en attente de copie (lacrue:cache-images, toutes les 5 minutes)',

@@ -15,9 +15,16 @@ final class ImageUrls
 {
     public const HASH_PATTERN = '[0-9a-f]{64}';
 
-    public static function hash(string $sourceUrl): string
+    /**
+     * Empreinte d'une copie : celle de l'adresse pour une image d'article ; pour un logo ou une icône,
+     * celle de l'usage et de l'adresse, pour qu'une même image (l'image de partage d'un média qui sert
+     * aussi de logo) ait une copie par usage, chacune allégée à sa façon.
+     */
+    public static function hash(string $sourceUrl, ImagePurpose $purpose = ImagePurpose::Article): string
     {
-        return hash('sha256', trim($sourceUrl));
+        $key = trim($sourceUrl);
+
+        return hash('sha256', $purpose === ImagePurpose::Article ? $key : $purpose->value.':'.$key);
     }
 
     public static function isHash(string $value): bool

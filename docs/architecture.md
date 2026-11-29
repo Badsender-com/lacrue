@@ -107,7 +107,7 @@ Les migrations (`database/migrations/2026_11_21_*`) et les modèles (`app/Models
 | `media_monthly_stats` | media_id, month (« AAAA-MM », heure de Paris), letters : tenu à l'envoi, survit à l'effacement des éditions, rien d'individuel (T38, ADR 020) |
 | `project_messages` | body, published_at, is_active |
 | `project_message_deliveries` | project_message_id, subscriber_id, delivered_at |
-| `image_copies` | hash (SHA-256 de l'adresse d'origine, clé), source_url, mime_type, width, height, size, content (octets en base64), attempts, failure, attempted_at, last_used_at : copies allégées des images de tête, des logos et des favicons, rien sur les abonnés (T39, ADR 019) |
+| `image_copies` | hash (SHA-256 de l'adresse d'origine, précédée de `logo:` ou `icon:` pour un logo ou un favicon ; clé), source_url, mime_type, width, height, size, content (octets en base64), attempts, failure, attempted_at, last_used_at : copies allégées des images de tête, des logos et des favicons, rien sur les abonnés (T39, ADR 019) |
 
 Colonnes ajoutées en T03 par rapport au tableau du haut : `feeds.cms`, `default_format` (flux marqué podcast ou vidéo), `audit_status` et `is_active` (flux cassés ou en sommeil, T04), `last_fetched_at` (page d'état, T08) ; `category_mappings.value` (valeur affichée à la validation) ; `subscribers.paused_until` (pause, T21) ; `links.kind`, `article_id` et `valid_on` (un code par article et par jour, clics d'inscription à part).
 
