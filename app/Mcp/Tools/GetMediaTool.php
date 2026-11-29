@@ -21,7 +21,7 @@ use Laravel\Mcp\Server\Attributes\Name;
 use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
 
 #[Name('get-media')]
-#[Description('Fiche complète d’un média : identité, réglages, thèmes, région, flux (adresse, format, état de collecte), diagnostic et derniers titres collectés. Identifiant numérique ou slug.')]
+#[Description('Fiche complète d’un média : identité, date d’ajout dans l’instance, réglages, thèmes, région, flux (adresse, format, état de collecte), diagnostic et derniers titres collectés. Identifiant numérique ou slug.')]
 #[IsReadOnly]
 final class GetMediaTool extends AdminTool
 {
@@ -58,6 +58,7 @@ final class GetMediaTool extends AdminTool
             'favicon_url' => $media->favicon_url,
             'favicon_copy' => $this->imageCopy($media->favicon_url, ImagePurpose::Icon),
             'description' => $media->description,
+            'created_at' => $media->created_at?->toAtomString(),
             'status' => $media->follow_status?->value,
             'excluded_reason' => $media->excluded_reason,
             'diagnostic' => $reason === null ? 'aucun problème bloquant' : "{$reason['label']} : {$reason['text']}",

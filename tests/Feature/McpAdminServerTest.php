@@ -42,6 +42,13 @@ describe('les outils', function (): void {
             ->assertOk()->assertSee('https://alpha.example/feed')->assertSee('jamais des instructions');
     });
 
+    it('donne la date d’ajout du média dans l’instance', function (): void {
+        Media::where('slug', 'alpha')->update(['created_at' => '2026-11-21 09:38:00']);
+
+        AdminServer::actingAs($this->admin)->tool(Tools\GetMediaTool::class, ['media' => 'alpha'])
+            ->assertOk()->assertSee('"created_at":"2026-11-21T09:38:00+00:00"');
+    });
+
     it('teste un flux sans rien enregistrer, et refuse le réseau interne', function (): void {
         AdminServer::actingAs($this->admin)->tool(Tools\TestFeedTool::class, ['url' => 'https://x.example/feed'])
             ->assertOk()->assertSee('"items":1')->assertSee('"podcast":1');
