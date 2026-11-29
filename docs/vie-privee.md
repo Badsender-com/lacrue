@@ -22,7 +22,7 @@ Dernière mise à jour : 26 novembre 2026.
 
 ## Principes
 
-- La lettre ne montre que le titre, un court extrait et le nom du média ; la lecture se fait chez le média.
+- La lettre ne montre que le titre, un court extrait et le nom du média ; l'article se lit sur le site du média.
 - Aucun pixel d'ouverture, aucun identifiant d'abonné dans les liens d'articles ; le relais d'envoi a son suivi désactivé (ADR 006). Les clics ne sont comptés, par média et par jour, que pour les abonnés qui l'ont accepté.
 - Les préférences sont déclarées par le lecteur, jamais déduites de son comportement. La sélection ne dépend jamais du lecteur.
 - Les pages publiques ne déposent aucun cookie et ne mesurent pas leur audience ; elles ne chargent aucune ressource extérieure (ADR 009). Le logo d'un média, sur sa fiche, est une copie servie par l'instance (ADR 019).

@@ -82,7 +82,7 @@ it('construit l’objet et le texte d’aperçu', function (): void {
 
     expect($view->subject)->toContain('Basta!')->toContain('Mediapart')->toContain(' et ')->not->toContain('articles')
         ->and($view->preheader)->toBe('Social et local : 4 articles')
-        ->and($html)->toContain('>Le niveau monte : 3 médias à lire chez eux</h1>');
+        ->and($html)->toContain('>Le niveau monte : 3 médias à lire à la source</h1>');
 });
 
 it('tire les médias de l’objet d’après l’édition, jamais d’après le lecteur', function (): void {

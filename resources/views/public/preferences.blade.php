@@ -267,7 +267,7 @@
                                 <div class="lc-pile">
                                     <div>
                                         <p class="lc-message-titre">Vous suivez {{ $item->name }} en priorité</p>
-                                        <p>Pour ne rien rater de ce média, abonnez-vous à son infolettre, chez lui.</p>
+                                        <p>Pour ne rien rater de ce média, abonnez-vous à son infolettre, sur son site.</p>
                                     </div>
                                     <div><a class="lc-bouton lc-bouton--secondaire" href="{{ $newsletter }}" rel="noopener noreferrer">S’abonner à son infolettre</a></div>
                                 </div>

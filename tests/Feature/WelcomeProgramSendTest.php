@@ -66,7 +66,7 @@ it('montre les quatre encarts dans l’ordre, un par lettre, puis revient au tit
         'Participez à la montée du niveau',
         'Faites monter la crue sur les réseaux',
         'Affinez votre lettre, média par média',
-        'Le niveau monte : 2 médias à lire chez eux',
+        'Le niveau monte : 2 médias à lire à la source',
     ])->and($subscriber->fresh()->welcome_steps_sent)->toBe(4);
 });
 

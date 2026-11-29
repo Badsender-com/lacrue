@@ -76,7 +76,7 @@
                         <li><span>Quand une lecture ne trouve que des articles nouveaux, nous avons pu en manquer : le flux est aussitôt relu plus souvent. Quand le média publie moins, l’intervalle ne s’allonge que d’un palier à la fois, et seulement après {{ $f['fetchSlowerAfterReads'] }} lectures de suite qui le permettent, pour ne pas changer de rythme à chaque lecture.</span></li>
                         <li><span>Après une erreur de lecture, le flux est relu de moins en moins souvent (l’attente double à chaque erreur, jusqu’à {{ $f['fetchErrorMax'] }}). Si le serveur du média demande d’attendre (en-tête “Retry-After”), nous attendons, jusqu’à {{ $f['fetchRetryAfterMax'] }}.</span></li>
                         <li><span>Après {{ $f['errorThreshold'] }} erreurs de lecture de suite, le flux est signalé à l’équipe.</span></li>
-                        <li><span>D’un article, nous ne gardons que le titre, un extrait d’environ {{ $f['excerptLength'] }} caractères, la date, l’adresse de l’image s’il y en a une, les catégories que lui donne son média et le lien. Jamais le texte complet, même quand le flux le donne : la lecture se fait chez le média.</span></li>
+                        <li><span>D’un article, nous ne gardons que le titre, un extrait d’environ {{ $f['excerptLength'] }} caractères, la date, l’adresse de l’image s’il y en a une, les catégories que lui donne son média et le lien. Jamais le texte complet, même quand le flux le donne : l’article se lit sur le site du média.</span></li>
                         <li><span>L’image affichée dans la lettre est une copie allégée, faite à l’avance par notre serveur et servie depuis notre site : le serveur du média ne voit pas qui lit la lettre. La copie fait {{ number_format($f['imageWidth'], 0, ',', ' ') }} pixels de large au plus, sans les informations cachées dans le fichier (comme le lieu de la prise de vue). Une image que nous n’avons pas pu copier (SVG, fichier trop lourd, serveur injoignable) n’est pas affichée. Les copies sont effacées {{ $f['imageRetentionDays'] }} jours après la dernière lettre qui les a montrées.</span></li>
                         <li><span>Nous retirons les paramètres de suivi que certains sites ajoutent à leurs liens. Un article dont le lien ne mène pas à un site public (par exemple une adresse restée sur l’ordinateur du média) n’est pas repris : il serait impossible à ouvrir.</span></li>
                     </ul>
@@ -137,7 +137,7 @@
                         <li><span>Pas de profil : vos préférences sont celles que vous déclarez, jamais déduites de vos clics.</span></li>
                         <li><span>Pas de sélection selon votre comportement, ni de tri pour vous retenir.</span></li>
                         <li><span>Pas d’intelligence artificielle dans les lettres : aucune IA ne choisit, ne range ni ne résume vos articles quand une lettre est composée.</span></li>
-                        <li><span>Pas d’article complet dans la lettre : la lecture se fait chez le média.</span></li>
+                        <li><span>Pas d’article complet dans la lettre : l’article se lit sur le site du média.</span></li>
                         <li><span>Pas de publicité, et votre adresse n’est jamais transmise aux médias.</span></li>
                         <li><span>Pas de cookie sur ce site, et pas de mesure d’audience.</span></li>
                     </ul>
