@@ -13,7 +13,7 @@ Une infolettre qui rassemble, au rythme choisi par chaque lecteur et selon ses c
 
 Elles priment sur toute considération technique. Si une tâche semble demander de les contourner, on s'arrête et on pose la question.
 
-1. **Une passerelle, pas une destination.** L'email ne montre que le titre, un extrait court (environ 200 caractères, nettoyé) et le nom du média. Jamais le texte complet, même quand le flux le fournit. La lecture se fait chez le média.
+1. **Une passerelle, pas une destination.** L'email ne montre que le titre, un extrait court (environ 200 caractères, nettoyé) et le nom du média. Jamais le texte complet, même quand le flux le fournit. L'article se lit sur le site du média.
 2. **Pas d'algorithme d'engagement.** La sélection suit une règle publique, identique pour tous les lecteurs d'une même édition, qui ne dépend jamais du comportement du lecteur.
 3. **Pas de profilage.** Préférences déclarées, jamais déduites. Pas de pixel d'ouverture. Les clics sont comptés par média et par jour, sans aucun identifiant d'abonné dans le lien, et seulement pour les abonnés qui l'ont accepté (les autres reçoivent des liens directs). Chaque média repris voit ces totaux, par mois, sur sa fiche publique, avec le nombre de lettres où il est paru ; sous un seuil (10 par défaut), un nombre s'affiche « moins de 10 » (T38, ADR 020).
 4. **Pas d'IA dans le logiciel.** Le classement repose sur des listes de mots lisibles et corrigeables à la main. Ces listes, la table des catégories et les thèmes des médias sont préparés avec un assistant d'IA, hors du fonctionnement quotidien, puis validés par l'équipe ; les pages publiques le disent (ADR 003).
@@ -67,7 +67,7 @@ La lettre de bienvenue reprend l'édition du dernier créneau d'envoi des régla
 ## Ce que dit l'email
 
 - Objet : des médias de la lettre, tirés au sort d'après l'édition (jamais d'après le lecteur), autant que 50 caractères le permettent : « Mediapart, Narval et 14 autres médias ». Il change à chaque lettre, pour que les messageries ne regroupent pas les éditions. Préentête : les rubriques et le nombre d'articles, « Écologie, social et local : 14 articles ».
-- Titre 1 : « Le niveau monte : 16 médias à lire chez eux » ; il ne répète ni l'objet ni le préentête.
+- Titre 1 : « Le niveau monte : 16 médias à lire à la source » ; il ne répète ni l'objet ni le préentête.
 - Programme de bienvenue : dans les quatre premières lettres après la confirmation, un encart remplace le titre 1, un sujet par lettre : l'annuaire des médias, partager La Crue, la suivre sur les réseaux, régler ses médias. L'étape dépend seulement du nombre de lettres déjà reçues avec un encart, jamais de la lecture ; « Vous lisez toujours ? » passe avant ; le programme ne se passe pas et ne change rien à la sélection.
 - En haut : la date, le titre 1, un bandeau qui donne le nombre d'articles, rappelle les réglages et mène à « Personnaliser ma lettre » et à la règle, puis une phrase de sommaire (les quatre premières rubriques cliquables avec leur nombre d'articles, puis « et N autres »).
 - Chaque article : média, format et date, titre (cliquable), extrait, « Lire sur [média] », « S'abonner à son infolettre » (ou son flux RSS s'il n'en a pas), étiquette « Réservé aux abonnés » si besoin. Un article est réservé aux abonnés quand son média l'est entièrement (statut du média), ou quand le flux le signale pour un média qui l'est en partie ; la fiche publique du média dit lequel des trois cas s'applique.

@@ -48,7 +48,7 @@
     <div class="lc-tete-page">
         <h1>Faisons monter le niveau de l’info</h1>
         <p class="sous-titre accueil-sous-titre">Une infolettre pour découvrir {{ $media->count() }} médias indépendants et engagés</p>
-        <p class="chapo">Il existe des médias qui n’ont de comptes à rendre qu’à leurs lecteurs. Vous ne les connaissez peut-être pas encore : {{ config('lacrue.instance_name') }} vous les apporte dans votre boîte mail, sur vos thèmes et à votre rythme, puis vous envoie les lire chez eux.</p>
+        <p class="chapo">Il existe des médias qui n’ont de comptes à rendre qu’à leurs lecteurs. Vous ne les connaissez peut-être pas encore : {{ config('lacrue.instance_name') }} vous les apporte dans votre boîte mail, sur vos thèmes et à votre rythme. La suite se lit à la source.</p>
     </div>
 
     <div class="lc-deux-colonnes lc-section">
@@ -159,7 +159,7 @@
         <aside class="lc-pile lc-pile--large" aria-label="Une passerelle, pas un média de plus">
             <div class="lc-encart">
                 <h2>@include('public.partials.icon', ['name' => 'lettre'])Une passerelle, pas un média de plus</h2>
-                <p>Le titre, quelques lignes, le nom du média. Pour lire la suite, vous allez chez lui : c’est lui qui fait le travail.</p>
+                <p>Le titre, quelques lignes, le nom du média. Pour lire la suite, vous allez sur le site du média : c’est lui qui fait le travail.</p>
             </div>
             <div>
                 <div class="lc-argument">@include('public.partials.icon', ['name' => 'media'])<div><h3>{{ $media->count() }} médias qui ne doivent rien à personne</h3><p>Francophones, choisis selon des critères publics. <a class="lc-lien" href="{{ route('media.index') }}">Voir qui ils sont</a></p></div></div>

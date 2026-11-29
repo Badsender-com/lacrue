@@ -82,7 +82,7 @@ it('écrit l’objet, le préentête, le titre et le décompte d’après le cad
 
     expect($view->subject)->not->toContain('articles')
         ->and($view->preheader)->toBe('Social et local : 3 articles')
-        ->and($html)->toContain('>Le niveau monte : 3 médias à lire chez eux</h1>')
+        ->and($html)->toContain('>Le niveau monte : 3 médias à lire à la source</h1>')
         ->toContain('3 articles</strong> · même règle pour tous')
         ->toContain('Bonjour, au sommaire :')
         ->not->toContain('L’info indépendante sort de son lit.');

@@ -10,8 +10,8 @@ $many = ['Écologie et climat', 'Social et travail', 'International', 'Santé', 
 it('donne en titre le nombre de médias, sans répéter l’objet ni le préentête', function (int $media, string $expected): void {
     expect((new LetterTexts)->title($media))->toBe($expected);
 })->with([
-    'plusieurs' => [16, 'Le niveau monte : 16 médias à lire chez eux'],
-    'un seul' => [1, 'Le niveau monte : 1 média à lire chez lui'],
+    'plusieurs' => [16, 'Le niveau monte : 16 médias à lire à la source'],
+    'un seul' => [1, 'Le niveau monte : 1 média à lire à la source'],
     'aucun' => [0, 'Pas d’article aujourd’hui'],
 ]);
 

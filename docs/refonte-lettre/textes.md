@@ -149,7 +149,7 @@ Sources : `cadre-des-ecrits.md` (partie 5, anatomie de la lettre) et les guides 
 
 ## 16. Programme de bienvenue (lettres qui suivent la confirmation)
 
-Rédigés le 28 novembre 2026, puis retouchés et validés le même jour (roadmap, « Programme de bienvenue dans les premières lettres »). Une étape par lettre, dans cet ordre, selon le nombre d'encarts déjà envoyés depuis la confirmation. L'encart remplace le titre 1 habituel (« Le niveau monte : 16 médias à lire chez eux ») : sous la date, un libellé (la petite ligne en capitales qui annonce le sujet), le titre, le texte et l'action, puis le bandeau d'édition et la suite de la lettre. Objet et préentête ne changent pas. Une lettre qui porte « Vous lisez toujours ? » n'a pas d'encart : l'étape attend la lettre suivante. Code : `App\Domain\Mail\WelcomeProgram`.
+Rédigés le 28 novembre 2026, puis retouchés et validés le même jour (roadmap, « Programme de bienvenue dans les premières lettres »). Une étape par lettre, dans cet ordre, selon le nombre d'encarts déjà envoyés depuis la confirmation. L'encart remplace le titre 1 habituel (« Le niveau monte : 16 médias à lire à la source ») : sous la date, un libellé (la petite ligne en capitales qui annonce le sujet), le titre, le texte et l'action, puis le bandeau d'édition et la suite de la lettre. Objet et préentête ne changent pas. Une lettre qui porte « Vous lisez toujours ? » n'a pas d'encart : l'étape attend la lettre suivante. Code : `App\Domain\Mail\WelcomeProgram`.
 
 | # | Étape | Libellé | Titre 1 | Texte | Action |
 | --- | --- | --- | --- | --- | --- |

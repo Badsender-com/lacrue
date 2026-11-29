@@ -23,7 +23,7 @@ final class LetterTexts
     private const MAX_SUBJECT_MEDIA = 3;
 
     /**
-     * Titre 1 : « Le niveau monte : 16 médias à lire chez eux », l'élan du titre d'accueil.
+     * Titre 1 : « Le niveau monte : 16 médias à lire à la source », l'élan du titre d'accueil.
      * Il ne répète ni l'objet (les médias) ni le préentête (les rubriques).
      */
     public function title(int $media): string
@@ -33,8 +33,8 @@ final class LetterTexts
         }
 
         return $media > 1
-            ? 'Le niveau monte : '.$media.' médias à lire chez eux'
-            : 'Le niveau monte : 1 média à lire chez lui';
+            ? 'Le niveau monte : '.$media.' médias à lire à la source'
+            : 'Le niveau monte : 1 média à lire à la source';
     }
 
     /**

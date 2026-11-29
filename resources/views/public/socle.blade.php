@@ -121,7 +121,7 @@
                     <li><a class="lc-lien" href="#s-titres">Titres et texte</a></li><li><a class="lc-lien" href="#s-boutons">Boutons</a></li><li><a class="lc-lien" href="#s-etapes">Étapes du parcours</a></li><li><a class="lc-lien" href="#s-messages">Messages</a></li><li><a class="lc-lien" href="#s-formulaire">Formulaire</a></li><li><a class="lc-lien" href="#s-listes">Listes</a></li><li><a class="lc-lien" href="#s-chiffres">Chiffres clés</a></li><li><a class="lc-lien" href="#s-medias">Recherche et ligne de média</a></li><li><a class="lc-lien" href="#s-tableau">Tableau</a></li>
                 </ol>
             </nav>
-            <aside class="lc-encart"><h2>@include('public.partials.icon', ['name' => 'lettre'])Ce que vous recevez</h2><p>Pour chaque article : le titre, un extrait d’environ 200 caractères, le nom du média et un lien pour lire chez lui. Jamais l’article entier.</p></aside>
+            <aside class="lc-encart"><h2>@include('public.partials.icon', ['name' => 'lettre'])Ce que vous recevez</h2><p>Pour chaque article : le titre, un extrait d’environ 200 caractères, le nom du média et un lien vers l’article, sur son site. Jamais l’article entier.</p></aside>
             <div>
                 <div class="lc-argument">@include('public.partials.icon', ['name' => 'media'])<div><h3>173 médias indépendants</h3><p>Francophones, avec leur flux RSS. <a class="lc-lien" href="#">La liste et les critères sont publics</a>.</p></div></div>
                 <div class="lc-argument">@include('public.partials.icon', ['name' => 'regle'])<div><h3>Rien n’est trié pour vous retenir</h3><p>Un tirage équilibré entre les médias, affiché par date. La même règle pour tous.</p></div></div>
