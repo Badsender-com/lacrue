@@ -1,7 +1,7 @@
 # Image unique de LaCrue : application (Apache), planificateur et worker.
 # Sert au développement et aux instances autonomes. L'instance La Crue tourne
 # sur l'application PHP native de Clever Cloud (ADR 005), pas sur cette image.
-FROM php:8.3-apache
+FROM php:8.6-apache
 
 # GD (JPEG, PNG, WebP) : réduction et réencodage des images servies par l'instance (T39, ADR 019),
 # comme sur l'application PHP de Clever Cloud où GD est chargée par défaut.
