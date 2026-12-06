@@ -317,6 +317,19 @@
       "documentaire"
     ]
   },
+  "_note_genres_exclusions": "Motifs (expressions régulières) comparés au titre normalisé (minuscules, sans accents, ponctuation en espaces), avec le dernier segment de l'adresse. Un motif qui répond empêche le titre seul de donner le genre : « le parquet ouvre une enquête » parle d'une procédure, pas d'un travail d'enquête du média. Une catégorie ou une rubrique d'adresse du média (« Enquêtes ») donne toujours le genre.",
+  "genres_exclusions": {
+    "enquete": [
+      "\\b(ouvre|ouvrent|ouvert|ouverte|ouverts|ouvertes|ouverture|ouvrir|rouvre|rouvert|rouverte|reouverture|classe|classee|cloture|confie|confiee|charge|chargee|chargees)( (d|de|une|l|un|des|la|son|sa|leur|cette|nouvelle|deux|plusieurs)){0,2} enquetes?\\b",
+      "\\benquetes? (judiciaires?|preliminaires?|penales?|administratives?|internes?|disciplinaires?|publiques?|ouvertes?|en cours|de flagrance|de voisinage|d opinion|criminelles?)\\b",
+      "\\benquetes? (de la |de l |du |des |de )(police|gendarmerie|gendarmes|policiers|igpn|igs|iggn|parquet|pnf|pnat|juges?|justice|douanes?|enqueteurs|insee)\\b",
+      "\\bsous (le coup d )?(une |l |cette )?enquetes?\\b",
+      "\\b(objet|cible|vise|visee|vises|visees|visant) (d |par )?(une |l |plusieurs |des )?enquetes?\\b",
+      "\\b(selon|d apres|revele par|revelee par|reveles par|revelees par) (une |l |la |les |cette |des )?(enquetes?|revelations?|investigations?)\\b",
+      "\\bcommissions? d enquete\\b",
+      "\\benqueteurs?\\b"
+    ]
+  },
   "bruit": [
     "non classe",
     "uncategorized",

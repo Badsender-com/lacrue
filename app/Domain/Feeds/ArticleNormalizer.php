@@ -15,13 +15,16 @@ use App\Enums\ContentFormat;
  *   first on … », « L'article … est apparu en premier sur … », rubriques et mots-clés SPIP) ;
  * - coupe à 200 caractères environ, sur une fin de mot ;
  * - retrait des paramètres de suivi des liens ;
- * - format déduit du fichier joint.
+ * - format déduit du fichier joint (une vidéo jointe à un article ne compte pas, voir format()).
  */
 final class ArticleNormalizer
 {
     public const EXCERPT_LENGTH = 200;
 
     private const GUID_MAX_LENGTH = 500;
+
+    /** Plateformes (noms de FeedPlatform) dont un lien est une vidéo. */
+    private const VIDEO_PLATFORMS = ['YouTube', 'Vimeo', 'Dailymotion'];
 
     /** Paramètres de suivi retirés des liens (préfixes terminés par « _ » ou noms exacts). */
     private const TRACKING_PARAMS = [
@@ -42,14 +45,15 @@ final class ArticleNormalizer
     {
         $url = $this->cleanUrl($item->link);
         $title = $this->text($item->title);
+        $excerpt = $this->excerpt($item, $title, $feedTitle);
 
         return new NormalizedArticle(
             guid: $this->guid($item, $url),
             url: $url,
             title: $title === '' ? $url : $title,
-            excerpt: $this->excerpt($item, $title, $feedTitle),
+            excerpt: $excerpt,
             imageUrl: $item->imageUrl === null ? null : $this->decode($item->imageUrl),
-            format: $item->formatFromEnclosures() ?? $feedFormat ?? ContentFormat::Article,
+            format: $this->format($item, $url, $excerpt !== null, $feedFormat),
             publishedAt: $item->publishedAt,
             categories: $this->categories($item->categories),
         );
@@ -143,6 +147,40 @@ final class ArticleNormalizer
         }
 
         return $clean;
+    }
+
+    /**
+     * Format de l'article : le fichier joint d'abord, puis le format par défaut du flux, sinon article.
+     *
+     * Exception : dans un flux d'articles (sans format par défaut « video » ou « podcast »), une vidéo
+     * jointe à un élément qui a un texte ne fait pas une vidéo, sauf si le lien mène à une plateforme
+     * vidéo. Un CMS joint en `enclosure` la vidéo intégrée à un article (Vert : sa vidéo d'appel aux
+     * dons) ; la longueur du texte ne départage pas, certains flux ne donnent que quelques lignes pour
+     * chaque article. Une vraie vidéo garde ses autres signes : rubrique « /videos/ » ou catégorie
+     * « Vidéo », lues au classement. Un son joint garde son effet : un épisode de podcast publié dans
+     * le flux principal reste un podcast.
+     */
+    private function format(FeedItem $item, string $url, bool $hasText, ?ContentFormat $feedFormat): ContentFormat
+    {
+        $mediaFeed = $feedFormat === ContentFormat::Video || $feedFormat === ContentFormat::Podcast;
+        $videoCounts = $mediaFeed || ! $hasText || self::isVideoPlatform($url);
+
+        foreach ($item->enclosures as $enclosure) {
+            if ($enclosure->isAudio()) {
+                return ContentFormat::Podcast;
+            }
+            if ($enclosure->isVideo() && $videoCounts) {
+                return ContentFormat::Video;
+            }
+        }
+
+        return $feedFormat ?? ContentFormat::Article;
+    }
+
+    /** Le lien mène-t-il à une plateforme vidéo (YouTube, Vimeo, Dailymotion) ? */
+    public static function isVideoPlatform(string $url): bool
+    {
+        return in_array(FeedPlatform::name($url), self::VIDEO_PLATFORMS, true);
     }
 
     private function guid(FeedItem $item, string $cleanUrl): string
