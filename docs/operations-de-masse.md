@@ -10,7 +10,7 @@ Comment modifier beaucoup de données d'un coup (médias, thèmes, classement, a
 4. **Des vérifications avant d'agir.** La commande vérifie ce qu'elle suppose (tel média existe, tel thème est encore utilisé) et s'arrête sans rien écrire si ce n'est pas le cas.
 5. **Le travail de l'équipe n'est jamais écrasé.** Qui fait foi entre les fichiers de `data/` et l'administration : ADR 013.
 
-Commandes déjà prêtes : `lacrue:import-medias --dry-run`, `lacrue:apply-media-themes` et `lacrue:apply-media-regions` (fichiers versionnés dans `data/operations/`), `lacrue:classify --all [--dry-run]` (reclasse selon le dictionnaire et les correspondances, sans toucher aux thèmes posés à la main ; l’essai dit combien d’articles changeraient de thèmes), `lacrue:diagnose` (état des flux).
+Commandes déjà prêtes : `lacrue:import-medias --dry-run`, `lacrue:apply-media-themes` et `lacrue:apply-media-regions` (fichiers versionnés dans `data/operations/`), `lacrue:classify --all [--dry-run]` (reclasse selon le dictionnaire et les correspondances, sans toucher aux thèmes posés à la main ; l’essai dit combien d’articles changeraient de thèmes), `lacrue:fill-article-languages [--media=slug] [--dry-run]` (remplit la langue des articles déjà collectés d'après leur adresse, sans jamais changer une langue déjà posée ; l'essai dit, par média, combien d'articles sortiraient des lettres), `lacrue:diagnose` (état des flux).
 
 ## Écrire une commande d'opération de masse
 

@@ -15,7 +15,8 @@ use App\Enums\ContentFormat;
  *   first on … », « L'article … est apparu en premier sur … », rubriques et mots-clés SPIP) ;
  * - coupe à 200 caractères environ, sur une fin de mot ;
  * - retrait des paramètres de suivi des liens ;
- * - format déduit du fichier joint.
+ * - format déduit du fichier joint ;
+ * - langue, sans lire le texte : xml:lang de l'article, adresse, puis flux (ArticleLanguage, ADR 026).
  */
 final class ArticleNormalizer
 {
@@ -38,7 +39,10 @@ final class ArticleNormalizer
         '/\s*[\[(«]?\s*(?:lire la suite|continuer la lecture|lire plus|read more|continue reading)\b[^.!?]{0,40}$/iu',
     ];
 
-    public function normalize(FeedItem $item, ?string $feedTitle = null, ?ContentFormat $feedFormat = null): NormalizedArticle
+    public function __construct(private readonly ArticleLanguage $language = new ArticleLanguage) {}
+
+    /** @param  ?string  $feedLanguage  langue déclarée par le flux (ParsedFeed::$language) */
+    public function normalize(FeedItem $item, ?string $feedTitle = null, ?ContentFormat $feedFormat = null, ?string $feedLanguage = null): NormalizedArticle
     {
         $url = $this->cleanUrl($item->link);
         $title = $this->text($item->title);
@@ -52,6 +56,7 @@ final class ArticleNormalizer
             format: $item->formatFromEnclosures() ?? $feedFormat ?? ContentFormat::Article,
             publishedAt: $item->publishedAt,
             categories: $this->categories($item->categories),
+            language: $this->language->resolve($item->language, $feedLanguage, $url),
         );
     }
 

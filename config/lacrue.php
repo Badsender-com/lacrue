@@ -166,6 +166,9 @@ return [
         // prenait 40 % de la lettre.
         'priority_max_per_section' => (int) env('LACRUE_SELECTION_PRIORITY_MAX_PER_SECTION', 2),
         'priority_letter_share_percent' => (int) env('LACRUE_SELECTION_PRIORITY_LETTER_SHARE_PERCENT', 15),
+        // Langues des articles repris dans les lettres (ADR 026), codes sur deux lettres séparés par des
+        // virgules ; un article de langue inconnue passe toujours. Vide : toutes les langues.
+        'languages' => array_values(array_filter(array_map('trim', explode(',', (string) env('LACRUE_SELECTION_LANGUAGES', 'fr'))))),
     ],
 
     // Désinscription par email (ADR 011) : List-Unsubscribe propose lacrue-unsub+<numéro>.<empreinte>@<domaine>,

@@ -31,6 +31,8 @@ final readonly class FeedItem
         public ?string $imageUrl,
         public array $enclosures,
         public bool $hasGuid = true,
+        /** Attribut xml:lang de l'élément de l'article, tel que lu (ADR 026). */
+        public ?string $language = null,
     ) {}
 
     /** Format déduit des fichiers joints : podcast pour un son, vidéo pour une vidéo. */

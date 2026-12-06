@@ -20,5 +20,7 @@ final readonly class NormalizedArticle
         public ContentFormat $format,
         public ?DateTimeImmutable $publishedAt,
         public array $categories,
+        /** Code de langue (« fr », « en »), ou null si rien ne la dit (ADR 026). */
+        public ?string $language = null,
     ) {}
 }

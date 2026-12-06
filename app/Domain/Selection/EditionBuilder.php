@@ -71,12 +71,16 @@ final class EditionBuilder
 
     /**
      * Articles de la fenêtre de fraîcheur : collectés depuis $from, et dont la date effective
-     * (publication, à défaut collecte) est elle aussi dans la fenêtre (ADR 008).
+     * (publication, à défaut collecte) est elle aussi dans la fenêtre (ADR 008). Sans ceux que les
+     * règles de l'instance tiennent hors des lettres : autre langue, contenu sponsorisé, catégorie
+     * hors sélection (InstanceRules, ADR 026 et 027).
      *
      * @return list<ArticleCard>
      */
     public function articles(CarbonImmutable $from, CarbonImmutable $to): array
     {
+        $rules = InstanceRules::fromConfig();
+
         return Article::query()
             ->with(['themes:id,article_id,theme', 'places:id,article_id,region', 'media:id,country,region,follow_status'])
             ->where('first_seen_at', '>=', $from)
@@ -86,6 +90,7 @@ final class EditionBuilder
             // Articles collectés avant le contrôle des liens (FeedParser) : un lien vers 127.0.0.1
             // ou un hôte interne ne part jamais dans une lettre.
             ->filter(static fn (Article $a): bool => OutboundUrlGuard::isReachableLink($a->url))
+            ->filter(static fn (Article $a): bool => $rules->admits($a->language, $a->is_sponsored, $a->in_excluded_category))
             ->map(fn (Article $a): ArticleCard => new ArticleCard(
                 id: $a->id,
                 mediaId: $a->media_id,

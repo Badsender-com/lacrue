@@ -16,19 +16,33 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 
-/** Validation des correspondances catégorie → thème proposées (T12). */
+/**
+ * Relecture des correspondances catégorie → thème (T12) : celles en attente par défaut, ou celles déjà
+ * décidées pour revenir sur une décision (mettre hors sélection une catégorie validée, ADR 027).
+ */
 final class CategoryMappingController extends Controller
 {
     public const PER_PAGE = 50;
+
+    /** Filtre « statut » de l'adresse => statut en base. */
+    public const STATUSES = [
+        'en-attente' => MappingStatus::Proposed,
+        'validees' => MappingStatus::Validated,
+        'ecartees' => MappingStatus::Rejected,
+        'hors-selection' => MappingStatus::Excluded,
+    ];
 
     public function index(Request $request, Dictionary $dictionary): View
     {
         $mediaId = $request->integer('media') ?: null;
         $filter = (string) $request->query('filtre', 'toutes');
+        $statusKey = (string) $request->query('statut', 'en-attente');
+        $status = self::STATUSES[$statusKey] ?? MappingStatus::Proposed;
+        $statusKey = (string) array_search($status, self::STATUSES, true);
 
         $query = CategoryMapping::query()
             ->with('media:id,name,slug')
-            ->where('status', MappingStatus::Proposed)
+            ->where('status', $status)
             ->when($mediaId !== null, fn ($q) => $q->where('media_id', $mediaId))
             ->when($filter === 'avec-suggestion', fn ($q) => $q->whereNotNull('theme'))
             ->when($filter === 'sans-suggestion', fn ($q) => $q->whereNull('theme'))
@@ -43,9 +57,10 @@ final class CategoryMappingController extends Controller
             'themes' => $dictionary->themeLabels(),
             'mediaFilter' => $mediaId,
             'filter' => $filter,
+            'statusFilter' => $statusKey,
             'mediaOptions' => Media::query()
-                ->whereHas('categoryMappings', fn ($q) => $q->where('status', MappingStatus::Proposed))
-                ->withCount(['categoryMappings as proposed_count' => fn ($q) => $q->where('status', MappingStatus::Proposed)])
+                ->whereHas('categoryMappings', fn ($q) => $q->where('status', $status))
+                ->withCount(['categoryMappings as proposed_count' => fn ($q) => $q->where('status', $status)])
                 ->orderBy('name')->get(['id', 'name']),
             'selectedMedia' => $mediaId === null ? null : Media::query()->withCount([
                 'categoryMappings as suggestions_count' => fn ($q) => $q->where('status', MappingStatus::Proposed)->whereNotNull('theme'),
@@ -58,7 +73,7 @@ final class CategoryMappingController extends Controller
     {
         $data = $request->validate([
             'decisions' => ['array'],
-            'decisions.*.action' => ['required', Rule::in(['keep', 'validate', 'ignore'])],
+            'decisions.*.action' => ['required', Rule::in(['keep', 'validate', 'ignore', 'exclude'])],
             'decisions.*.theme' => ['nullable', 'required_if:decisions.*.action,validate', Rule::in(array_keys($dictionary->themeLabels()))],
         ], [
             'decisions.*.theme.required_if' => 'Choisissez un thème pour chaque correspondance à valider.',
@@ -70,8 +85,10 @@ final class CategoryMappingController extends Controller
         $result = $review->apply($decisions);
 
         return back()->with('status', sprintf(
-            '%d validées, %d écartées ; %d articles reclassés.',
-            $result['validated'], $result['ignored'], $result['reclassified'],
+            '%d validées, %d écartées%s ; %d articles reclassés.',
+            $result['validated'], $result['ignored'],
+            $result['excluded'] > 0 ? ", {$result['excluded']} hors sélection" : '',
+            $result['reclassified'],
         ));
     }
 

@@ -189,14 +189,14 @@ final class MediaDirectoryController extends Controller
 
     /**
      * Règles de rangement par catégorie de ce média, publiques (sans le nom de qui les a décidées) :
-     * validées d'abord, puis ignorées, puis en attente ; les plus fréquentes d'abord.
+     * validées d'abord, puis hors sélection (ADR 027), puis ignorées, puis en attente ; les plus fréquentes d'abord.
      *
      * @param  array<string, string>  $themeLabels
      * @return list<array{value: string, state: string, theme: ?string, articles: int}>
      */
     private function mappings(Media $media, array $themeLabels): array
     {
-        $order = [MappingStatus::Validated->value => 0, MappingStatus::Rejected->value => 1, MappingStatus::Proposed->value => 2];
+        $order = [MappingStatus::Validated->value => 0, MappingStatus::Excluded->value => 1, MappingStatus::Rejected->value => 2, MappingStatus::Proposed->value => 3];
 
         return CategoryMapping::query()
             ->where('media_id', $media->id)

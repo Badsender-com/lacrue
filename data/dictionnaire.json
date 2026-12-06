@@ -401,5 +401,20 @@
     "contenu gratuit",
     "gratuit",
     "free"
+  ],
+  "_note_sponsorise": "Marqueurs de contenu sponsorisé ou publicitaire (ADR 027), cherchés dans les catégories et le titre, comme « payant » : un article qui en porte un n'entre jamais dans une lettre. Mêmes règles que les mots des thèmes (racine, ou mots dans cet ordre). Liste décidée par l'équipe le 6 décembre 2026, à relire : « en partenariat avec » attrape aussi un partenariat entre rédactions.",
+  "sponsorise": [
+    "publireportage",
+    "contenu sponsorise",
+    "contenu de marque",
+    "partenariat remunere",
+    "en partenariat avec",
+    "sponsorise",
+    "publi reportage",
+    "publi redactionnel",
+    "publiredactionnel",
+    "contenu partenaire",
+    "brand content",
+    "sponsored"
   ]
 }

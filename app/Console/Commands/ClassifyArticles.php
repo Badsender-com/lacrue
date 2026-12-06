@@ -15,7 +15,7 @@ final class ClassifyArticles extends Command
     protected $signature = 'lacrue:classify
         {--all : Reclasser tous les articles (après une modification du dictionnaire ou des correspondances)}
         {--article=* : Reclasser seulement ces articles (identifiant)}
-        {--dry-run : Essai : dire combien d’articles changeraient de thèmes, sans rien enregistrer}';
+        {--dry-run : Essai : dire combien d’articles changeraient de thèmes ou sortiraient des lettres, sans rien enregistrer}';
 
     protected $description = 'Classe les articles par thèmes et régions, à partir des listes de mots de data/';
 
@@ -32,6 +32,7 @@ final class ClassifyArticles extends Command
 
         $dryRun = (bool) $this->option('dry-run');
         $before = $dryRun ? $this->snapshot() : [];
+        $flaggedBefore = $dryRun ? $this->flagged() : [];
         if ($dryRun) {
             DB::beginTransaction();
         }
@@ -46,6 +47,7 @@ final class ClassifyArticles extends Command
 
             if ($dryRun) {
                 $this->report($before, $this->snapshot());
+                $this->reportFlags($flaggedBefore, $this->flagged());
             }
         } finally {
             if ($dryRun) {
@@ -67,6 +69,35 @@ final class ClassifyArticles extends Command
         }
 
         return array_map(static fn (array $t): string => implode(', ', array_values(array_unique($t))), $themes);
+    }
+
+    /**
+     * Articles tenus hors des lettres par le classement (ADR 027).
+     *
+     * @return array{sponsored: list<int>, excluded: list<int>}
+     */
+    private function flagged(): array
+    {
+        return [
+            'sponsored' => DB::table('articles')->where('is_sponsored', true)->pluck('id')->map(fn ($id): int => (int) $id)->all(),
+            'excluded' => DB::table('articles')->where('in_excluded_category', true)->pluck('id')->map(fn ($id): int => (int) $id)->all(),
+        ];
+    }
+
+    /**
+     * @param  array{sponsored: list<int>, excluded: list<int>}  $before
+     * @param  array{sponsored: list<int>, excluded: list<int>}  $after
+     */
+    private function reportFlags(array $before, array $after): void
+    {
+        foreach (['sponsored' => 'sponsorisés (mots du dictionnaire)', 'excluded' => 'dans une catégorie hors sélection'] as $key => $label) {
+            $added = array_values(array_diff($after[$key], $before[$key]));
+            $this->line(sprintf('Articles %s : %d après le reclassement (%d de plus, %d de moins).', $label, count($after[$key]), count($added), count(array_diff($before[$key], $after[$key]))));
+            // Quelques titres, pour repérer un mot de la liste qui attraperait des articles à tort.
+            foreach (DB::table('articles')->whereIn('id', array_slice($added, 0, 10))->pluck('title') as $title) {
+                $this->line('  · '.mb_strimwidth((string) $title, 0, 90, '…'));
+            }
+        }
     }
 
     /**

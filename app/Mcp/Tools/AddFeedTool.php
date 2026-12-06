@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Mcp\Tools;
 
+use App\Domain\Feeds\ExcludedPaths;
 use App\Domain\Feeds\FeedEditor;
 use App\Enums\ContentFormat;
 use App\Models\Feed;
@@ -15,7 +16,7 @@ use Laravel\Mcp\Server\Attributes\Description;
 use Laravel\Mcp\Server\Attributes\Name;
 
 #[Name('add-feed')]
-#[Description('Ajoute un flux à un média : un flux de podcast, de vidéo, ou le flux principal s’il n’en a pas. Testez-le d’abord avec test-feed. Sans apply=true, essai seulement.')]
+#[Description('Ajoute un flux à un média : un flux de podcast, de vidéo, ou le flux principal s’il n’en a pas. excluded_paths : débuts de chemin d’adresse à ne pas collecter (par exemple ["/en/"]). Testez-le d’abord avec test-feed. Sans apply=true, essai seulement.')]
 final class AddFeedTool extends AdminTool
 {
     public function handle(Request $request, FeedEditor $editor): Response
@@ -24,6 +25,8 @@ final class AddFeedTool extends AdminTool
             'media' => ['required'],
             'url' => ['required', 'string', 'max:2048'],
             'format' => ['nullable', 'in:article,podcast,video,magazine'],
+            'excluded_paths' => ['nullable', 'array', 'max:'.ExcludedPaths::MAX_PATHS],
+            'excluded_paths.*' => ['string', 'max:'.ExcludedPaths::MAX_LENGTH],
         ]);
         $media = $this->findMedia($request);
         if ($media === null) {
@@ -32,8 +35,8 @@ final class AddFeedTool extends AdminTool
 
         return $this->write(
             $request,
-            fn (): Feed => $editor->add($media, $data['url'], ContentFormat::tryFrom((string) ($data['format'] ?? ''))),
-            fn (Feed $f): array => ['feed_id' => $f->id, 'media_status_after' => $media->follow_status?->value],
+            fn (): Feed => $editor->add($media, $data['url'], ContentFormat::tryFrom((string) ($data['format'] ?? '')), excludedPaths: array_values($data['excluded_paths'] ?? [])),
+            fn (Feed $f): array => ['feed_id' => $f->id, 'media_status_after' => $media->follow_status?->value, 'excluded_paths' => $f->excluded_paths ?? []],
         );
     }
 
@@ -44,6 +47,7 @@ final class AddFeedTool extends AdminTool
             'media' => $schema->string()->description('Identifiant ou slug.')->required(),
             'url' => $schema->string()->description('Adresse du flux.')->required(),
             'format' => $schema->string()->enum(['article', 'podcast', 'video', 'magazine'])->description('Format par défaut des articles du flux ; vide : d’après les fichiers joints.'),
+            'excluded_paths' => $schema->array()->max(ExcludedPaths::MAX_PATHS)->items($schema->string())->description('Débuts de chemin d’adresse à ne pas collecter, chacun commençant par « / » (« /en/ ») ; pas d’expression régulière.'),
             'apply' => $schema->boolean()->default(false),
         ];
     }

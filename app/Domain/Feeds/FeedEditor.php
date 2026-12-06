@@ -12,12 +12,14 @@ use App\Enums\ContentFormat;
 use App\Models\Feed;
 use App\Models\Media;
 use Illuminate\Validation\ValidationException;
+use InvalidArgumentException;
 
 /**
  * Ajout et réglage des flux d'un média (administration et serveur MCP). Un média peut avoir plusieurs
  * flux : le principal, et par exemple un flux de podcast ou de vidéo, dont le format par défaut étiquette
  * les articles quand leurs fichiers joints ne le disent pas. Un flux ne se supprime pas (ses articles
- * partiraient avec lui) : il se désactive.
+ * partiraient avec lui) : il se désactive. Des débuts de chemin d'adresse peuvent être exclus de la
+ * collecte d'un flux (ADR 028), par exemple « /en/ » pour des traductions publiées dans le même flux.
  */
 final class FeedEditor
 {
@@ -27,9 +29,11 @@ final class FeedEditor
         private readonly FollowUp $followUp,
     ) {}
 
-    public function add(Media $media, string $url, ?ContentFormat $format = null, bool $active = true): Feed
+    /** @param  string|list<string>|null  $excludedPaths  débuts de chemin à ne pas collecter (ADR 028) */
+    public function add(Media $media, string $url, ?ContentFormat $format = null, bool $active = true, string|array|null $excludedPaths = null): Feed
     {
         $url = $this->checkUrl($url);
+        $excluded = self::excludedPaths($excludedPaths);
         if ($media->feeds()->where('url', $url)->exists()) {
             throw ValidationException::withMessages(['url' => 'Ce média a déjà ce flux.']);
         }
@@ -38,6 +42,7 @@ final class FeedEditor
             'url' => $url,
             'default_format' => $format,
             'is_active' => $active,
+            'excluded_paths' => $excluded->toStored(),
             'interval_minutes' => FetchPolicy::fromConfig()->initialMinutes, // la collecte l'ajuste ensuite au rythme du flux (T40)
         ]);
         $this->journal->record('feed.create', 'feed', $feed->id, "{$media->name} · {$url}", [], self::snapshot($feed));
@@ -46,7 +51,7 @@ final class FeedEditor
         return $feed;
     }
 
-    /** @param  array{url?: string, default_format?: ?ContentFormat, is_active?: bool}  $changes */
+    /** @param  array{url?: string, default_format?: ?ContentFormat, is_active?: bool, excluded_paths?: string|list<string>|null}  $changes */
     public function update(Feed $feed, array $changes): Feed
     {
         $before = self::snapshot($feed);
@@ -65,6 +70,9 @@ final class FeedEditor
         }
         if (array_key_exists('is_active', $changes)) {
             $feed->is_active = $changes['is_active'];
+        }
+        if (array_key_exists('excluded_paths', $changes)) {
+            $feed->excluded_paths = self::excludedPaths($changes['excluded_paths'])->toStored();
         }
         $feed->save();
 
@@ -96,10 +104,38 @@ final class FeedEditor
         return $changed;
     }
 
+    /**
+     * Articles déjà collectés du flux dont l'adresse répond à ses débuts de chemin exclus : la collecte
+     * ne reprend plus les suivants, mais ceux-là restent en base (ADR 028).
+     */
+    public function alreadyCollectedMatching(Feed $feed): int
+    {
+        $excluded = ExcludedPaths::fromStored($feed->excluded_paths);
+        if ($excluded->isEmpty()) {
+            return 0;
+        }
+
+        return $feed->articles()->pluck('url')->filter(static fn (string $url): bool => $excluded->matches($url))->count();
+    }
+
+    /**
+     * Débuts de chemin saisis, vérifiés (ADR 028) : une erreur de saisie devient une erreur de formulaire.
+     *
+     * @param  string|list<string>|null  $input
+     */
+    public static function excludedPaths(string|array|null $input): ExcludedPaths
+    {
+        try {
+            return ExcludedPaths::fromInput($input);
+        } catch (InvalidArgumentException $e) {
+            throw ValidationException::withMessages(['excluded_paths' => $e->getMessage()]);
+        }
+    }
+
     /** @return array<string, mixed> */
     public static function snapshot(Feed $feed): array
     {
-        return ['url' => $feed->url, 'default_format' => $feed->default_format?->value, 'is_active' => (bool) $feed->is_active];
+        return ['url' => $feed->url, 'default_format' => $feed->default_format?->value, 'is_active' => (bool) $feed->is_active, 'excluded_paths' => $feed->excluded_paths ?? []];
     }
 
     private function checkUrl(string $url): string

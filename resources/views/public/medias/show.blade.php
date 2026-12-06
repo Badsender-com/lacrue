@@ -86,7 +86,7 @@
     .report-partial td, .report-note { color: var(--encre-douce); }
     .report-note { font-weight: 400; }
     .mappings td:last-child, .mappings th:last-child { text-align: right; font-variant-numeric: tabular-nums; padding-right: 0; }
-    .mapping-rejected td:nth-child(2), .mapping-proposed td:nth-child(2) { color: var(--encre-douce); }
+    .mapping-rejected td:nth-child(2), .mapping-excluded td:nth-child(2), .mapping-proposed td:nth-child(2) { color: var(--encre-douce); }
     .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
     @media (max-width: 599px) {
         .report-table { font-size: 14px; }
@@ -192,6 +192,7 @@
         <ul class="lc-liste lc-liste--puces">
             <li><span>Une catégorie validée range l’article dans ce thème.</span></li>
             <li><span>Une catégorie ignorée ne compte pas : trop large, ou sans rapport avec nos thèmes.</span></li>
+            <li><span>Une catégorie hors sélection tient ses articles hors de la lettre : par exemple les appels aux dons ou les annonces du média lui-même.</span></li>
             <li><span>Une catégorie en attente n’a pas encore été examinée et ne compte pas non plus.</span></li>
         </ul>
         <p>Les mots du titre et de l’extrait comptent aussi, même quand une catégorie est validée ; un article garde {{ \App\Domain\Classification\Classifier::MAX_THEMES }} thèmes au plus : <a class="lc-lien" href="{{ route('rule.words') }}">voir les mots du classement</a>.</p>
@@ -209,7 +210,7 @@
                         <thead><tr><th scope="col">Catégorie dans le flux</th><th scope="col">Rangée dans</th><th scope="col">Articles</th></tr></thead>
                         <tbody>
                             @foreach ($decided as $m)
-                                <tr class="mapping-{{ $m['state'] }}"><td>{{ $m['value'] }}</td><td>{{ $m['theme'] ?? 'Ignorée' }}</td><td>{{ $m['articles'] }}</td></tr>
+                                <tr class="mapping-{{ $m['state'] }}"><td>{{ $m['value'] }}</td><td>{{ $m['theme'] ?? ($m['state'] === 'excluded' ? 'Hors sélection' : 'Ignorée') }}</td><td>{{ $m['articles'] }}</td></tr>
                             @endforeach
                         </tbody>
                     </table>
