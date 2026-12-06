@@ -265,3 +265,58 @@ describe('YouTube', function (): void {
             ->and($item->summary)->toBe('Les salariés de la papeterie racontent trois semaines de grève et la victoire obtenue face à la direction.');
     });
 });
+
+describe('Mots-clés collés dans dc:subject', function (): void {
+    $feed = static function (string $items): string {
+        return <<<XML
+            <?xml version="1.0" encoding="utf-8"?>
+            <rss version="2.0" xmlns:dc="http://purl.org/dc/elements/1.1/"><channel><title>Journal</title><link>https://journal.example/</link>
+            {$items}
+            </channel></rss>
+            XML;
+    };
+
+    it('découpe la dc:subject d’un flux qui colle tous les mots-clés dans une seule balise (Mediapart)', function () use ($feed): void {
+        $xml = $feed(<<<'XML'
+            <item><title>Un</title><link>https://journal.example/1</link><category><![CDATA[Politique]]></category>
+            <dc:subject><![CDATA[A la Une, Élection présidentielle 2027, Gauche(s), Parti socialiste, A la Une]]></dc:subject></item>
+            <item><title>Deux</title><link>https://journal.example/2</link><category><![CDATA[Politique]]></category>
+            <dc:subject><![CDATA[Extrême droite]]></dc:subject></item>
+            XML);
+
+        $items = (new FeedParser)->parse($xml)->items;
+
+        expect($items[0]->categories)->toBe(['Politique', 'A la Une', 'Élection présidentielle 2027', 'Gauche(s)', 'Parti socialiste'])
+            ->and($items[1]->categories)->toBe(['Politique', 'Extrême droite']);
+    });
+
+    it('découpe aussi une seule virgule, dans un flux qui colle ses mots-clés', function () use ($feed): void {
+        $xml = $feed(<<<'XML'
+            <item><title>Un</title><link>https://journal.example/1</link><dc:subject>Genre, immigration</dc:subject></item>
+            XML);
+
+        expect((new FeedParser)->parse($xml)->items[0]->categories)->toBe(['Genre', 'immigration']);
+    });
+
+    it('ne découpe pas les mots-clés d’un flux qui met un mot-clé par balise (SPIP)', function () use ($feed): void {
+        $xml = $feed(<<<'XML'
+            <item><title>Un</title><link>https://journal.example/1</link><dc:subject>Orthophonie, orthophoniste</dc:subject></item>
+            <item><title>Deux</title><link>https://journal.example/2</link>
+            <dc:subject>Psychiatrie, santé mentale, psychiatrie de secteur</dc:subject><dc:subject>Folie, fou</dc:subject></item>
+            XML);
+
+        $items = (new FeedParser)->parse($xml)->items;
+
+        expect($items[0]->categories)->toBe(['Orthophonie, orthophoniste'])
+            ->and($items[1]->categories)->toBe(['Psychiatrie, santé mentale, psychiatrie de secteur', 'Folie, fou']);
+    });
+
+    it('ne découpe jamais une balise category', function () use ($feed): void {
+        $xml = $feed(<<<'XML'
+            <item><title>Un</title><link>https://journal.example/1</link><category>Polices, violences policières, répression</category>
+            <dc:subject>Police, Justice</dc:subject></item>
+            XML);
+
+        expect((new FeedParser)->parse($xml)->items[0]->categories)->toBe(['Polices, violences policières, répression', 'Police', 'Justice']);
+    });
+});
