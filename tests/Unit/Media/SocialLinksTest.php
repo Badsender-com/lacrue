@@ -18,6 +18,7 @@ it('reconnaît le réseau d’après l’adresse', function (string $url, string
     ['https://fr.linkedin.com/company/acrimed', 'LinkedIn'],
     ['https://www.threads.net/@acrimed', 'Threads'],
     ['https://www.twitch.tv/acrimed', 'Twitch'],
+    ['https://soundcloud.com/axellemag', 'SoundCloud'],
     ['https://t.me/acrimed', 'Telegram'],
     ['https://peertube.example.org/c/acrimed', 'peertube.example.org'],
 ]);

@@ -27,6 +27,8 @@ final class SocialLinks
         'threads.com' => 'Threads',
         'tiktok.com' => 'TikTok',
         'twitch.tv' => 'Twitch',
+        'soundcloud.com' => 'SoundCloud',
+        'm.soundcloud.com' => 'SoundCloud',
         't.me' => 'Telegram',
         'x.com' => 'X',
         'twitter.com' => 'X',
