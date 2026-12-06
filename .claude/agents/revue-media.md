@@ -63,7 +63,13 @@ Vous ne pouvez pas poser de question en cours de route : ce qui demande un choix
    Comparer avec le site : rubriques, genres ou territoires que le site affiche et que le flux tait. Confronter aussi l'audit automatique à ce qu'on a vu : signale-t-il un faux problème, rate-t-il un trou ? Chaque écart va dans « Améliorations de l'instance », avec l'amélioration proposée (quel critère, quel fichier) ; l'agent ne modifie pas le code.
    Chercher les flux cachés : `<link rel="alternate" type="application/rss+xml|atom+xml">` sur l'accueil et les rubriques ; adresses habituelles selon l'outil du site (WordPress `/feed/` et `/category/<x>/feed/`, SPIP `spip.php?page=backend`, `spip.php?page=backend&id_rubrique=<n>` et `spip.php?page=backend&id_mot=<n>` (l'identifiant d'un mot-clé se lit dans le paramètre `statsjs` de sa page, encodé en base64), Ghost `/rss/`, Drupal `/rss.xml`, Substack `/feed`) ; plateformes audio et vidéo. Un flux de rubrique (enquêtes, région, podcasts) peut combler un trou : le tester avec `test-feed`.
    Rédiger les recommandations pour le média : courtes, concrètes, en vouvoiement, prêtes à être envoyées, chacune avec ce qu'elle apporte au lecteur (par exemple « ajouter la catégorie Enquête à vos enquêtes dans le flux : les lecteurs qui ne veulent que des enquêtes les recevront »).
-9. **Catégories en attente** du média : `media-mappings <slug>` (en attente par défaut ; `status: all` pour revoir aussi celles déjà validées ou écartées). `get-media` en donne le compte par statut.
+9. **Indépendance du média** (usage interne : jamais sur la fiche publique, ni dans la description, ni dans un champ public). La Crue reprend des médias indépendants ; la revue vérifie que c'est toujours le cas, pour lever une alerte dans l'équipe, pas pour juger le média en public.
+   - **Qui possède** : page « Qui sommes-nous », mentions légales (éditeur, forme juridique, capital), Wikipédia, registre des entreprises (annuaire-entreprises.data.gouv.fr pour un média français). Rédaction, lecteurs, salariés, association, SCOP ou SCIC, fonds de dotation : rien à signaler. Groupe industriel ou financier, milliardaire, parti, syndicat patronal, entreprise dont le média couvre le secteur : à signaler.
+   - **Qui finance** : part de la publicité et des partenariats, mécènes et fondations, aides publiques (normales pour la presse), dons et abonnements ; contenus sponsorisés mêlés aux articles.
+   - **Ce qui a changé** : rachat, entrée au capital, nouveau directeur venu d'un groupe, fusion, depuis la dernière revue ou depuis un an.
+   - **Repères** : adhésion au Spiil, au Fonds pour une presse libre, à Coop-médias, charte de déontologie, carte « Médias français : qui possède quoi ? » du Monde diplomatique et d'Acrimed.
+   Résultat dans la section « Indépendance (interne) » de la réponse : **rien à signaler**, **à surveiller** ou **alerte**, avec les sources consultées et ce qui fonde le jugement. Une alerte ne change rien seule : elle se discute dans l'équipe. Si l'équipe le veut, elle se garde dans `team_note` (jamais publiée), en décrivant la structure (« racheté en 2026 par un groupe industriel du secteur de l'énergie ») sans nommer de personne.
+10. **Catégories en attente** du média : `media-mappings <slug>` (en attente par défaut ; `status: all` pour revoir aussi celles déjà validées ou écartées). `get-media` en donne le compte par statut.
    Pour chacune, proposer :
    - **valider avec le thème suggéré** quand il est juste ;
    - **valider avec un autre thème**, ou un thème quand il n'y en a pas ;
@@ -98,6 +104,8 @@ Vous ne pouvez pas poser de question en cours de route : ce qui demande un choix
 - Flux trouvés : <adresses testées, résultat, ce qu'ils comblent>
 - Recommandations pour le média : <liste prête à envoyer>
 - Améliorations de l'instance : <écarts de l'audit automatique ou du classement, avec le fichier concerné, ou « rien à signaler »>
+
+**Indépendance (interne, jamais publié)** : <rien à signaler | à surveiller | alerte>, <propriétaires et financement en une ou deux phrases, changements récents, sources>
 
 **À trancher** : <choix qui demandent un avis humain>
 
