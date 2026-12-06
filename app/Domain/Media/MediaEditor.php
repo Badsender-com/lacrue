@@ -10,6 +10,7 @@ use App\Domain\Feeds\FeedEditor;
 use App\Domain\Images\ImagePurpose;
 use App\Enums\ContentFormat;
 use App\Enums\FollowStatus;
+use App\Enums\IndependenceStatus;
 use App\Enums\PaywallStatus;
 use App\Jobs\CopyMediaImage;
 use App\Models\Media;
@@ -26,7 +27,10 @@ use Illuminate\Validation\ValidationException;
 final class MediaEditor
 {
     /** Champs modifiables directement ; le reste a son chemin (thèmes, flux, suivi). */
-    public const FIELDS = ['name', 'website_url', 'country', 'network', 'has_newsletter', 'newsletter_url', 'mastodon_url', 'social_links', 'donation_url', 'subscription_url', 'logo_url', 'favicon_url', 'description', 'team_note', 'last_contacted_at'];
+    public const FIELDS = ['name', 'website_url', 'country', 'network', 'has_newsletter', 'newsletter_url', 'mastodon_url', 'social_links', 'donation_url', 'subscription_url', 'logo_url', 'favicon_url', 'description', 'team_note', 'last_contacted_at', 'independence_status', 'independence_checked_at', 'reviewed_at'];
+
+    /** Suivi interne de l'équipe, jamais publié : aucune page publique ni aucun export ne les montre. */
+    public const INTERNAL_FIELDS = ['team_note', 'last_contacted_at', 'independence_status', 'independence_checked_at', 'reviewed_at'];
 
     public function __construct(
         private readonly AdminJournal $journal,
@@ -174,7 +178,11 @@ final class MediaEditor
     public function snapshot(Media $media): array
     {
         return [
-            ...collect(self::FIELDS)->mapWithKeys(fn (string $f): array => [$f => $media->getAttribute($f) instanceof \DateTimeInterface ? $media->getAttribute($f)->format('Y-m-d') : $media->getAttribute($f)])->all(),
+            ...collect(self::FIELDS)->mapWithKeys(fn (string $f): array => [$f => match (true) {
+                $media->getAttribute($f) instanceof \DateTimeInterface => $media->getAttribute($f)->format('Y-m-d'),
+                $media->getAttribute($f) instanceof \BackedEnum => $media->getAttribute($f)->value,
+                default => $media->getAttribute($f),
+            }])->all(),
             'follow_status' => $media->follow_status?->value,
             'excluded_reason' => $media->excluded_reason,
         ];
@@ -203,6 +211,10 @@ final class MediaEditor
             'description' => ['nullable', 'string', 'max:300'],
             'team_note' => ['nullable', 'string', 'max:5000'],
             'last_contacted_at' => ['nullable', 'date', 'before_or_equal:today'],
+            // Suivi interne des revues de fiche (jamais publié) ; le détail va dans team_note.
+            'independence_status' => ['nullable', Rule::enum(IndependenceStatus::class)],
+            'independence_checked_at' => ['nullable', 'date_format:Y-m-d', 'before_or_equal:today'],
+            'reviewed_at' => ['nullable', 'date_format:Y-m-d', 'before_or_equal:today'],
         ];
     }
 
@@ -211,6 +223,11 @@ final class MediaEditor
     {
         return [
             'last_contacted_at.before_or_equal' => 'La date du dernier contact ne peut pas être dans le futur.',
+            'independence_status.enum' => 'Indépendance : ok (rien à signaler), watch (à surveiller), alert (alerte), ou vide si pas encore vérifiée.',
+            'independence_checked_at.date_format' => 'La date de vérification de l’indépendance s’écrit AAAA-MM-JJ.',
+            'independence_checked_at.before_or_equal' => 'La date de vérification de l’indépendance ne peut pas être dans le futur.',
+            'reviewed_at.date_format' => 'La date de la dernière revue s’écrit AAAA-MM-JJ.',
+            'reviewed_at.before_or_equal' => 'La date de la dernière revue ne peut pas être dans le futur.',
             'description.max' => 'La description tient en 300 caractères au plus.',
             'mastodon_url.url' => 'Le compte Mastodon doit être une adresse https://…',
             'social_links.*.url' => 'Chaque compte de réseau social doit être une adresse https://…',
