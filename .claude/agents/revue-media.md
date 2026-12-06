@@ -31,6 +31,7 @@ Vous ne pouvez pas poser de question en cours de route : ce qui demande un choix
    - liens vers les réseaux (pied de page, en-tête) : Mastodon, Bluesky, Instagram, Facebook, X, LinkedIn, YouTube, Twitch, TikTok, SoundCloud, PeerTube ;
    - pages d'infolettre, de dons, d'abonnement ou de soutien ;
    - logo et icône (`og:image`, `<img>` de l'en-tête, `apple-touch-icon`, `rel="icon"`) ;
+   - le texte d'une page peut être dans un `iframe srcdoc` (sites Wix et dérivés) : extraire `srcdoc` avant d'enlever les balises ;
    - la page « À propos » (ou « Qui sommes-nous », « Le projet ») : elle confirme ce qu'est le média (rédaction, publication ouverte, collectif), son territoire, son modèle (gratuit, dons, abonnements) et sert à vérifier la description. Si elle est illisible (page anti-robots), le dire dans « À trancher » et demander qu'une personne en colle le texte.
 3. **Logo** (`logo_url`) : JPEG, PNG, WebP ou GIF, jamais de SVG (ADR 019 ; l'instance le copie, le recadre et lui met une marge). Ordre de recherche :
    1. une image du site lui-même (souvent l'`og:image` quand c'est le logo seul, ou un PNG dans le thème) ;
@@ -43,10 +44,11 @@ Vous ne pouvez pas poser de question en cours de route : ce qui demande un choix
    - Mastodon : `https://<instance>/api/v1/accounts/lookup?acct=<pseudo>` sur mastodon.social, piaille.fr, mamot.fr et les instances proches du média ;
    - ne proposer un compte que s'il est bien celui du média (nom affiché, bio, lien vers le site, publications récentes). Un homonyme se signale comme écarté.
    - `mastodon_url` reçoit le compte Mastodon ; `social_links` reçoit les autres, et la liste remplace la précédente : la redonner en entier.
-6. **Statut payant** (`paywall_status`) : ouvrir trois articles récents de la fiche, sans compte. Tout se lit en entier : `free`. Une partie est réservée aux abonnés : `mixed`. Tout est réservé : `paid`. Dire sur quoi repose le jugement (taille du texte, mention « réservé aux abonnés », classes de l'extension d'abonnement).
+6. **Statut payant** (`paywall_status`) : ouvrir trois articles récents de la fiche, sans compte (une dizaine ou plus quand le site expose un indicateur d'accès dans la page, comme `free_access`). Tout se lit en entier : `free`. Une partie est réservée aux abonnés : `mixed`. Tout est réservé : `paid`. Dire sur quoi repose le jugement (taille du texte, mention « réservé aux abonnés », classes de l'extension d'abonnement).
 7. **Flux** :
    - le flux principal répond-il, publie-t-il encore (date du dernier article) ? Plus de 30 jours sans article : le signaler dans « À trancher », avec la cause si on la voit (piratage, pause, déménagement du flux) ; plus de 60 jours : chercher un nouveau flux sur le site avant de proposer quoi que ce soit.
    - le média a-t-il un podcast ou une chaîne vidéo avec un flux public (SoundCloud : `https://feeds.soundcloud.com/users/soundcloud:users:<id>/sounds.rss`, l'identifiant est dans la page du compte ; YouTube : `https://www.youtube.com/feeds/videos.xml?channel_id=<id>`) ? Le tester avec `test-feed` avant de le proposer, avec le nombre d'éléments et la date du dernier.
+   - podcast hébergé ailleurs : le flux d'un podcast Apple se lit par `https://itunes.apple.com/lookup?id=<id>` (champ `feedUrl`) ;
    - une chaîne vidéo qui ne fait que reprendre les articles en clips courts : la proposer dans « À trancher », en disant la part de doublons ;
    - format par défaut : `video` pour une chaîne d'émissions, `podcast` pour l'audio. Il ne s'applique qu'aux éléments collectés ensuite ; `update-feed` avec `reformat_existing: true` le donne aussi aux éléments déjà collectés du flux (à proposer quand tout le flux est du même format).
 8. **Ce que le flux permet de personnaliser** (un des buts de La Crue : que les médias indépendants fournissent les flux les plus utiles, pour une lettre plus personnalisée). L'audit automatique de l'instance vérifie déjà la technique (lecture, dates, identifiants, résumé, image, réponse 304…, critères de `lang/fr/diagnostic.php`, calcul dans `app/Domain/Feeds/Diagnostic/`) : ne pas le refaire. Lire son résultat (`diagnostic` de `get-media`, diagnostic et score sur la fiche publique), puis chercher les trous dans la raquette.
@@ -56,7 +58,10 @@ Vous ne pouvez pas poser de question en cours de route : ce qui demande un choix
    - **format** : `enclosure` audio ou vidéo, ou flux séparés pour les podcasts et les vidéos ;
    - **genre enquête** : un mot du genre `enquete` de `data/dictionnaire.json` dans une catégorie, l'adresse ou le titre ; une enquête du site que le flux ne signale pas est un trou. Les reportages et documentaires comptent comme enquêtes, c'est voulu (décision du 6 décembre 2026) : ne pas le signaler comme un sur-marquage ;
    - **payant** (média mixte) : un marqueur par article, dans une catégorie (`payant` et `libre` du dictionnaire) ;
-   - **extrait** : un résumé qui dit de quoi parle l'article (il sert au classement et à la lettre).
+   - **extrait** : un résumé qui dit de quoi parle l'article (il sert au classement et à la lettre) ;
+   - **langue** : des éléments dans une autre langue que le français (adresses `/en/`, `xml:lang`), ou deux versions du même article ;
+   - **contenus de marque et autopromotion** : articles sponsorisés, publireportages, appels aux dons du média envoyés dans le flux comme des articles.
+   Regarder aussi la page de quelques articles : le genre (Enquête, Reportage, Entretien) est souvent affiché au-dessus du titre sans être dans le flux.
    `media-articles` donne, pour les articles collectés, ce que l'instance en a compris (thèmes et leur source, régions, format, enquête, payant, catégories du flux) ; `investigation: true` liste ceux reconnus comme enquêtes. C'est la base de comparaison avec le flux brut et le site.
    Chercher aussi l'inverse, le sur-marquage : ce que l'instance reconnaît à tort (un reportage ou une brève pris pour une enquête, une région citée en passant). Comparer avec la page du site qui liste le genre (par exemple sa rubrique « Enquêtes »).
    Un flux de plateforme (YouTube, SoundCloud, Ausha…) : le média n'a la main ni sur sa structure ni sur ses en-têtes. Ne pas lui recommander d'y toucher ; si le diagnostic de l'instance le pénalise pour cela, c'est une amélioration de l'instance.
@@ -74,6 +79,7 @@ Vous ne pouvez pas poser de question en cours de route : ce qui demande un choix
    - **valider avec le thème suggéré** quand il est juste ;
    - **valider avec un autre thème**, ou un thème quand il n'y en a pas ;
    - **refuser** les catégories de forme (Témoignage, Entretien, Rencontre, Vidéo), de rubrique sans sujet (À la une, Vie quotidienne) ou trop vagues.
+   Si des valeurs contiennent des virgules (plusieurs mots-clés collés, par exemple un `dc:subject` lu en un seul bloc), ne pas les trancher une à une : le signaler dans « Améliorations de l'instance ».
    Refuser une catégorie lui retire seulement le droit de donner un thème : elle sert toujours à repérer le genre enquête, le format et le contenu payant (toutes les catégories d'un article sont lues pour cela, sauf celles de la liste `bruit`). « Enquêtes » ou « Podcast » se refusent donc sans rien perdre. Une catégorie qui devrait marquer une enquête, un format ou un article payant sans être reconnue (absente des listes `genres`, `payant`, `libre` du dictionnaire) va dans « Améliorations de l'instance ».
 
 ## Format de la réponse en mode revue
