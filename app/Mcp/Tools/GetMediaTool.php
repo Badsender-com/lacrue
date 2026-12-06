@@ -22,7 +22,7 @@ use Laravel\Mcp\Server\Attributes\Name;
 use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
 
 #[Name('get-media')]
-#[Description('Fiche complète d’un média : identité, date d’ajout dans l’instance, réglages, thèmes, région, logo et favicon (état de la copie), flux (adresse, format, état de collecte), diagnostic, catégories par statut et derniers titres collectés. Identifiant numérique ou slug.')]
+#[Description('Fiche complète d’un média : identité, date d’ajout dans l’instance, réglages, thèmes, région, logo et favicon (état de la copie), flux (adresse, format, état de collecte), diagnostic, suivi interne des revues (indépendance, dernière revue ; jamais publié), catégories par statut et derniers titres collectés. Identifiant numérique ou slug.')]
 #[IsReadOnly]
 final class GetMediaTool extends AdminTool
 {
@@ -65,6 +65,11 @@ final class GetMediaTool extends AdminTool
             'diagnostic' => $reason === null ? 'aucun problème bloquant' : "{$reason['label']} : {$reason['text']}",
             'team_note' => $media->team_note,
             'last_contacted_at' => $media->last_contacted_at?->format('Y-m-d'),
+            // Suivi interne des revues, jamais publié (mêmes noms que les paramètres d'update-media).
+            'independence_status' => $media->independence_status?->value,
+            'independence_label' => $media->independence_status?->label() ?? 'Pas encore vérifiée',
+            'independence_checked_at' => $media->independence_checked_at?->format('Y-m-d'),
+            'reviewed_at' => $media->reviewed_at?->format('Y-m-d'),
             'feeds' => $media->feeds->map(fn (Feed $f): array => [
                 'id' => $f->id,
                 'url' => $f->url,

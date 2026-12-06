@@ -10,11 +10,13 @@ use App\Domain\Feeds\Diagnostic\QualityScore;
 use App\Domain\Media\MediaDirectory;
 use App\Domain\Media\MediaEditor;
 use App\Enums\FollowStatus;
+use App\Enums\IndependenceStatus;
 use App\Http\Controllers\Controller;
 use App\Models\Media;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /** Suivi des médias (T30) : à suivre, repris, écartés ; note et contacts de l'équipe. */
@@ -22,10 +24,16 @@ final class FollowUpController extends Controller
 {
     public function index(Request $request, MediaDiagnostic $diagnostic, DiagnosticPresenter $presenter, QualityScore $quality): View
     {
-        $filter = (string) $request->query('statut', FollowStatus::ToFollow->value);
+        // Indépendance (suivi interne) : « à surveiller » ou « alerte », tous statuts de suivi confondus.
+        $independence = IndependenceStatus::tryFrom((string) $request->query('independance'));
+        if ($independence === IndependenceStatus::Ok) {
+            $independence = null;
+        }
+        $filter = $independence === null ? (string) $request->query('statut', FollowStatus::ToFollow->value) : 'tous';
 
         $media = Media::query()->with('feeds')
             ->when($filter !== 'tous', fn ($q) => $q->where('follow_status', $filter))
+            ->when($independence !== null, fn ($q) => $q->where('independence_status', $independence))
             ->orderBy('name')->get();
 
         $reasons = [];
@@ -41,6 +49,9 @@ final class FollowUpController extends Controller
             'reasons' => $reasons,
             'scores' => $scores,
             'filter' => $filter,
+            'independence' => $independence,
+            'independenceLabels' => collect(IndependenceStatus::cases())->mapWithKeys(fn (IndependenceStatus $s): array => [$s->value => $s->label()])->all(),
+            'independenceCounts' => Media::query()->whereNotNull('independence_status')->selectRaw('independence_status, count(*) as n')->groupBy('independence_status')->pluck('n', 'independence_status'),
             'formats' => ['' => 'Selon les articles'] + MediaDirectory::FORMAT_LABELS,
             'counts' => Media::query()->selectRaw('follow_status, count(*) as n')->groupBy('follow_status')->pluck('n', 'follow_status'),
         ]);
@@ -104,11 +115,17 @@ final class FollowUpController extends Controller
             'newsletter_url' => ['nullable', 'url:http,https', 'max:2048'],
             'team_note' => ['nullable', 'string', 'max:5000'],
             'last_contacted_at' => ['nullable', 'date', 'before_or_equal:today'],
+            'independence_status' => ['nullable', Rule::enum(IndependenceStatus::class)],
+            'independence_checked_at' => ['nullable', 'date_format:Y-m-d', 'before_or_equal:today'],
+            'reviewed_at' => ['nullable', 'date_format:Y-m-d', 'before_or_equal:today'],
             'exclude' => ['nullable', 'boolean'],
             'excluded_reason' => ['nullable', 'required_if:exclude,1', 'string', 'max:1000'],
         ], [
             'excluded_reason.required_if' => 'Indiquez pourquoi ce média est écarté : la raison est affichée sur sa fiche.',
             'last_contacted_at.before_or_equal' => 'La date du dernier contact ne peut pas être dans le futur.',
+            'independence_status.enum' => 'Choisissez un résultat de la liste pour l’indépendance.',
+            'independence_checked_at.before_or_equal' => 'La date de vérification de l’indépendance ne peut pas être dans le futur.',
+            'reviewed_at.before_or_equal' => 'La date de la dernière revue ne peut pas être dans le futur.',
             'description.max' => 'La description tient en 300 caractères au plus.',
             'mastodon_url.url' => 'Le compte Mastodon doit être une adresse https://…',
             'logo_url.url' => 'Le logo doit être une adresse d’image http:// ou https://.',
@@ -131,6 +148,9 @@ final class FollowUpController extends Controller
             'newsletter_url' => $data['newsletter_url'] ?? null,
             'team_note' => $data['team_note'] ?? null,
             'last_contacted_at' => $data['last_contacted_at'] ?? null,
+            'independence_status' => $data['independence_status'] ?? null,
+            'independence_checked_at' => $data['independence_checked_at'] ?? null,
+            'reviewed_at' => $data['reviewed_at'] ?? null,
         ]);
         if ($request->boolean('exclude')) {
             $editor->exclude($media, (string) $data['excluded_reason']);

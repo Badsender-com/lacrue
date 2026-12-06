@@ -15,6 +15,10 @@
     .badge-to_follow { color: var(--stamp); }
     .badge-included { color: var(--ok); }
     .badge-excluded { color: var(--muted); border-style: dashed; }
+    .badge-watch { color: var(--stamp); }
+    .badge-alert { color: var(--stamp); border-width: 3px; }
+    .internal { border: 1px dashed var(--muted); padding: .6rem; margin: 0; display: grid; gap: .6rem; }
+    .internal legend { font: 700 .9rem/1.2 var(--titre); padding: 0 .25rem; }
     .reason { margin: .5rem 0 0; }
     .reason strong { display: block; }
     .advice { color: var(--muted); font-size: .95rem; margin: .25rem 0 0; }
@@ -38,7 +42,7 @@
     <p class="muted">
         Un média est « à suivre » quand on ne peut pas reprendre ses articles : pas de flux, flux cassé, vide ou muet. Le statut se met à jour seul
         après chaque collecte : un flux qui redevient lisible repasse « repris ». La raison et le conseil viennent du diagnostic, et seront publiés sur la fiche du média.
-        La note de l’équipe n’est jamais publiée.
+        La note de l’équipe et le suivi des revues (indépendance, dates) ne sont jamais publiés.
     </p>
 
     @if (session('status'))
@@ -68,8 +72,15 @@
 
     <ul class="tabs" aria-label="Filtrer par statut">
         @foreach (['to_follow' => 'À suivre', 'excluded' => 'Écartés', 'included' => 'Repris', 'tous' => 'Tous'] as $value => $label)
-            <li><a href="{{ route('admin.follow-up', ['statut' => $value]) }}" @if ($filter === $value) aria-current="page" @endif>
+            <li><a href="{{ route('admin.follow-up', ['statut' => $value]) }}" @if ($independence === null && $filter === $value) aria-current="page" @endif>
                 {{ $label }} ({{ $value === 'tous' ? $counts->sum() : ($counts[$value] ?? 0) }})
+            </a></li>
+        @endforeach
+    </ul>
+    <ul class="tabs" aria-label="Filtrer par indépendance (suivi interne)">
+        @foreach (['watch', 'alert'] as $value)
+            <li><a href="{{ route('admin.follow-up', ['independance' => $value]) }}" @if ($independence?->value === $value) aria-current="page" @endif>
+                Indépendance : {{ mb_strtolower($independenceLabels[$value]) }} ({{ $independenceCounts[$value] ?? 0 }})
             </a></li>
         @endforeach
     </ul>
@@ -85,6 +96,9 @@
                         <h2><a href="{{ $item->website_url }}">{{ $item->name }}</a> <a href="{{ route('media.show', $item) }}" class="muted" style="font-size: .85rem">fiche publique</a></h2>
                         <span class="badge badge-{{ $item->follow_status?->value }}">{{ $item->follow_status?->label() ?? 'Non évalué' }}</span>
                         <span class="badge">Score {{ $scores[$item->id] ?? 0 }}/100</span>
+                        @if ($item->independence_status && $item->independence_status !== App\Enums\IndependenceStatus::Ok)
+                            <span class="badge badge-{{ $item->independence_status->value }}">Indépendance : {{ mb_strtolower($item->independence_status->label()) }}</span>
+                        @endif
                         <span class="muted">{{ $item->country }}{{ $item->network ? ' · '.$item->network : '' }}{{ $item->has_newsletter ? ' · infolettre' : '' }}</span>
                         @if ($item->follow_status === App\Enums\FollowStatus::Excluded)
                             <p class="reason"><strong>Écarté :</strong> {{ $item->excluded_reason }}</p>
@@ -159,6 +173,22 @@
                         <label for="contact-{{ $item->id }}">Dernier contact avec le média
                             <input type="date" id="contact-{{ $item->id }}" name="last_contacted_at" value="{{ $item->last_contacted_at?->format('Y-m-d') }}" max="{{ now()->format('Y-m-d') }}">
                         </label>
+                        <fieldset class="internal">
+                            <legend>Suivi des revues (non publié)</legend>
+                            <label for="independence-{{ $item->id }}">Indépendance
+                                <small id="independence-hint-{{ $item->id }}">Le détail (propriétaires, financement, sources) va dans la note de l’équipe.</small>
+                                <select id="independence-{{ $item->id }}" name="independence_status" aria-describedby="independence-hint-{{ $item->id }}">
+                                    <option value="">Pas encore vérifiée</option>
+                                    @foreach ($independenceLabels as $value => $label)<option value="{{ $value }}" @selected($item->independence_status?->value === $value)>{{ $label }}</option>@endforeach
+                                </select>
+                            </label>
+                            <label for="independence-date-{{ $item->id }}">Date de la vérification d’indépendance
+                                <input type="date" id="independence-date-{{ $item->id }}" name="independence_checked_at" value="{{ $item->independence_checked_at?->format('Y-m-d') }}" max="{{ now()->format('Y-m-d') }}">
+                            </label>
+                            <label for="reviewed-{{ $item->id }}">Dernière revue de la fiche
+                                <input type="date" id="reviewed-{{ $item->id }}" name="reviewed_at" value="{{ $item->reviewed_at?->format('Y-m-d') }}" max="{{ now()->format('Y-m-d') }}">
+                            </label>
+                        </fieldset>
                         <label class="check"><input type="checkbox" name="exclude" value="1" @checked($item->follow_status === App\Enums\FollowStatus::Excluded)> Écarter ce média</label>
                         <label for="excluded-{{ $item->id }}">Raison de l’écart (publiée sur la fiche)
                             <textarea id="excluded-{{ $item->id }}" name="excluded_reason">{{ $item->excluded_reason }}</textarea>

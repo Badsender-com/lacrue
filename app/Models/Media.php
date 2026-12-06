@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Models;
 
 use App\Enums\FollowStatus;
+use App\Enums\IndependenceStatus;
 use App\Enums\PaywallStatus;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -19,6 +20,9 @@ use Illuminate\Support\Carbon;
  * @property FollowStatus|null $follow_status
  * @property Carbon|null $follow_updated_at
  * @property Carbon|null $last_contacted_at
+ * @property IndependenceStatus|null $independence_status interne, jamais publié
+ * @property Carbon|null $independence_checked_at
+ * @property Carbon|null $reviewed_at
  * @property list<string>|null $social_links
  */
 class Media extends Model
@@ -39,6 +43,9 @@ class Media extends Model
             'follow_status' => FollowStatus::class,
             'follow_updated_at' => 'datetime',
             'last_contacted_at' => 'date',
+            'independence_status' => IndependenceStatus::class,
+            'independence_checked_at' => 'date',
+            'reviewed_at' => 'date',
             'social_links' => 'array',
         ];
     }

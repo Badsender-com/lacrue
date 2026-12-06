@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Mcp\Tools;
 
 use App\Enums\FollowStatus;
+use App\Enums\IndependenceStatus;
 use App\Models\Media;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Illuminate\JsonSchema\Types\Type;
@@ -15,7 +16,7 @@ use Laravel\Mcp\Server\Attributes\Name;
 use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
 
 #[Name('search-media')]
-#[Description('Cherche des médias par nom ou site, par statut (repris, pas encore repris, écarté) et par ce qui leur manque (thème, région, flux, infolettre, statut payant, description, Mastodon). Renvoie au plus 50 médias, avec leur identifiant pour les autres outils.')]
+#[Description('Cherche des médias par nom ou site, par statut (repris, pas encore repris, écarté) et par ce qui leur manque (thème, région, flux, infolettre, statut payant, description, Mastodon, revue), par résultat de la vérification d’indépendance et par date de dernière revue (suivi interne, jamais publié). Renvoie au plus 50 médias, avec leur identifiant pour les autres outils.')]
 #[IsReadOnly]
 final class SearchMediaTool extends AdminTool
 {
@@ -24,7 +25,9 @@ final class SearchMediaTool extends AdminTool
         $data = $request->validate([
             'query' => ['nullable', 'string', 'max:100'],
             'status' => ['nullable', 'in:included,to_follow,excluded,all'],
-            'missing' => ['nullable', 'in:theme,region,feed,newsletter,paywall,description,mastodon'],
+            'missing' => ['nullable', 'in:theme,region,feed,newsletter,paywall,description,mastodon,reviewed'],
+            'independence' => ['nullable', 'in:ok,watch,alert,unchecked'],
+            'reviewed_before' => ['nullable', 'date_format:Y-m-d'],
             'local' => ['nullable', 'boolean'],
             'limit' => ['nullable', 'integer', 'min:1', 'max:50'],
         ]);
@@ -45,8 +48,14 @@ final class SearchMediaTool extends AdminTool
                 'newsletter' => $q->whereNull('newsletter_url'),
                 'paywall' => $q->whereNull('paywall_status'),
                 'description' => $q->whereNull('description'),
+                'reviewed' => $q->whereNull('reviewed_at'),
                 default => $q->whereNull('mastodon_url'),
             })
+            ->when($data['independence'] ?? null, fn ($q, string $independence) => $independence === 'unchecked'
+                ? $q->whereNull('independence_status')
+                : $q->where('independence_status', IndependenceStatus::from($independence)))
+            // Revues avant cette date, ou jamais revues.
+            ->when($data['reviewed_before'] ?? null, fn ($q, string $date) => $q->where(fn ($w) => $w->whereNull('reviewed_at')->orWhere('reviewed_at', '<', $date)))
             ->orderBy('name')
             ->limit((int) ($data['limit'] ?? 30))
             ->get();
@@ -64,6 +73,8 @@ final class SearchMediaTool extends AdminTool
                 'country' => $m->country,
                 'active_feeds' => (int) $m->getAttribute('active_feeds_count'),
                 'has_newsletter_url' => $m->newsletter_url !== null,
+                'independence_status' => $m->independence_status?->value,
+                'reviewed_at' => $m->reviewed_at?->format('Y-m-d'),
             ])->all(),
         ]);
     }
@@ -74,7 +85,9 @@ final class SearchMediaTool extends AdminTool
         return [
             'query' => $schema->string()->description('Morceau du nom, du site ou de l’identifiant.'),
             'status' => $schema->string()->enum(['included', 'to_follow', 'excluded', 'all'])->description('included : repris ; to_follow : pas encore repris ; excluded : écarté.')->default('all'),
-            'missing' => $schema->string()->enum(['theme', 'region', 'feed', 'newsletter', 'paywall', 'description', 'mastodon'])->description('Ne garder que les médias à qui ceci manque.'),
+            'missing' => $schema->string()->enum(['theme', 'region', 'feed', 'newsletter', 'paywall', 'description', 'mastodon', 'reviewed'])->description('Ne garder que les médias à qui ceci manque (reviewed : fiche jamais revue).'),
+            'independence' => $schema->string()->enum(['ok', 'watch', 'alert', 'unchecked'])->description('Suivi interne : ok (rien à signaler), watch (à surveiller), alert (alerte), unchecked (pas encore vérifiée).'),
+            'reviewed_before' => $schema->string()->description('AAAA-MM-JJ : fiches revues avant cette date, ou jamais revues.'),
             'local' => $schema->boolean()->description('true : médias locaux (avec une région) ; false : nationaux.'),
             'limit' => $schema->integer()->description('50 au plus.')->default(30),
         ];
