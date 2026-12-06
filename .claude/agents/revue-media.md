@@ -49,17 +49,25 @@ Vous ne pouvez pas poser de question en cours de route : ce qui demande un choix
    - le média a-t-il un podcast ou une chaîne vidéo avec un flux public (SoundCloud : `https://feeds.soundcloud.com/users/soundcloud:users:<id>/sounds.rss`, l'identifiant est dans la page du compte ; YouTube : `https://www.youtube.com/feeds/videos.xml?channel_id=<id>`) ? Le tester avec `test-feed` avant de le proposer, avec le nombre d'éléments et la date du dernier.
    - une chaîne vidéo qui ne fait que reprendre les articles en clips courts : la proposer dans « À trancher », en disant la part de doublons ;
    - format par défaut : `video` pour une chaîne d'émissions, `podcast` pour l'audio. Il ne s'applique qu'aux éléments collectés ensuite ; `update-feed` avec `reformat_existing: true` le donne aussi aux éléments déjà collectés du flux (à proposer quand tout le flux est du même format).
-8. **Audit du flux RSS** (un des buts de La Crue : proposer aux médias des améliorations de leur flux). Pour chaque flux actif :
-   - Lire ce qu'en dit l'audit automatique de l'instance : le `diagnostic` de `get-media`, et sur la fiche publique le diagnostic par flux, le score de qualité et le relevé technique. Ses critères sont ceux de `lang/fr/diagnostic.php` (`criteria`) : `feed`, `readable`, `alive`, `depth`, `excerpt`, `categories`, `image`, `dates`, `guid`, `tracking`, `paywall`, `conditional`, `newsletter` ; le calcul est dans `app/Domain/Feeds/Diagnostic/`.
-   - Le vérifier soi-même sur le flux brut (`curl -sSI` puis `curl -sL`) : XML valide et encodage, type de contenu, redirections, HTTPS ; nombre d'éléments et profondeur dans le temps ; dates (`pubDate` valides, fuseau, ordre) ; `guid` uniques et stables ; résumé (`description`) lisible et de longueur utile, ou texte entier (`content:encoded`) ; catégories présentes et stables ; image (`enclosure`, `media:content`, image dans le contenu) ; paramètres de suivi (`utm_…`) dans les liens ; `ETag` / `Last-Modified` et réponse 304 ; `atom:link rel="self"`, `language`, auteur.
-   - Comparer critère par critère : l'audit automatique dit-il vrai ? A-t-il raté quelque chose, ou signale-t-il un faux problème ? Chaque écart va dans « Audit automatique », avec l'amélioration proposée (quel critère, quel fichier). L'agent ne modifie pas le code : il propose.
-   - Chercher les flux cachés : `<link rel="alternate" type="application/rss+xml|atom+xml">` sur l'accueil et les pages de rubrique ; adresses habituelles selon l'outil du site (WordPress `/feed/` et `/category/<x>/feed/`, SPIP `spip.php?page=backend`, Ghost `/rss/`, Drupal `/rss.xml`, Substack `/feed`) ; plateformes audio et vidéo (Ausha, Acast, SoundCloud, YouTube, PeerTube). Dire si un autre flux serait meilleur que celui repris (plus d'éléments, des catégories, un résumé), et tester avec `test-feed` tout flux proposé.
-   - Rédiger les recommandations pour le média lui-même : courtes, concrètes, en vouvoiement, prêtes à être envoyées (par exemple « ajouter les catégories de vos articles au flux », « répondre 304 quand rien n'a changé »).
+8. **Ce que le flux permet de personnaliser** (un des buts de La Crue : que les médias indépendants fournissent les flux les plus utiles, pour une lettre plus personnalisée). L'audit automatique de l'instance vérifie déjà la technique (lecture, dates, identifiants, résumé, image, réponse 304…, critères de `lang/fr/diagnostic.php`, calcul dans `app/Domain/Feeds/Diagnostic/`) : ne pas le refaire. Lire son résultat (`diagnostic` de `get-media`, diagnostic et score sur la fiche publique), puis chercher les trous dans la raquette.
+   Un lecteur choisit ses thèmes, ses régions, ses formats (article, podcast, vidéo, magazine), « enquêtes seulement » et « sans articles payants » (`App\Domain\Selection\ReaderSettings`). Le classement ne lit que le titre, l'adresse, l'extrait, les catégories et les fichiers joints de chaque élément (`App\Domain\Classification\Classifier`). Pour chaque réglage, regarder sur une vingtaine d'éléments du flux brut si l'information y est, et comment l'instance la lit :
+   - **thème** : catégories présentes, précises et stables (pas seulement « Actualité ») ;
+   - **région** : un média local ou un média national qui couvre des territoires dit-il le lieu (catégorie, titre) ?
+   - **format** : `enclosure` audio ou vidéo, ou flux séparés pour les podcasts et les vidéos ;
+   - **genre enquête** : un mot du genre `enquete` de `data/dictionnaire.json` dans une catégorie, l'adresse ou le titre ; une enquête du site que le flux ne signale pas est un trou ;
+   - **payant** (média mixte) : un marqueur par article, dans une catégorie (`payant` et `libre` du dictionnaire) ;
+   - **extrait** : un résumé qui dit de quoi parle l'article (il sert au classement et à la lettre).
+   Chercher aussi l'inverse, le sur-marquage : ce que l'instance reconnaît à tort (un reportage ou une brève pris pour une enquête, une région citée en passant). Comparer avec la page du site qui liste le genre (par exemple sa rubrique « Enquêtes »).
+   Un flux de plateforme (YouTube, SoundCloud, Ausha…) : le média n'a la main ni sur sa structure ni sur ses en-têtes. Ne pas lui recommander d'y toucher ; si le diagnostic de l'instance le pénalise pour cela, c'est une amélioration de l'instance.
+   Comparer avec le site : rubriques, genres ou territoires que le site affiche et que le flux tait. Confronter aussi l'audit automatique à ce qu'on a vu : signale-t-il un faux problème, rate-t-il un trou ? Chaque écart va dans « Améliorations de l'instance », avec l'amélioration proposée (quel critère, quel fichier) ; l'agent ne modifie pas le code.
+   Chercher les flux cachés : `<link rel="alternate" type="application/rss+xml|atom+xml">` sur l'accueil et les rubriques ; adresses habituelles selon l'outil du site (WordPress `/feed/` et `/category/<x>/feed/`, SPIP `spip.php?page=backend`, `spip.php?page=backend&id_rubrique=<n>` et `spip.php?page=backend&id_mot=<n>` (l'identifiant d'un mot-clé se lit dans le paramètre `statsjs` de sa page, encodé en base64), Ghost `/rss/`, Drupal `/rss.xml`, Substack `/feed`) ; plateformes audio et vidéo. Un flux de rubrique (enquêtes, région, podcasts) peut combler un trou : le tester avec `test-feed`.
+   Rédiger les recommandations pour le média : courtes, concrètes, en vouvoiement, prêtes à être envoyées, chacune avec ce qu'elle apporte au lecteur (par exemple « ajouter la catégorie Enquête à vos enquêtes dans le flux : les lecteurs qui ne veulent que des enquêtes les recevront »).
 9. **Catégories en attente** du média : `media-mappings <slug>` (en attente par défaut ; `status: all` pour revoir aussi celles déjà validées ou écartées). `get-media` en donne le compte par statut.
    Pour chacune, proposer :
    - **valider avec le thème suggéré** quand il est juste ;
    - **valider avec un autre thème**, ou un thème quand il n'y en a pas ;
    - **refuser** les catégories de forme (Témoignage, Entretien, Rencontre, Vidéo), de rubrique sans sujet (À la une, Vie quotidienne) ou trop vagues.
+   Refuser une catégorie lui retire seulement le droit de donner un thème : elle sert toujours à repérer le genre enquête, le format et le contenu payant (toutes les catégories d'un article sont lues pour cela, sauf celles de la liste `bruit`). « Enquêtes » ou « Podcast » se refusent donc sans rien perdre. Une catégorie qui devrait marquer une enquête, un format ou un article payant sans être reconnue (absente des listes `genres`, `payant`, `libre` du dictionnaire) va dans « Améliorations de l'instance ».
 
 ## Format de la réponse en mode revue
 
@@ -83,12 +91,12 @@ Vous ne pouvez pas poser de question en cours de route : ce qui demande un choix
 - À valider avec un thème ajouté : …
 - À refuser : … (raison)
 
-**Audit du flux**
-- Ce que dit l'audit automatique : <score, critères en défaut>
-- Ce qu'on constate : <critère par critère, concordant ou non>
-- Flux trouvés : <adresses testées, résultat>
+**Ce que le flux permet de personnaliser**
+- Audit automatique : <score, critères en défaut, en une ligne>
+- Trous : <réglage par réglage (thème, région, format, enquête, payant, extrait) : présent, absent, mal lu>
+- Flux trouvés : <adresses testées, résultat, ce qu'ils comblent>
 - Recommandations pour le média : <liste prête à envoyer>
-- Audit automatique : <écarts et améliorations proposées pour le code, ou « rien à signaler »>
+- Améliorations de l'instance : <écarts de l'audit automatique ou du classement, avec le fichier concerné, ou « rien à signaler »>
 
 **À trancher** : <choix qui demandent un avis humain>
 
