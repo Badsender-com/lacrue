@@ -56,7 +56,16 @@
     "pôle Nord",
     "Grand Nord",
     "hémisphère Nord",
-    "Nord Stream"
+    "Nord Stream",
+    "Caroline du Nord",
+    "Dakota du Nord",
+    "Nord-Kivu",
+    "Sud-Kivu",
+    "Rhénanie-du-Nord-Westphalie"
+  ],
+  "_note_composes": "Noms reconnus seulement seuls, pas liés à un autre mot par un trait d'union : « Nord » est le département, mais « Nord-Kivu » (RDC), « Rhénanie-du-Nord » ou « Nord-Ouest » ne sont pas en France. Les noms composés de la liste (« Nord-Pas-de-Calais ») restent reconnus.",
+  "hors_noms_composes": [
+    "Nord"
   ],
   "regions": [
     {

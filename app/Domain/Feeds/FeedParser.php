@@ -51,9 +51,11 @@ final class FeedParser
             throw new InvalidFeedException('Flux illisible : '.$message);
         }
 
+        $pieItems = $pie->get_items();
+        $packedSubjects = $this->packsSubjects($pieItems);
         $items = [];
-        foreach ($pie->get_items() as $item) {
-            $parsed = $this->item($item);
+        foreach ($pieItems as $item) {
+            $parsed = $this->item($item, $packedSubjects);
             if ($parsed !== null) {
                 $items[] = $parsed;
             }
@@ -104,7 +106,7 @@ final class FeedParser
         }
     }
 
-    private function item(Item $item): ?FeedItem
+    private function item(Item $item, bool $packedSubjects): ?FeedItem
     {
         $link = $this->webUrl($this->text($item->get_link()) ?? $this->text($item->get_permalink()));
         if ($link === null) {
@@ -121,7 +123,7 @@ final class FeedParser
             title: $this->text($item->get_title()) ?? '',
             publishedAt: $this->date($item->get_date('U')),
             updatedAt: $this->date($item->get_updated_date('U')),
-            categories: $this->categories($item, $summary),
+            categories: $this->categories($item, $summary, $packedSubjects),
             summary: $summary,
             content: $content,
             imageUrl: $this->image($item, $enclosures, [$content, $summary]),
@@ -161,20 +163,80 @@ final class FeedParser
     }
 
     /**
+     * Le flux colle-t-il tous les mots-clés d'un article dans une seule balise dc:subject, séparés
+     * par des virgules (Mediapart) ?
+     *
+     * La virgule seule ne le dit pas : les flux SPIP donnent un mot-clé par balise dc:subject, et
+     * certains mots-clés contiennent eux-mêmes des virgules (« Psychiatrie, santé mentale,
+     * psychiatrie de secteur » chez Pratiques). La règle porte donc sur le flux entier : on découpe
+     * seulement si aucun article n'a plus d'une balise dc:subject, et qu'au moins une contient une
+     * virgule. Un flux qui sait mettre plusieurs dc:subject à un article n'a pas besoin de les coller.
+     *
+     * @param  list<Item>  $items
+     */
+    private function packsSubjects(array $items): bool
+    {
+        $comma = false;
+        foreach ($items as $item) {
+            $subjects = $this->subjects($item);
+            if (count($subjects) > 1) {
+                return false;
+            }
+            if ($subjects !== [] && str_contains($subjects[0], ',')) {
+                $comma = true;
+            }
+        }
+
+        return $comma;
+    }
+
+    /**
+     * Valeurs des balises dc:subject (Dublin Core 1.1 et 1.0) d'un article, entités décodées.
+     *
+     * @return list<string>
+     */
+    private function subjects(Item $item): array
+    {
+        $values = [];
+        foreach ([SimplePie::NAMESPACE_DC_11, SimplePie::NAMESPACE_DC_10] as $namespace) {
+            foreach ($item->get_item_tags($namespace, 'subject') ?? [] as $tag) {
+                $value = is_string($tag['data'] ?? null) ? trim(html_entity_decode($tag['data'], ENT_QUOTES | ENT_HTML5, 'UTF-8')) : '';
+                if ($value !== '') {
+                    $values[] = $value;
+                }
+            }
+        }
+
+        return $values;
+    }
+
+    /**
      * Catégories du flux, précédées de la rubrique SPIP : les squelettes SPIP ne la donnent pas en
      * catégorie, mais en lien rel="directory" à la fin de l'extrait. Elle est stable d'un article à
      * l'autre, contrairement aux mots-clés (dc:subject), et sert donc mieux au classement.
      *
+     * Quand le flux colle les mots-clés dans une seule dc:subject (packsSubjects()), cette valeur
+     * est découpée aux virgules : chaque mot-clé devient une catégorie.
+     *
      * @return list<string>
      */
-    private function categories(Item $item, ?string $summary = null): array
+    private function categories(Item $item, ?string $summary = null, bool $packedSubjects = false): array
     {
         $values = $this->spipSections($summary);
         foreach ($item->get_categories() ?? [] as $category) {
             /** @var Category $category */
             $value = $this->text($category->get_label()) ?? $this->text($category->get_term());
-            if ($value !== null && ! in_array($value, $values, true)) {
-                $values[] = $value;
+            if ($value === null) {
+                continue;
+            }
+            // SimplePie marque « subject » les valeurs venues de dc:subject ; category n'est jamais découpée.
+            $parts = $packedSubjects && $category->get_type() === 'subject'
+                ? PackedKeywords::split($value)
+                : [$value];
+            foreach ($parts as $part) {
+                if (! in_array($part, $values, true)) {
+                    $values[] = $part;
+                }
             }
         }
 

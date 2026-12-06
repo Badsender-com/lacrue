@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Domain\Feeds;
 
+use App\Enums\ContentFormat;
+
 /**
  * Plateformes qui fabriquent elles-mêmes le flux d'un média (vidéo, audio, lettres) : le média n'a
  * la main ni sur sa structure ni sur les en-têtes du serveur. Le diagnostic ne lui reproche donc
@@ -27,6 +29,33 @@ final class FeedPlatform
         'dailymotion.com' => 'Dailymotion',
         'substack.com' => 'Substack',
     ];
+
+    /** Plateformes dont tout le flux a une seule sorte : la vidéo ou le son. */
+    private const FORMATS = [
+        'YouTube' => ContentFormat::Video,
+        'Vimeo' => ContentFormat::Video,
+        'Dailymotion' => ContentFormat::Video,
+        'SoundCloud' => ContentFormat::Podcast,
+        'Ausha' => ContentFormat::Podcast,
+        'Acast' => ContentFormat::Podcast,
+        'Spotify for Creators' => ContentFormat::Podcast,
+        'Megaphone' => ContentFormat::Podcast,
+        'Buzzsprout' => ContentFormat::Podcast,
+        'Art19' => ContentFormat::Podcast,
+        'Simplecast' => ContentFormat::Podcast,
+        'Podbean' => ContentFormat::Podcast,
+    ];
+
+    /**
+     * Format de tout ce que publie la plateforme du flux (vidéo pour YouTube, podcast pour
+     * SoundCloud…), ou null : flux de média ordinaire, ou plateforme de lettres (Substack).
+     */
+    public static function format(?string $url): ?ContentFormat
+    {
+        $name = self::name($url);
+
+        return $name === null ? null : (self::FORMATS[$name] ?? null);
+    }
 
     public static function name(?string $url): ?string
     {

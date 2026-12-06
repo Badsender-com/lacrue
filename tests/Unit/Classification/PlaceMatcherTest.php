@@ -75,6 +75,27 @@ it('reconnaît encore le Nord quand c’est le département', function (): void 
     expect($this->places->regions('Fermeture d’usine dans le Nord'))->toBe(['hauts-de-france']);
 });
 
+it('ne prend pas pour le Nord un lieu étranger ou une direction', function (string $text): void {
+    expect($this->places->regions($text))->toBe([]);
+})->with([
+    ['Combats au Nord-Kivu, l’armée recule'],
+    ['Goma, capitale du Nord‑Kivu'], // trait d'union insécable
+    ['Réfugiés du Sud-Kivu'],
+    ['Élections en Caroline du Nord'],
+    ['Inondations en Rhénanie-du-Nord-Westphalie'],
+    ['La Rhénanie-du-Nord vote'],
+    ['La Macédoine du Nord candidate à l’Union'],
+    ['Les missiles de la Corée du Nord'],
+    ['Le vent du Nord-Ouest'],
+]);
+
+it('reconnaît le Nord-Pas-de-Calais, et le Nord à côté d’un lieu étranger composé', function (): void {
+    expect($this->places->regions('Les mines du Nord-Pas-de-Calais'))->toBe(['hauts-de-france'])
+        ->and($this->places->regions('Du Nord au Nord-Kivu, une même solidarité'))->toBe(['hauts-de-france'])
+        ->and($this->places->regions('Grève dans le Nord - Pas de répit'))->toBe(['hauts-de-france'])
+        ->and($this->places->regions('Les usines du Nord-Isère'))->toBe(['auvergne-rhone-alpes']);
+});
+
 it('ne reconnaît pas les noms trop ambigus seuls', function (): void {
     expect($this->places->regions('Un sommet à Vienne'))->toBe([])
         ->and($this->places->regions('Le stade de Saint-Denis'))->toBe([])
