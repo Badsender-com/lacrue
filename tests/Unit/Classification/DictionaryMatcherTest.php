@@ -85,6 +85,23 @@ describe('genres et payant', function (): void {
             ->and($this->matcher->hasGenre('inconnu', 'enquête'))->toBeFalse();
     });
 
+    it('n’accorde pas le genre au titre seul quand un motif d’exclusion y répond', function (): void {
+        $matcher = new DictionaryMatcher(new Dictionary(
+            themes: [],
+            genres: ['enquete' => ['enquete', 'reportage']],
+            noise: [],
+            paywallMarkers: [],
+            genreExclusions: ['enquete' => ['\\bsous enquete\\b', '\\benquete preliminaire\\b']],
+        ));
+
+        expect($matcher->hasGenre('enquete', 'Un magistrat sous enquête'))->toBeFalse()
+            ->and($matcher->hasGenre('enquete', 'Enquête préliminaire après la crue'))->toBeFalse()
+            ->and($matcher->hasGenre('enquete', 'Notre enquête sur l’eau'))->toBeTrue()
+            ->and($matcher->hasGenre('enquete', 'Un magistrat sous enquête', ['Enquêtes']))->toBeTrue()
+            ->and($matcher->hasGenre('enquete', 'Un titre', ['/reportages/']))->toBeTrue()
+            ->and($matcher->hasGenre('enquete', 'Un titre', ['Social']))->toBeFalse();
+    });
+
     it('reconnaît un marqueur de contenu payant', function (): void {
         expect($this->matcher->hasPaywallMarker('Réservé aux abonnés'))->toBeTrue()
             ->and($this->matcher->hasPaywallMarker('Premium'))->toBeTrue()

@@ -24,6 +24,9 @@ final class DictionaryMatcher
     /** @var array<string, list<list<string>>> genre => racines découpées en mots */
     private array $genreRoots = [];
 
+    /** @var array<string, list<string>> genre => motifs qui empêchent le titre seul de donner le genre */
+    private array $genreExclusions = [];
+
     /** @var list<list<string>> */
     private array $paywallRoots = [];
 
@@ -43,6 +46,9 @@ final class DictionaryMatcher
         }
         foreach ($dictionary->genres as $genre => $roots) {
             $this->genreRoots[$genre] = $this->split($roots);
+        }
+        foreach ($dictionary->genreExclusions as $genre => $patterns) {
+            $this->genreExclusions[$genre] = array_map(Dictionary::pattern(...), $patterns);
         }
         $this->paywallRoots = $this->split($dictionary->paywallMarkers);
         foreach ($dictionary->freeMarkers as $marker) {
@@ -96,9 +102,32 @@ final class DictionaryMatcher
         return $found;
     }
 
-    public function hasGenre(string $genre, string $text): bool
+    /**
+     * Le genre se lit dans le texte de l'article (titre, dernier segment de l'adresse) et dans ce que
+     * le média déclare (catégories du flux, rubriques de l'adresse).
+     *
+     * Un motif d'exclusion qui répond dans le texte (« le parquet ouvre une enquête ») l'empêche de
+     * donner le genre à lui seul ; ce que le média déclare compte toujours (catégorie « Enquêtes »).
+     *
+     * @param  list<string>  $declared  catégories du flux et rubriques de l'adresse
+     */
+    public function hasGenre(string $genre, string $text, array $declared = []): bool
     {
-        return $this->matchingRoots($this->genreRoots[$genre] ?? [], $this->words($text)) !== [];
+        $roots = $this->genreRoots[$genre] ?? [];
+        foreach ($declared as $value) {
+            if ($this->matchingRoots($roots, $this->words($value)) !== []) {
+                return true;
+            }
+        }
+
+        $normalized = $this->normalizer->normalize($text);
+        foreach ($this->genreExclusions[$genre] ?? [] as $pattern) {
+            if (preg_match($pattern, $normalized) === 1) {
+                return false;
+            }
+        }
+
+        return $this->matchingRoots($roots, $this->words($text)) !== [];
     }
 
     public function hasPaywallMarker(string $text): bool

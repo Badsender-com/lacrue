@@ -28,6 +28,15 @@ it('expose la liste de bruit, les genres et les marqueurs payants', function ():
         ->and($this->dictionary->paywallMarkers)->toContain('reserve aux abonnes');
 });
 
+it('expose les motifs d’exclusion du genre enquête', function (): void {
+    expect($this->dictionary->genreExclusions)->toHaveKey('enquete')
+        ->and($this->dictionary->genreExclusions['enquete'])->not->toBeEmpty();
+});
+
+it('refuse un motif d’exclusion de genre invalide', function (): void {
+    new Dictionary(themes: [], genres: [], noise: [], paywallMarkers: [], genreExclusions: ['enquete' => ['(sans fin']]);
+})->throws(InvalidArgumentException::class);
+
 it('signale un fichier absent', function (): void {
     Dictionary::fromFile('/nulle/part.json');
 })->throws(InvalidArgumentException::class);

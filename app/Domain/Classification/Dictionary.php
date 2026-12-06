@@ -7,7 +7,7 @@ namespace App\Domain\Classification;
 use InvalidArgumentException;
 
 /**
- * Dictionnaire des thèmes : thèmes, genres, valeurs à ignorer et marqueurs de contenu payant viennent
+ * Dictionnaire des thèmes : thèmes, genres et leurs exclusions, valeurs à ignorer et marqueurs de contenu payant viennent
  * de data/dictionnaire.json ; les racines de mots des thèmes viennent de la base (table theme_words,
  * ADR 016), amorcée depuis le fichier.
  */
@@ -26,6 +26,7 @@ final class Dictionary
      * @param  list<string>  $paywallMarkers
      * @param  list<string>  $freeMarkers
      * @param  list<string>  $noisePatterns  expressions régulières, comparées à la valeur normalisée
+     * @param  array<string, list<string>>  $genreExclusions  genre => expressions régulières, comparées au titre normalisé
      */
     public function __construct(
         private readonly array $themes,
@@ -35,17 +36,14 @@ final class Dictionary
         public readonly array $freeMarkers = [],
         private readonly Normalizer $normalizer = new Normalizer,
         public readonly array $noisePatterns = [],
+        public readonly array $genreExclusions = [],
     ) {
         foreach ($noisePatterns as $pattern) {
-            // Un motif invalide est une erreur du fichier : on s'arrête net plutôt que d'ignorer le motif.
-            set_error_handler(static fn (): bool => true);
-            try {
-                $valid = preg_match(self::pattern($pattern), '') !== false;
-            } finally {
-                restore_error_handler();
-            }
-            if (! $valid) {
-                throw new InvalidArgumentException("Motif de bruit invalide dans le dictionnaire : {$pattern}");
+            self::assertValidPattern($pattern, 'Motif de bruit invalide dans le dictionnaire');
+        }
+        foreach ($genreExclusions as $genre => $patterns) {
+            foreach ($patterns as $pattern) {
+                self::assertValidPattern($pattern, "Motif d'exclusion du genre {$genre} invalide dans le dictionnaire");
             }
         }
         foreach ($themes as $theme) {
@@ -65,7 +63,7 @@ final class Dictionary
             throw new InvalidArgumentException("Dictionnaire introuvable : {$path}");
         }
 
-        /** @var array{themes: list<array{slug: string, label: string, mots: list<string>}>, genres?: array<string, list<string>>, bruit?: list<string>, bruit_motifs?: list<string>, payant?: list<string>, libre?: list<string>} $data */
+        /** @var array{themes: list<array{slug: string, label: string, mots: list<string>}>, genres?: array<string, list<string>>, genres_exclusions?: array<string, list<string>>, bruit?: list<string>, bruit_motifs?: list<string>, payant?: list<string>, libre?: list<string>} $data */
         $data = json_decode($json, true, flags: JSON_THROW_ON_ERROR);
 
         $themes = $data['themes'];
@@ -77,7 +75,21 @@ final class Dictionary
             }
         }
 
-        return new self($themes, $data['genres'] ?? [], $data['bruit'] ?? [], $data['payant'] ?? [], $data['libre'] ?? [], noisePatterns: $data['bruit_motifs'] ?? []);
+        return new self($themes, $data['genres'] ?? [], $data['bruit'] ?? [], $data['payant'] ?? [], $data['libre'] ?? [], noisePatterns: $data['bruit_motifs'] ?? [], genreExclusions: $data['genres_exclusions'] ?? []);
+    }
+
+    /** Un motif invalide est une erreur du fichier : on s'arrête net plutôt que d'ignorer le motif. */
+    private static function assertValidPattern(string $pattern, string $message): void
+    {
+        set_error_handler(static fn (): bool => true);
+        try {
+            $valid = preg_match(self::pattern($pattern), '') !== false;
+        } finally {
+            restore_error_handler();
+        }
+        if (! $valid) {
+            throw new InvalidArgumentException("{$message} : {$pattern}");
+        }
     }
 
     /** Un motif du fichier, prêt pour preg_match (délimiteurs, Unicode). */

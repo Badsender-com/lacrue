@@ -150,6 +150,35 @@ describe('Article complet', function (): void {
             ->and($this->normalizer->normalize(item())->format)->toBe(ContentFormat::Article);
     });
 
+    it('ne prend pas pour une vidéo un article de flux d’articles auquel une vidéo est jointe', function (): void {
+        // Vert : la vidéo d'appel aux dons jointe en enclosure video/mp4 à un article, extrait court.
+        $mp4 = [new Enclosure('https://r2.vert.eco/2026/11/campagne.mp4', 'video/mp4')];
+        $article = item(['link' => 'https://vert.eco/vert-vous-parle/vert-se-plie-en-quatre/', 'summary' => '<p>Vert se plie en quatre pour mettre l’écologie à la une, avec vous.</p>', 'enclosures' => $mp4]);
+
+        expect($this->normalizer->normalize($article)->format)->toBe(ContentFormat::Article)
+            ->and($this->normalizer->normalize($article, feedFormat: ContentFormat::Article)->format)->toBe(ContentFormat::Article)
+            ->and($this->normalizer->normalize($article, feedFormat: ContentFormat::Magazine)->format)->toBe(ContentFormat::Magazine);
+    });
+
+    it('garde la vidéo jointe sans texte, vers une plateforme vidéo, ou dans un flux vidéo ou podcast', function (): void {
+        $mp4 = [new Enclosure('https://m.example/v.mp4', 'video/mp4')];
+        $withText = ['summary' => 'Un vrai texte qui présente la vidéo.', 'enclosures' => $mp4];
+
+        expect($this->normalizer->normalize(item(['enclosures' => $mp4]))->format)->toBe(ContentFormat::Video)
+            ->and($this->normalizer->normalize(item($withText), feedFormat: ContentFormat::Video)->format)->toBe(ContentFormat::Video)
+            ->and($this->normalizer->normalize(item($withText), feedFormat: ContentFormat::Podcast)->format)->toBe(ContentFormat::Video)
+            ->and($this->normalizer->normalize(item(['link' => 'https://www.youtube.com/watch?v=abc', ...$withText]))->format)->toBe(ContentFormat::Video);
+    });
+
+    it('garde un son joint comme podcast, même avec du texte et une vidéo jointe', function (): void {
+        $item = item([
+            'summary' => 'Le nouvel épisode, avec sa présentation.',
+            'enclosures' => [new Enclosure('https://m.example/v.mp4', 'video/mp4'), new Enclosure('https://m.example/e.mp3', 'audio/mpeg')],
+        ]);
+
+        expect($this->normalizer->normalize($item)->format)->toBe(ContentFormat::Podcast);
+    });
+
     it('prend l’adresse nettoyée comme guid quand le flux n’en donne pas', function (): void {
         $link = 'https://m.example/a?utm_source=rss';
 

@@ -39,15 +39,12 @@ final class Classifier
 
     public const WEIGHT_CATEGORY = 3;
 
-    private const PODCAST_WORDS = ['podcast', 'podcasts', 'emission', 'emissions', 'radio', 'balado', 'baladodiffusion'];
-
-    private const VIDEO_WORDS = ['video', 'videos', 'documentaire video', 'web tv', 'webtv'];
-
     public function __construct(
         private readonly DictionaryMatcher $matcher,
         private readonly PlaceMatcher $places,
         private readonly Normalizer $normalizer = new Normalizer,
         private readonly UrlSections $urlSections = new UrlSections,
+        private readonly FormatWords $formatWords = new FormatWords,
     ) {}
 
     public function classify(ArticleInput $input): Classification
@@ -74,9 +71,8 @@ final class Classifier
             }
         }
 
-        // L'adresse entière sert au genre et au format ; pour les thèmes, seul son dernier
-        // segment est lu comme des mots : les rubriques passent par les correspondances.
-        $path = $this->matcher->pathText($input->url);
+        // Pour les thèmes, seul le dernier segment de l'adresse est lu comme des mots : les
+        // rubriques passent par les correspondances. Elles servent en revanche au genre et au format.
         $roots = [];
         foreach ([$input->title, $this->urlSections->slug($input->url)] as $text) {
             foreach ($this->matcher->themes($text) as $theme => $found) {
@@ -106,14 +102,14 @@ final class Classifier
             }
         }
 
-        $signals = implode(' ', [$input->title, $path, ...$useful]);
+        $sections = $this->urlSections->sections($input->url);
 
         return new Classification(
             themes: $this->deduplicate($themes),
             regions: array_values(array_unique($regions)),
-            isInvestigation: $this->matcher->hasGenre('enquete', $signals),
+            isInvestigation: $this->matcher->hasGenre('enquete', $input->title.' '.$this->urlSections->slug($input->url), [...$useful, ...$sections]),
             paywalled: $this->paywalled($input->mediaPaywall, implode(' ', [$input->title, ...$input->categories]), $input->categories),
-            format: $this->format($input->format, implode(' ', [$path, ...$input->categories])), // « Podcast » est du bruit pour les thèmes, pas pour le format
+            format: $this->format($input->format, implode(' ', [...$sections, ...$input->categories])), // « Podcast » est du bruit pour les thèmes, pas pour le format
             proposedMappings: array_values($proposed),
         );
     }
@@ -183,25 +179,17 @@ final class Classifier
         };
     }
 
-    /** Le fichier joint décide (collecte) ; à défaut, les catégories et l'adresse. */
+    /**
+     * Le fichier joint décide (collecte) ; à défaut, les catégories et les rubriques de l'adresse
+     * (« /podcasts/ », « /emissions/ »). Le dernier segment de l'adresse porte le titre : il n'est
+     * pas lu, pour qu'« …-emissions-de-co2 » ne devienne pas un podcast.
+     */
     private function format(ContentFormat $current, string $signals): ContentFormat
     {
         if ($current !== ContentFormat::Article) {
             return $current;
         }
 
-        $words = ' '.$this->normalizer->normalize($signals).' ';
-        foreach (self::PODCAST_WORDS as $word) {
-            if (str_contains($words, " {$word} ")) {
-                return ContentFormat::Podcast;
-            }
-        }
-        foreach (self::VIDEO_WORDS as $word) {
-            if (str_contains($words, " {$word} ")) {
-                return ContentFormat::Video;
-            }
-        }
-
-        return $current;
+        return $this->formatWords->format($signals) ?? $current;
     }
 }

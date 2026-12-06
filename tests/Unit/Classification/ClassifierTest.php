@@ -197,6 +197,31 @@ it('détecte une enquête par le titre, les catégories ou l’adresse', functio
     'rien' => [[], false],
 ]);
 
+it('ne prend pas une enquête judiciaire ou citée pour une enquête du média', function (string $title): void {
+    expect($this->classifier->classify(input(['title' => $title]))->isInvestigation)->toBeFalse();
+})->with([
+    'Le parquet ouvre une enquête pour harcèlement',
+    'Un magistrat sous enquête',
+    'Mort d’un ouvrier : enquête préliminaire ouverte',
+    'L’enquête de police piétine à Grenoble',
+    'Une enquête de l’IGPN après la manifestation',
+    'Pesticides : selon une enquête de Reporterre, les contrôles reculent',
+    'La commission d’enquête sur l’eau rend son rapport',
+    'Les enquêteurs ont retrouvé le véhicule',
+    'Le maire visé par une enquête du PNF',
+    'Ouverture d’une enquête publique sur le contournement',
+]);
+
+it('garde l’enquête quand le média la déclare, et les reportages', function (array $overrides): void {
+    expect($this->classifier->classify(input($overrides))->isInvestigation)->toBeTrue();
+})->with([
+    'catégorie malgré un titre judiciaire' => [['title' => 'Le parquet ouvre une enquête', 'categories' => ['Enquête']]],
+    'rubrique de l’adresse malgré un titre judiciaire' => [['title' => 'Un magistrat sous enquête', 'url' => 'https://m.example/enquetes/un-magistrat-sous-enquete']],
+    'enquête du média' => [['title' => 'Notre enquête sur les pesticides dans l’Aisne']],
+    'reportage' => [['title' => 'Reportage : à Bure, la vie sous surveillance']],
+    'documentaire' => [['title' => 'Un documentaire sur les mineurs de Lorraine']],
+]);
+
 it('déduit le statut payant du média, puis des marqueurs', function (?PaywallStatus $status, array $categories, Paywalled $expected): void {
     expect($this->classifier->classify(input(['mediaPaywall' => $status, 'categories' => $categories]))->paywalled)->toBe($expected);
 })->with([
@@ -213,6 +238,17 @@ it('déduit le format des catégories et de l’adresse, sans écraser celui du 
         ->and($this->classifier->classify(input(['format' => ContentFormat::Video, 'categories' => ['Podcast']]))->format)->toBe(ContentFormat::Video)
         ->and($this->classifier->classify(input())->format)->toBe(ContentFormat::Article);
 });
+
+it('ne lit pas les mots de format dans le titre de l’adresse, seulement dans ses rubriques', function (string $url, ContentFormat $expected): void {
+    expect($this->classifier->classify(input(['url' => $url]))->format)->toBe($expected);
+})->with([
+    'émissions de CO2 dans le titre' => ['https://m.example/climat/les-emissions-de-co2-repartent', ContentFormat::Article],
+    'adresse en anglais' => ['https://m.example/en/master-of-fire-travel-emissions-scoring', ContentFormat::Article],
+    'vidéo dans le titre' => ['https://m.example/2026/11/la-video-qui-accuse/', ContentFormat::Article],
+    'rubrique podcasts' => ['https://m.example/podcasts/mon-episode', ContentFormat::Podcast],
+    'rubrique émissions' => ['https://m.example/emissions/le-titre', ContentFormat::Podcast],
+    'rubrique vidéos' => ['https://m.example/videos/le-debat', ContentFormat::Video],
+]);
 
 it('donne le même résultat pour la même entrée', function (): void {
     $input = input(['title' => 'Grève à Rennes', 'categories' => ['Climat']]);
