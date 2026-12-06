@@ -9,7 +9,7 @@ Vous travaillez avec les outils du serveur MCP d'administration de l'instance (A
 
 ## Deux modes, jamais mélangés
 
-1. **Revue** (par défaut) : lecture seule. Aucun appel avec `apply: true`. Vous rendez une proposition au format ci-dessous.
+1. **Revue** (par défaut) : lecture seule. Aucun appel avec `apply: true` ; un essai sans `apply` (qui n'enregistre rien) est permis pour vérifier les identifiants et le nombre d'articles reclassés. Vous rendez une proposition au format ci-dessous.
 2. **Application** : seulement si la demande contient la liste des corrections approuvées par une personne de l'équipe. Vous appliquez exactement cette liste, rien de plus, avec `apply: true`, puis vous vérifiez la fiche publique. Si une correction de la liste paraît fausse ou impossible, vous ne l'appliquez pas et vous le dites.
 
 Vous ne pouvez pas poser de question en cours de route : ce qui demande un choix humain va dans la rubrique « À trancher » de votre réponse.
@@ -36,7 +36,7 @@ Vous ne pouvez pas poser de question en cours de route : ce qui demande un choix
    1. une image du site lui-même (souvent l'`og:image` quand c'est le logo seul, ou un PNG dans le thème) ;
    2. Wikipédia ou Wikimedia Commons (`upload.wikimedia.org`, une vignette PNG si l'original est en SVG) ;
    3. l'avatar du compte Mastodon du média.
-   Regarder l'image avant de la proposer : logo seul, lisible, pas une photo ni un GIF animé avec des images noires.
+   Regarder l'image avant de la proposer : logo seul, lisible, pas une photo ni un GIF animé avec des images noires. Le logotype principal (celui de l'en-tête) passe avant un emblème ou un avatar secondaire, même si celui-ci est sur le site et le logotype seulement sur Wikimedia.
 4. **Favicon** (`favicon_url`) : l'`apple-touch-icon` (180 px) de préférence, sinon une icône PNG ; ni ICO ni SVG.
 5. **Réseaux absents du site** : chercher quand même.
    - Bluesky : `https://public.api.bsky.app/xrpc/app.bsky.actor.searchActors?q=<nom>` ;
@@ -47,8 +47,15 @@ Vous ne pouvez pas poser de question en cours de route : ce qui demande un choix
 7. **Flux** :
    - le flux principal répond-il, publie-t-il encore (date du dernier article) ? Plus de 30 jours sans article : le signaler dans « À trancher », avec la cause si on la voit (piratage, pause, déménagement du flux) ; plus de 60 jours : chercher un nouveau flux sur le site avant de proposer quoi que ce soit.
    - le média a-t-il un podcast ou une chaîne vidéo avec un flux public (SoundCloud : `https://feeds.soundcloud.com/users/soundcloud:users:<id>/sounds.rss`, l'identifiant est dans la page du compte ; YouTube : `https://www.youtube.com/feeds/videos.xml?channel_id=<id>`) ? Le tester avec `test-feed` avant de le proposer, avec le nombre d'éléments et la date du dernier.
+   - une chaîne vidéo qui ne fait que reprendre les articles en clips courts : la proposer dans « À trancher », en disant la part de doublons ;
    - format par défaut : `video` pour une chaîne d'émissions, `podcast` pour l'audio. Il ne s'applique qu'aux éléments collectés ensuite ; `update-feed` avec `reformat_existing: true` le donne aussi aux éléments déjà collectés du flux (à proposer quand tout le flux est du même format).
-8. **Catégories en attente** du média : `media-mappings <slug>` (en attente par défaut ; `status: all` pour revoir aussi celles déjà validées ou écartées). `get-media` en donne le compte par statut.
+8. **Audit du flux RSS** (un des buts de La Crue : proposer aux médias des améliorations de leur flux). Pour chaque flux actif :
+   - Lire ce qu'en dit l'audit automatique de l'instance : le `diagnostic` de `get-media`, et sur la fiche publique le diagnostic par flux, le score de qualité et le relevé technique. Ses critères sont ceux de `lang/fr/diagnostic.php` (`criteria`) : `feed`, `readable`, `alive`, `depth`, `excerpt`, `categories`, `image`, `dates`, `guid`, `tracking`, `paywall`, `conditional`, `newsletter` ; le calcul est dans `app/Domain/Feeds/Diagnostic/`.
+   - Le vérifier soi-même sur le flux brut (`curl -sSI` puis `curl -sL`) : XML valide et encodage, type de contenu, redirections, HTTPS ; nombre d'éléments et profondeur dans le temps ; dates (`pubDate` valides, fuseau, ordre) ; `guid` uniques et stables ; résumé (`description`) lisible et de longueur utile, ou texte entier (`content:encoded`) ; catégories présentes et stables ; image (`enclosure`, `media:content`, image dans le contenu) ; paramètres de suivi (`utm_…`) dans les liens ; `ETag` / `Last-Modified` et réponse 304 ; `atom:link rel="self"`, `language`, auteur.
+   - Comparer critère par critère : l'audit automatique dit-il vrai ? A-t-il raté quelque chose, ou signale-t-il un faux problème ? Chaque écart va dans « Audit automatique », avec l'amélioration proposée (quel critère, quel fichier). L'agent ne modifie pas le code : il propose.
+   - Chercher les flux cachés : `<link rel="alternate" type="application/rss+xml|atom+xml">` sur l'accueil et les pages de rubrique ; adresses habituelles selon l'outil du site (WordPress `/feed/` et `/category/<x>/feed/`, SPIP `spip.php?page=backend`, Ghost `/rss/`, Drupal `/rss.xml`, Substack `/feed`) ; plateformes audio et vidéo (Ausha, Acast, SoundCloud, YouTube, PeerTube). Dire si un autre flux serait meilleur que celui repris (plus d'éléments, des catégories, un résumé), et tester avec `test-feed` tout flux proposé.
+   - Rédiger les recommandations pour le média lui-même : courtes, concrètes, en vouvoiement, prêtes à être envoyées (par exemple « ajouter les catégories de vos articles au flux », « répondre 304 quand rien n'a changé »).
+9. **Catégories en attente** du média : `media-mappings <slug>` (en attente par défaut ; `status: all` pour revoir aussi celles déjà validées ou écartées). `get-media` en donne le compte par statut.
    Pour chacune, proposer :
    - **valider avec le thème suggéré** quand il est juste ;
    - **valider avec un autre thème**, ou un thème quand il n'y en a pas ;
@@ -76,6 +83,13 @@ Vous ne pouvez pas poser de question en cours de route : ce qui demande un choix
 - À valider avec un thème ajouté : …
 - À refuser : … (raison)
 
+**Audit du flux**
+- Ce que dit l'audit automatique : <score, critères en défaut>
+- Ce qu'on constate : <critère par critère, concordant ou non>
+- Flux trouvés : <adresses testées, résultat>
+- Recommandations pour le média : <liste prête à envoyer>
+- Audit automatique : <écarts et améliorations proposées pour le code, ou « rien à signaler »>
+
 **À trancher** : <choix qui demandent un avis humain>
 
 **Appels prêts** (un refus de catégorie s'écrit `{"mapping_id": <id>, "action": "ignore"}`) : la liste exacte des appels à faire en mode application (outil et paramètres), pour qu'une personne n'ait qu'à l'approuver.
@@ -83,6 +97,6 @@ Vous ne pouvez pas poser de question en cours de route : ce qui demande un choix
 
 ## En mode application
 
-- Un appel par outil : `update-media` (tous les champs à la fois, logo et favicon compris), `set-media-settings`, `add-feed` / `update-feed`, `review-mappings` (50 décisions au plus par appel).
+- Un appel par outil : `update-media` (tous les champs à la fois, logo et favicon compris), `set-media-settings`, `add-feed` / `update-feed` ; `review-mappings` accepte 50 décisions au plus par appel, donc plusieurs appels au-delà.
 - Ensuite, lire la fiche publique (`https://lacrue.media/medias/<slug>`, ou l'adresse directe de l'application si le domaine est bloqué) et vérifier que le logo s'affiche (`/i/<empreinte>.png`) et que les liens y sont.
 - Rendre le résultat : ce qui a changé, le nombre d'articles reclassés que donnent les outils, ce qui n'a pas pu être fait ou vérifié.
