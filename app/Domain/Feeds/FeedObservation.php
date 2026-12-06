@@ -30,6 +30,8 @@ final readonly class FeedObservation
         public bool $hasEtag,
         public bool $hasLastModified,
         public bool $hasLogo,
+        /** Mots-clés collés dans une seule balise, séparés par des virgules. */
+        public bool $packedKeywords = false,
     ) {}
 
     /** @return array<string, int|bool> */
@@ -48,7 +50,7 @@ final readonly class FeedObservation
             $int('items'), $int('emptyExcerpts'), $int('fullTexts'), $int('withCategories'), $int('distinctCategories'),
             $int('withImage'), $int('withGuid'), $int('trackingLinks'), $int('missingDates'), $int('futureDates'),
             $int('outOfOrder'), $int('largestSameDate'), $int('paywallMarked'), $int('freeMarked'), $int('audio'), $int('video'),
-            $bool('hasEtag'), $bool('hasLastModified'), $bool('hasLogo'),
+            $bool('hasEtag'), $bool('hasLastModified'), $bool('hasLogo'), $bool('packedKeywords'),
         );
     }
 }

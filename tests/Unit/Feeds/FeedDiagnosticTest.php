@@ -48,7 +48,7 @@ it('reprend un flux sain sans rien à améliorer', function (): void {
     expect($result->status)->toBe(DiagnosticStatus::Included)
         ->and($result->mainReason)->toBeNull()
         ->and($result->issues())->toBe([])
-        ->and(collect($result->criteria)->pluck('key')->all())->toBe(['readable', 'alive', 'depth', 'excerpt', 'categories', 'image', 'dates', 'guid', 'tracking', 'paywall', 'conditional', 'newsletter']);
+        ->and(collect($result->criteria)->pluck('key')->all())->toBe(['readable', 'alive', 'depth', 'excerpt', 'categories', 'investigation', 'image', 'dates', 'guid', 'tracking', 'paywall', 'conditional', 'newsletter']);
 });
 
 it('ne reprend pas un média sans flux', function (): void {
@@ -206,4 +206,36 @@ describe('flux fabriqué par une plateforme', function (): void {
         ['https://basta.media/spip.php?page=backend', null],
         ['https://notyoutube.com/feed', null],
     ]);
+});
+
+describe('points à savoir sur ce que le flux permet de personnaliser', function (): void {
+    it('signale les mots-clés collés, sans toucher au score', function (): void {
+        $plain = (new FeedDiagnostic)->diagnose(diagnosticInput());
+        $packed = (new FeedDiagnostic)->diagnose(diagnosticInput(['observation' => observation(['packedKeywords' => true])]));
+
+        expect(collect($plain->criteria)->firstWhere('key', 'keywords'))->toBeNull()
+            ->and(outcome(['observation' => observation(['packedKeywords' => true])], 'keywords'))->toBe([DiagnosticLevel::Info, 'packed'])
+            ->and((new QualityScore)->score($packed))->toBe((new QualityScore)->score($plain))
+            ->and($packed->status)->toBe(DiagnosticStatus::Included);
+    });
+
+    it('garde l’indice de mots-clés collés d’une lecture à l’autre', function (): void {
+        $observation = observation(['packedKeywords' => true]);
+
+        expect(FeedObservation::fromArray($observation->toArray())->packedKeywords)->toBeTrue()
+            ->and(observation()->packedKeywords)->toBeFalse();
+    });
+
+    it('dit si des enquêtes sont reconnues dans les articles récents', function (): void {
+        expect(outcome(['investigationsLast30Days' => 4], 'investigation'))->toBe([DiagnosticLevel::Good, 'ok'])
+            ->and(outcome(['investigationsLast30Days' => 0], 'investigation'))->toBe([DiagnosticLevel::Info, 'none']);
+    });
+
+    it('ne parle pas d’enquêtes sans article récent, et n’en tient pas compte dans le score', function (): void {
+        $none = (new FeedDiagnostic)->diagnose(diagnosticInput(['investigationsLast30Days' => 0]));
+        $some = (new FeedDiagnostic)->diagnose(diagnosticInput(['investigationsLast30Days' => 3]));
+
+        expect(collect((new FeedDiagnostic)->diagnose(diagnosticInput(['articlesLast30Days' => 0]))->criteria)->firstWhere('key', 'investigation'))->toBeNull()
+            ->and((new QualityScore)->score($none))->toBe((new QualityScore)->score($some));
+    });
 });

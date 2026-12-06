@@ -55,6 +55,8 @@ final class FeedDiagnostic
             $obs === null ? $this->notObserved('depth') : $this->depth($obs),
             $obs === null ? $this->notObserved('excerpt') : $this->excerpt($obs),
             $obs === null ? $this->notObserved('categories') : $this->categories($obs, $in),
+            ...($obs === null ? [] : $this->keywords($obs)),
+            ...$this->investigation($in),
             $obs === null ? $this->notObserved('image') : $this->image($obs),
             $obs === null ? $this->notObserved('dates') : $this->dates($obs),
             $obs === null ? $this->notObserved('guid') : $this->guid($obs),
@@ -225,6 +227,35 @@ final class FeedDiagnostic
             ($in->categoryReviewedShare ?? 0) < 50 => new Criterion('categories', DiagnosticLevel::Info, 'pending_review', $params),
             default => new Criterion('categories', DiagnosticLevel::Improve, 'unmatched', $params),
         };
+    }
+
+    /**
+     * Mots-clés collés dans une seule balise (« A la Une, Gauche(s), Parti socialiste ») : nous les
+     * découpons, mais une virgule dans un vrai mot-clé serait coupée aussi. À savoir, sans note.
+     *
+     * @return list<Criterion>
+     */
+    private function keywords(FeedObservation $obs): array
+    {
+        return $obs->packedKeywords ? [new Criterion('keywords', DiagnosticLevel::Info, 'packed')] : [];
+    }
+
+    /**
+     * Le filtre « enquêtes seulement » des lecteurs ne trouve que ce que le flux signale. Sans
+     * article récent, rien à dire. Un choix éditorial, pas un défaut : à savoir, sans note.
+     *
+     * @return list<Criterion>
+     */
+    private function investigation(DiagnosticInput $in): array
+    {
+        if ($in->articlesLast30Days === 0) {
+            return [];
+        }
+        $params = ['count' => $in->investigationsLast30Days, 'items' => $in->articlesLast30Days];
+
+        return [$in->investigationsLast30Days > 0
+            ? new Criterion('investigation', DiagnosticLevel::Good, 'ok', $params)
+            : new Criterion('investigation', DiagnosticLevel::Info, 'none', $params)];
     }
 
     private function image(FeedObservation $obs): Criterion

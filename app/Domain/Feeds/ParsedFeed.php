@@ -13,5 +13,7 @@ final readonly class ParsedFeed
         public ?string $link,
         public ?string $logoUrl,
         public array $items,
+        /** Mots-clés collés dans une seule dc:subject, découpés à la lecture (PackedKeywords). */
+        public bool $packedKeywords = false,
     ) {}
 }

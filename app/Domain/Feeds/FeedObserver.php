@@ -83,6 +83,7 @@ final class FeedObserver
             hasEtag: $fetch !== null && ($fetch->etag ?? '') !== '',
             hasLastModified: $fetch !== null && ($fetch->lastModified ?? '') !== '',
             hasLogo: $feed->logoUrl !== null,
+            packedKeywords: $feed->packedKeywords,
         );
     }
 }

@@ -295,7 +295,10 @@ describe('Mots-clés collés dans dc:subject', function (): void {
             <item><title>Un</title><link>https://journal.example/1</link><dc:subject>Genre, immigration</dc:subject></item>
             XML);
 
-        expect((new FeedParser)->parse($xml)->items[0]->categories)->toBe(['Genre', 'immigration']);
+        $parsed = (new FeedParser)->parse($xml);
+
+        expect($parsed->items[0]->categories)->toBe(['Genre', 'immigration'])
+            ->and($parsed->packedKeywords)->toBeTrue();
     });
 
     it('ne découpe pas les mots-clés d’un flux qui met un mot-clé par balise (SPIP)', function () use ($feed): void {
@@ -307,7 +310,8 @@ describe('Mots-clés collés dans dc:subject', function (): void {
 
         $items = (new FeedParser)->parse($xml)->items;
 
-        expect($items[0]->categories)->toBe(['Orthophonie, orthophoniste'])
+        expect((new FeedParser)->parse($xml)->packedKeywords)->toBeFalse()
+            ->and($items[0]->categories)->toBe(['Orthophonie, orthophoniste'])
             ->and($items[1]->categories)->toBe(['Psychiatrie, santé mentale, psychiatrie de secteur', 'Folie, fou']);
     });
 

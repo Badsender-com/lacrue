@@ -66,6 +66,7 @@ final class FeedParser
             link: $this->text($pie->get_link()),
             logoUrl: $this->text($pie->get_image_url()),
             items: $items,
+            packedKeywords: $packedSubjects,
         );
     }
 

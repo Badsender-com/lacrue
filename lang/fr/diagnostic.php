@@ -246,6 +246,23 @@ return [
             ],
         ],
 
+        'keywords' => [
+            'label' => 'Mots-clés',
+            'packed' => [
+                'text' => 'Vos mots-clés arrivent tous dans une seule balise, séparés par des virgules. Nous les lisons un par un, mais un mot-clé qui contient lui-même une virgule serait coupé en deux.',
+                'advice' => 'Mettez chaque mot-clé dans sa propre balise (« category » ou « dc:subject ») : c’est ce que font la plupart des outils de publication.',
+            ],
+        ],
+
+        'investigation' => [
+            'label' => 'Enquêtes et reportages',
+            'ok' => ['text' => ':count articles sur :items de ces 30 jours sont reconnus comme enquêtes ou reportages : les lecteurs qui ne veulent que des enquêtes les reçoivent.', 'advice' => ''],
+            'none' => [
+                'text' => 'Aucun de vos :items articles de ces 30 jours n’est reconnu comme enquête ou reportage. Les lecteurs qui ne veulent que des enquêtes ne reçoivent donc pas vos articles.',
+                'advice' => 'Si vous publiez des enquêtes ou des reportages, donnez-leur une rubrique ou une catégorie qui le dit (« Enquête », « Reportage ») : c’est ce que nous lisons en premier.',
+            ],
+        ],
+
         'newsletter' => [
             'label' => 'Infolettre',
             'ok' => ['text' => 'Sous chacun de vos articles, la lettre propose de s’abonner à votre infolettre.', 'advice' => ''],

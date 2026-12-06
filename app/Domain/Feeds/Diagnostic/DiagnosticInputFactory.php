@@ -17,7 +17,7 @@ use Illuminate\Support\Facades\DB;
 /** Prépare l'entrée du diagnostic d'un média à partir de la base (état du flux, articles récents). */
 final class DiagnosticInputFactory
 {
-    /** @var array<int, array{articles: int, by_category: int, with_category: int, stable: int, reviewed: int}>|null */
+    /** @var array<int, array{articles: int, by_category: int, with_category: int, stable: int, reviewed: int, investigations: int}>|null */
     private ?array $recent = null;
 
     /**
@@ -28,7 +28,7 @@ final class DiagnosticInputFactory
     public function forFeed(Media $media, ?Feed $feed, ?CarbonImmutable $now = null): DiagnosticInput
     {
         $now ??= CarbonImmutable::now();
-        $none = ['articles' => 0, 'by_category' => 0, 'with_category' => 0, 'stable' => 0, 'reviewed' => 0];
+        $none = ['articles' => 0, 'by_category' => 0, 'with_category' => 0, 'stable' => 0, 'reviewed' => 0, 'investigations' => 0];
         $recent = $feed === null ? $none : ($this->recent($now)[$feed->id] ?? $none);
 
         return new DiagnosticInput(
@@ -51,6 +51,7 @@ final class DiagnosticInputFactory
             categoryStableShare: $recent['with_category'] === 0 ? null : (int) round(100 * $recent['stable'] / $recent['with_category']),
             categoryReviewedShare: $recent['stable'] === 0 ? null : (int) round(100 * $recent['reviewed'] / $recent['stable']),
             platform: FeedPlatform::name($feed?->url),
+            investigationsLast30Days: $recent['investigations'],
         );
     }
 
@@ -60,7 +61,7 @@ final class DiagnosticInputFactory
      * stable dont aucune catégorie stable n'attend plus de relecture.
      * Calculé une fois pour tous les flux.
      *
-     * @return array<int, array{articles: int, by_category: int, with_category: int, stable: int, reviewed: int}>
+     * @return array<int, array{articles: int, by_category: int, with_category: int, stable: int, reviewed: int, investigations: int}>
      */
     private function recent(CarbonImmutable $now): array
     {
@@ -78,6 +79,7 @@ final class DiagnosticInputFactory
             ->whereColumn('article_categories.article_id', 'articles.id');
 
         $articles = $recent()->pluck('n', 'feed_id');
+        $investigations = $recent()->where('is_investigation', true)->pluck('n', 'feed_id');
         $byCategory = $recent()
             ->whereExists(fn ($q) => $q->from('article_themes')->whereColumn('article_themes.article_id', 'articles.id')->where('source', ThemeSource::Category->value))
             ->pluck('n', 'feed_id');
@@ -102,6 +104,7 @@ final class DiagnosticInputFactory
                 'with_category' => (int) ($withCategory[$feedId] ?? 0),
                 'stable' => (int) ($stable[$feedId] ?? 0),
                 'reviewed' => (int) ($stable[$feedId] ?? 0) - (int) ($pending[$feedId] ?? 0),
+                'investigations' => (int) ($investigations[$feedId] ?? 0),
             ];
         }
 

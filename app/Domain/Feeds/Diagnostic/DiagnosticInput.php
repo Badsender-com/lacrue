@@ -35,5 +35,7 @@ final readonly class DiagnosticInput
         public ?int $categoryReviewedShare = null,
         /** Plateforme qui fabrique le flux (YouTube, SoundCloud…), null pour un flux du média. */
         public ?string $platform = null,
+        /** Articles des 30 derniers jours reconnus comme enquêtes ou reportages. */
+        public int $investigationsLast30Days = 0,
     ) {}
 }
