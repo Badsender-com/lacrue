@@ -25,6 +25,9 @@ use App\Enums\ThemeSource;
  * 4. Si ni catégorie ni mot ne donne de thème : thème par défaut du média.
  * Lieux, à part (rubriques locales) : la région d'un média local, et les régions citées.
  * Puis : genre enquête, format, contenu payant.
+ * Enfin, ce qui tient un article hors des lettres (ADR 027) : un marqueur de contenu sponsorisé
+ * dans le titre ou les catégories (liste « sponsorise » du dictionnaire), ou une catégorie que
+ * l'équipe a mise hors sélection (les appels aux dons d'un média, par exemple).
  *
  * C'est la composition qui place l'article dans une seule rubrique.
  */
@@ -51,9 +54,14 @@ final class Classifier
     {
         $byCategory = [];
         $proposed = [];
+        $inExcludedCategory = false;
 
         $useful = [];
         foreach ($input->categories as $value) {
+            // Avant le bruit : une catégorie hors sélection l'est même si elle ne range rien.
+            if (isset($input->excludedMappings[$this->normalizer->normalize($value)])) {
+                $inExcludedCategory = true;
+            }
             if ($this->matcher->isNoise($value)) {
                 continue;
             }
@@ -111,6 +119,8 @@ final class Classifier
             paywalled: $this->paywalled($input->mediaPaywall, implode(' ', [$input->title, ...$input->categories]), $input->categories),
             format: $this->format($input->format, implode(' ', [...$sections, ...$input->categories])), // « Podcast » est du bruit pour les thèmes, pas pour le format
             proposedMappings: array_values($proposed),
+            isSponsored: $this->matcher->hasSponsoredMarker(implode(' ', [$input->title, ...$input->categories])),
+            inExcludedCategory: $inExcludedCategory,
         );
     }
 

@@ -56,6 +56,7 @@ final class FeedDiagnostic
             $obs === null ? $this->notObserved('excerpt') : $this->excerpt($obs),
             $obs === null ? $this->notObserved('categories') : $this->categories($obs, $in),
             ...($obs === null ? [] : $this->keywords($obs)),
+            ...($obs === null ? [] : $this->outOfSelection($obs)),
             ...$this->investigation($in),
             $obs === null ? $this->notObserved('image') : $this->image($obs),
             $obs === null ? $this->notObserved('dates') : $this->dates($obs),
@@ -256,6 +257,26 @@ final class FeedDiagnostic
         return [$in->investigationsLast30Days > 0
             ? new Criterion('investigation', DiagnosticLevel::Good, 'ok', $params)
             : new Criterion('investigation', DiagnosticLevel::Info, 'none', $params)];
+    }
+
+    /**
+     * Ce que la règle de l'instance laisse hors des lettres, pour tous les lecteurs : articles dans une
+     * autre langue, contenus signalés comme sponsorisés. Dit au média, sans note.
+     *
+     * @return list<Criterion>
+     */
+    private function outOfSelection(FeedObservation $obs): array
+    {
+        $params = ['items' => $obs->items];
+        $criteria = [];
+        if ($obs->otherLanguage > 0) {
+            $criteria[] = new Criterion('language', DiagnosticLevel::Info, 'other', $params + ['count' => $obs->otherLanguage]);
+        }
+        if ($obs->sponsored > 0) {
+            $criteria[] = new Criterion('sponsored', DiagnosticLevel::Info, 'marked', $params + ['count' => $obs->sponsored]);
+        }
+
+        return $criteria;
     }
 
     private function image(FeedObservation $obs): Criterion

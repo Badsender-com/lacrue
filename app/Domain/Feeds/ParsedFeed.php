@@ -13,6 +13,8 @@ final readonly class ParsedFeed
         public ?string $link,
         public ?string $logoUrl,
         public array $items,
+        /** Langue déclarée par le flux (`language`, `dc:language`, xml:lang du flux), telle que lue (ADR 026). */
+        public ?string $language = null,
         /** Mots-clés collés dans une seule dc:subject, découpés à la lecture (PackedKeywords). */
         public bool $packedKeywords = false,
     ) {}

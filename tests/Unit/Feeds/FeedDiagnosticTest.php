@@ -239,3 +239,16 @@ describe('points à savoir sur ce que le flux permet de personnaliser', function
             ->and((new QualityScore)->score($none))->toBe((new QualityScore)->score($some));
     });
 });
+
+describe('ce que la règle de l’instance laisse hors des lettres', function (): void {
+    it('le dit au média, sans toucher au score', function (): void {
+        $plain = (new FeedDiagnostic)->diagnose(diagnosticInput());
+        $out = (new FeedDiagnostic)->diagnose(diagnosticInput(['observation' => observation(['otherLanguage' => 5, 'sponsored' => 1])]));
+
+        expect(outcome(['observation' => observation(['otherLanguage' => 5])], 'language'))->toBe([DiagnosticLevel::Info, 'other'])
+            ->and(outcome(['observation' => observation(['sponsored' => 1])], 'sponsored'))->toBe([DiagnosticLevel::Info, 'marked'])
+            ->and(collect($plain->criteria)->whereIn('key', ['language', 'sponsored'])->all())->toBe([])
+            ->and((new QualityScore)->score($out))->toBe((new QualityScore)->score($plain))
+            ->and($out->status)->toBe(DiagnosticStatus::Included);
+    });
+});

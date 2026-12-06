@@ -28,6 +28,7 @@ use Illuminate\Support\Carbon;
  * @property Carbon|null $last_published_at
  * @property array<string, int|bool>|null $observation
  * @property Carbon|null $observed_at
+ * @property list<string>|null $excluded_paths débuts de chemin non collectés (ADR 028)
  */
 class Feed extends Model
 {
@@ -52,6 +53,7 @@ class Feed extends Model
             'last_published_at' => 'datetime',
             'observation' => 'array',
             'observed_at' => 'datetime',
+            'excluded_paths' => 'array',
         ];
     }
 

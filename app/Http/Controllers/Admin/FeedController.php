@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Admin;
 
+use App\Domain\Feeds\ExcludedPaths;
 use App\Domain\Feeds\FeedEditor;
 use App\Domain\Feeds\FeedTester;
 use App\Enums\ContentFormat;
@@ -14,18 +15,26 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 
-/** Flux d'un média dans l'administration : en ajouter un (podcast, vidéo…), en changer l'adresse, le format ou l'état. */
+/**
+ * Flux d'un média dans l'administration : en ajouter un (podcast, vidéo…), en changer l'adresse, le format,
+ * les débuts de chemin à ne pas collecter (ADR 028) ou l'état.
+ */
 final class FeedController extends Controller
 {
+    /** Longueur de la saisie des débuts de chemin : de quoi écrire la liste entière (ExcludedPaths la borne ensuite). */
+    private const EXCLUDED_PATHS_MAX = (ExcludedPaths::MAX_LENGTH + 1) * ExcludedPaths::MAX_PATHS;
+
     public function store(Request $request, Media $media, FeedEditor $editor, FeedTester $tester): RedirectResponse
     {
         $data = $request->validate([
             'url' => ['required', 'string', 'max:2048'],
             'default_format' => ['nullable', Rule::enum(ContentFormat::class)],
+            'excluded_paths' => ['nullable', 'string', 'max:'.self::EXCLUDED_PATHS_MAX],
         ]);
 
+        $excluded = FeedEditor::excludedPaths($data['excluded_paths'] ?? null); // vérifié avant de tester le flux
         $test = $tester->test($data['url']);
-        $feed = $editor->add($media, $data['url'], ContentFormat::tryFrom((string) ($data['default_format'] ?? '')));
+        $feed = $editor->add($media, $data['url'], ContentFormat::tryFrom((string) ($data['default_format'] ?? '')), excludedPaths: $excluded->paths);
         $message = $test['ok']
             ? "{$media->name} : flux ajouté ({$test['items']} articles lus)."
             : "{$media->name} : flux ajouté, mais illisible pour l’instant : {$test['error']}";
@@ -38,12 +47,14 @@ final class FeedController extends Controller
         $data = $request->validate([
             'url' => ['required', 'string', 'max:2048'],
             'default_format' => ['nullable', Rule::enum(ContentFormat::class)],
+            'excluded_paths' => ['nullable', 'string', 'max:'.self::EXCLUDED_PATHS_MAX],
         ]);
 
         $editor->update($feed, [
             'url' => $data['url'],
             'default_format' => ContentFormat::tryFrom((string) ($data['default_format'] ?? '')),
             'is_active' => $request->boolean('is_active'),
+            'excluded_paths' => $data['excluded_paths'] ?? null,
         ]);
 
         return redirect()->to(url()->previous().'#media-'.$feed->media_id)->with('status', 'Flux enregistré.');

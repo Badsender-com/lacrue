@@ -30,6 +30,9 @@ final class DictionaryMatcher
     /** @var list<list<string>> */
     private array $paywallRoots = [];
 
+    /** @var list<list<string>> marqueurs de contenu sponsorisé (ADR 027) */
+    private array $sponsoredRoots = [];
+
     /** @var array<string, true> marqueurs d'accès libre, normalisés, comparés à la catégorie entière */
     private array $freeMarkers = [];
 
@@ -51,6 +54,7 @@ final class DictionaryMatcher
             $this->genreExclusions[$genre] = array_map(Dictionary::pattern(...), $patterns);
         }
         $this->paywallRoots = $this->split($dictionary->paywallMarkers);
+        $this->sponsoredRoots = $this->split($dictionary->sponsoredMarkers);
         foreach ($dictionary->freeMarkers as $marker) {
             $this->freeMarkers[$this->normalizer->normalize($marker)] = true;
         }
@@ -150,6 +154,12 @@ final class DictionaryMatcher
         }
 
         return false;
+    }
+
+    /** Le texte (catégories et titre) dit-il que l'article est sponsorisé ou de la publicité (ADR 027) ? */
+    public function hasSponsoredMarker(string $text): bool
+    {
+        return $this->matchingRoots($this->sponsoredRoots, $this->words($text)) !== [];
     }
 
     /**

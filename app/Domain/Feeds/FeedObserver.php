@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Domain\Feeds;
 
 use App\Domain\Classification\DictionaryMatcher;
+use App\Domain\Selection\InstanceRules;
 use App\Enums\ContentFormat;
 use DateTimeImmutable;
 
@@ -17,11 +18,14 @@ final class FeedObserver
     public function __construct(
         private readonly ArticleNormalizer $normalizer,
         private readonly DictionaryMatcher $matcher,
+        private readonly ArticleLanguage $language = new ArticleLanguage,
+        private readonly ?InstanceRules $rules = null,
     ) {}
 
     public function observe(ParsedFeed $feed, ?FetchResult $fetch, DateTimeImmutable $now): FeedObservation
     {
-        $stats = array_fill_keys(['emptyExcerpts', 'fullTexts', 'withCategories', 'withImage', 'withGuid', 'trackingLinks', 'missingDates', 'futureDates', 'outOfOrder', 'paywallMarked', 'freeMarked', 'audio', 'video'], 0);
+        $stats = array_fill_keys(['emptyExcerpts', 'fullTexts', 'withCategories', 'withImage', 'withGuid', 'trackingLinks', 'missingDates', 'futureDates', 'outOfOrder', 'paywallMarked', 'freeMarked', 'audio', 'video', 'otherLanguage', 'sponsored'], 0);
+        $rules = $this->rules ?? InstanceRules::fromConfig();
         $categories = [];
         $dates = [];
         $previous = null;
@@ -38,6 +42,9 @@ final class FeedObserver
             $stats['trackingLinks'] += $this->normalizer->cleanUrl($item->link) !== trim(html_entity_decode($item->link, ENT_QUOTES | ENT_HTML5, 'UTF-8')) ? 1 : 0;
             $stats['paywallMarked'] += $this->matcher->hasPaywallMarker(implode(' ', $categoryValues)) ? 1 : 0;
             $stats['freeMarked'] += $this->matcher->hasFreeMarker($categoryValues) ? 1 : 0;
+            $stats['sponsored'] += $this->matcher->hasSponsoredMarker($this->normalizer->text($item->title).' '.implode(' ', $categoryValues)) ? 1 : 0;
+            // Comme à la collecte : xml:lang de l'article, puis l'adresse ; jamais la langue déclarée du flux (ADR 026).
+            $stats['otherLanguage'] += $rules->admitsLanguage($this->language->resolve($item->language, null, $item->link)) ? 0 : 1;
 
             $format = $item->formatFromEnclosures();
             $stats['audio'] += $format === ContentFormat::Podcast ? 1 : 0;
@@ -84,6 +91,8 @@ final class FeedObserver
             hasLastModified: $fetch !== null && ($fetch->lastModified ?? '') !== '',
             hasLogo: $feed->logoUrl !== null,
             packedKeywords: $feed->packedKeywords,
+            otherLanguage: $stats['otherLanguage'],
+            sponsored: $stats['sponsored'],
         );
     }
 }

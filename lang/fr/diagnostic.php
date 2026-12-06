@@ -254,6 +254,22 @@ return [
             ],
         ],
 
+        'language' => [
+            'label' => 'Langue des articles',
+            'other' => [
+                'text' => ':count articles sur :items de votre flux ne sont pas en français (d’après leur adresse ou leur balise de langue). Ils n’entrent pas dans les lettres, qui ne gardent que les articles en français.',
+                'advice' => 'Si vous publiez des traductions, un flux à part pour chaque langue permet de garder les articles en français sans mélange.',
+            ],
+        ],
+
+        'sponsored' => [
+            'label' => 'Contenus sponsorisés',
+            'marked' => [
+                'text' => ':count articles sur :items de votre flux sont signalés comme sponsorisés ou contenus de marque. Ils n’entrent pas dans les lettres, pour aucun lecteur.',
+                'advice' => '',
+            ],
+        ],
+
         'investigation' => [
             'label' => 'Enquêtes et reportages',
             'ok' => ['text' => ':count articles sur :items de ces 30 jours sont reconnus comme enquêtes ou reportages : les lecteurs qui ne veulent que des enquêtes les reçoivent.', 'advice' => ''],

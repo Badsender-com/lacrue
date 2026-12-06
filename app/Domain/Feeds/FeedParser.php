@@ -130,6 +130,7 @@ final class FeedParser
             imageUrl: $this->image($item, $enclosures, [$content, $summary]),
             enclosures: $enclosures,
             hasGuid: $this->hasGuid($item),
+            language: $this->itemLanguage($item),
         );
     }
 
@@ -209,6 +210,18 @@ final class FeedParser
         }
 
         return $values;
+    }
+
+    /**
+     * Attribut xml:lang porté par l'élément de l'article lui-même (ADR 026). Pas celui hérité du flux
+     * (SimplePie le recopie dans data['xml_lang']), ni la langue déclarée du flux : un site installé en
+     * anglais (WordPress « en-US ») qui publie en français sortirait entièrement des lettres.
+     */
+    private function itemLanguage(Item $item): ?string
+    {
+        $lang = $item->data['attribs'][SimplePie::NAMESPACE_XML]['lang'] ?? null;
+
+        return is_string($lang) ? $this->text($lang) : null;
     }
 
     /**

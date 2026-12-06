@@ -13,6 +13,7 @@
     .row > fieldset { min-width: max-content; }
     .row.decided-validate { border-left: 6px solid var(--ok); }
     .row.decided-ignore { border-left: 6px solid var(--muted); opacity: .8; }
+    .row.decided-exclude { border-left: 6px dashed var(--ink); }
     .value { font: 700 1.1rem/1.3 var(--titre); }
     .meta { font-size: .9rem; color: var(--muted); }
     .examples { margin: .25rem 0 0; padding-left: 1.1rem; font-size: .9rem; color: var(--muted); }
@@ -35,7 +36,8 @@
     <p class="muted">
         Chaque ligne relie une catégorie d’un média à un thème. Seules les correspondances validées comptent pour le classement ;
         les articles concernés sont reclassés dès l’enregistrement. Les plus fréquentes d’abord.
-        En attente : <strong>{{ $totals['proposed'] ?? 0 }}</strong> · validées : {{ $totals['validated'] ?? 0 }} · écartées : {{ $totals['rejected'] ?? 0 }}.
+        “Hors sélection” : la catégorie ne range rien et ses articles n’entrent jamais dans une lettre (appels aux dons, annonces du média, contenus de marque).
+        En attente : <strong>{{ $totals['proposed'] ?? 0 }}</strong> · validées : {{ $totals['validated'] ?? 0 }} · écartées : {{ $totals['rejected'] ?? 0 }} · hors sélection : {{ $totals['excluded'] ?? 0 }}.
     </p>
 
     @if (session('status'))
@@ -49,6 +51,14 @@
     @endif
 
     <form method="get" action="{{ route('admin.mappings') }}" class="filters">
+        <label>Statut
+            <select name="statut">
+                <option value="en-attente" @selected($statusFilter === 'en-attente')>En attente</option>
+                <option value="validees" @selected($statusFilter === 'validees')>Validées</option>
+                <option value="ecartees" @selected($statusFilter === 'ecartees')>Écartées</option>
+                <option value="hors-selection" @selected($statusFilter === 'hors-selection')>Hors sélection</option>
+            </select>
+        </label>
         <label>Média
             <select name="media">
                 <option value="">Tous les médias</option>
@@ -108,6 +118,7 @@
                             <label class="choice"><input type="radio" name="decisions[{{ $mapping->id }}][action]" value="keep" @checked($action === 'keep') data-action>Laisser</label>
                             <label class="choice"><input type="radio" name="decisions[{{ $mapping->id }}][action]" value="validate" @checked($action === 'validate') data-action>Valider</label>
                             <label class="choice"><input type="radio" name="decisions[{{ $mapping->id }}][action]" value="ignore" @checked($action === 'ignore') data-action>Écarter</label>
+                            <label class="choice"><input type="radio" name="decisions[{{ $mapping->id }}][action]" value="exclude" @checked($action === 'exclude') data-action>Hors sélection</label>
                         </fieldset>
                     </li>
                 @endforeach
@@ -136,6 +147,7 @@
                 const checked = row.querySelector('[data-action]:checked');
                 row.classList.toggle('decided-validate', checked?.value === 'validate');
                 row.classList.toggle('decided-ignore', checked?.value === 'ignore');
+                row.classList.toggle('decided-exclude', checked?.value === 'exclude');
             };
             form.querySelectorAll('[data-row]').forEach((row) => {
                 paint(row);

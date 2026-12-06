@@ -324,3 +324,21 @@ describe('Mots-clés collés dans dc:subject', function (): void {
         expect((new FeedParser)->parse($xml)->items[0]->categories)->toBe(['Polices, violences policières, répression', 'Police', 'Justice']);
     });
 });
+
+describe('Langue', function (): void {
+    it('lit le xml:lang porté par l’article, jamais la langue déclarée par le flux', function (): void {
+        $xml = <<<'XML'
+            <?xml version="1.0" encoding="utf-8"?>
+            <rss version="2.0" xml:lang="en-US"><channel><title>Journal</title><link>https://journal.example/</link><language>en-US</language>
+            <item xml:lang="en"><title>One</title><link>https://journal.example/1</link></item>
+            <item><title>Deux</title><link>https://journal.example/2</link></item>
+            </channel></rss>
+            XML;
+
+        $parsed = (new FeedParser)->parse($xml);
+
+        expect($parsed->items[0]->language)->toBe('en')
+            ->and($parsed->items[1]->language)->toBeNull()
+            ->and($parsed->language)->toBeNull();
+    });
+});

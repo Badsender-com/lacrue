@@ -15,7 +15,7 @@ use Laravel\Mcp\Server\Attributes\Name;
 use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
 
 #[Name('media-mappings')]
-#[Description('Catégories d’un média et leur correspondance avec un thème : en attente (par défaut), validées, écartées ou toutes, avec le nombre d’articles et l’identifiant à passer à review-mappings.')]
+#[Description('Catégories d’un média et leur correspondance avec un thème : en attente (par défaut), validées, écartées, hors sélection ou toutes, avec le nombre d’articles et l’identifiant à passer à review-mappings.')]
 #[IsReadOnly]
 final class MediaMappingsTool extends AdminTool
 {
@@ -23,7 +23,7 @@ final class MediaMappingsTool extends AdminTool
     {
         $data = $request->validate([
             'media' => ['required'],
-            'status' => ['nullable', 'in:proposed,validated,rejected,all'],
+            'status' => ['nullable', 'in:proposed,validated,rejected,excluded,all'],
         ]);
         $media = $this->findMedia($request);
         if ($media === null) {
@@ -55,7 +55,7 @@ final class MediaMappingsTool extends AdminTool
     {
         return [
             'media' => $schema->string()->description('Identifiant numérique ou slug du média.')->required(),
-            'status' => $schema->string()->enum(['proposed', 'validated', 'rejected', 'all'])->description('proposed : en attente.')->default('proposed'),
+            'status' => $schema->string()->enum(['proposed', 'validated', 'rejected', 'excluded', 'all'])->description('proposed : en attente ; excluded : hors sélection.')->default('proposed'),
         ];
     }
 }

@@ -7,6 +7,7 @@ namespace App\Domain\Selection;
 use App\Domain\Classification\Classifier;
 use App\Domain\Classification\Dictionary;
 use App\Domain\Classification\RegionDirectory;
+use App\Domain\Feeds\ArticleLanguage;
 use App\Domain\Feeds\ArticleNormalizer;
 use App\Domain\Feeds\FetchPolicy;
 use App\Domain\Reports\MediaReports;
@@ -44,6 +45,10 @@ final class RuleFacts
             'placeNames' => count($this->places->names()),
             'regions' => count($this->places->labels()),
             'excerptLength' => ArticleNormalizer::EXCERPT_LENGTH,
+            // Règles de l'instance, avant les réglages du lecteur (ADR 026 et 027).
+            'languages' => array_map(ArticleLanguage::label(...), InstanceRules::fromConfig()->languages),
+            'sponsoredMarkers' => $this->dictionary->sponsoredMarkers,
+            'excludedCategories' => CategoryMapping::query()->where('status', MappingStatus::Excluded)->count(),
             // Images servies par l'instance (T39, ADR 019).
             'imageWidth' => (int) config('lacrue.images.max_width'),
             'imageRetentionDays' => (int) config('lacrue.images.retention_days'),

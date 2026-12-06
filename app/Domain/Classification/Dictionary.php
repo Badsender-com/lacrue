@@ -7,7 +7,8 @@ namespace App\Domain\Classification;
 use InvalidArgumentException;
 
 /**
- * Dictionnaire des thèmes : thèmes, genres et leurs exclusions, valeurs à ignorer et marqueurs de contenu payant viennent
+ * Dictionnaire des thèmes : thèmes, genres et leurs exclusions, valeurs à ignorer, marqueurs de contenu payant et de contenu
+ * sponsorisé (ADR 027) viennent
  * de data/dictionnaire.json ; les racines de mots des thèmes viennent de la base (table theme_words,
  * ADR 016), amorcée depuis le fichier.
  */
@@ -27,6 +28,7 @@ final class Dictionary
      * @param  list<string>  $freeMarkers
      * @param  list<string>  $noisePatterns  expressions régulières, comparées à la valeur normalisée
      * @param  array<string, list<string>>  $genreExclusions  genre => expressions régulières, comparées au titre normalisé
+     * @param  list<string>  $sponsoredMarkers  marqueurs de contenu sponsorisé (liste « sponsorise », ADR 027)
      */
     public function __construct(
         private readonly array $themes,
@@ -37,6 +39,7 @@ final class Dictionary
         private readonly Normalizer $normalizer = new Normalizer,
         public readonly array $noisePatterns = [],
         public readonly array $genreExclusions = [],
+        public readonly array $sponsoredMarkers = [],
     ) {
         foreach ($noisePatterns as $pattern) {
             self::assertValidPattern($pattern, 'Motif de bruit invalide dans le dictionnaire');
@@ -63,7 +66,7 @@ final class Dictionary
             throw new InvalidArgumentException("Dictionnaire introuvable : {$path}");
         }
 
-        /** @var array{themes: list<array{slug: string, label: string, mots: list<string>}>, genres?: array<string, list<string>>, genres_exclusions?: array<string, list<string>>, bruit?: list<string>, bruit_motifs?: list<string>, payant?: list<string>, libre?: list<string>} $data */
+        /** @var array{themes: list<array{slug: string, label: string, mots: list<string>}>, genres?: array<string, list<string>>, genres_exclusions?: array<string, list<string>>, bruit?: list<string>, bruit_motifs?: list<string>, payant?: list<string>, libre?: list<string>, sponsorise?: list<string>} $data */
         $data = json_decode($json, true, flags: JSON_THROW_ON_ERROR);
 
         $themes = $data['themes'];
@@ -75,7 +78,7 @@ final class Dictionary
             }
         }
 
-        return new self($themes, $data['genres'] ?? [], $data['bruit'] ?? [], $data['payant'] ?? [], $data['libre'] ?? [], noisePatterns: $data['bruit_motifs'] ?? [], genreExclusions: $data['genres_exclusions'] ?? []);
+        return new self($themes, $data['genres'] ?? [], $data['bruit'] ?? [], $data['payant'] ?? [], $data['libre'] ?? [], noisePatterns: $data['bruit_motifs'] ?? [], genreExclusions: $data['genres_exclusions'] ?? [], sponsoredMarkers: $data['sponsorise'] ?? []);
     }
 
     /** Un motif invalide est une erreur du fichier : on s'arrête net plutôt que d'ignorer le motif. */

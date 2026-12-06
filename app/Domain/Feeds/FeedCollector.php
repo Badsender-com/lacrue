@@ -22,6 +22,7 @@ use Illuminate\Support\Facades\DB;
  * - Un article déjà connu (même média, même guid) n'est jamais recréé ni modifié.
  * - first_seen_at = moment de la collecte : c'est lui qui sert aux envois, pas la date du flux.
  * - Chaque lecture laisse une ligne dans feed_fetches.
+ * - Un article dont l'adresse commence par un chemin exclu du flux n'est pas collecté (ADR 028).
  */
 final class FeedCollector
 {
@@ -99,12 +100,21 @@ final class FeedCollector
         return new CollectResult(FetchStatus::Ok, count($articles), $newCount, $decision->minutes, pace: $decision->pace, enrichedCount: $enrichedCount);
     }
 
-    /** @return list<NormalizedArticle> */
+    /**
+     * Articles du flux, sans ceux dont l'adresse commence par un chemin exclu pour ce flux (ADR 028) :
+     * ils ne sont pas collectés, et ne comptent pas non plus dans la taille du flux pour la relève.
+     *
+     * @return list<NormalizedArticle>
+     */
     private function normalizeAll(ParsedFeed $parsed, Feed $feed): array
     {
+        $excluded = ExcludedPaths::fromStored($feed->excluded_paths);
         $articles = [];
         foreach ($parsed->items as $item) {
-            $article = $this->normalizer->normalize($item, $parsed->title, $feed->default_format);
+            $article = $this->normalizer->normalize($item, $parsed->title, $feed->default_format, $parsed->language);
+            if ($excluded->matches($article->url)) {
+                continue;
+            }
             $articles[$article->guid] ??= $article; // un guid répété dans le même flux ne compte qu'une fois
         }
 
@@ -148,6 +158,7 @@ final class FeedCollector
                     'image_url' => $article->imageUrl,
                     'format' => $article->format,
                     'published_at' => $article->publishedAt,
+                    'language' => $article->language,
                     'first_seen_at' => $firstRead ? $this->freshness->firstReadSeenAt($article->publishedAt, $now->toDateTimeImmutable(), $dateCounts) : $now,
                 ]);
 

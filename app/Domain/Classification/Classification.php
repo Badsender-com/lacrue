@@ -14,6 +14,8 @@ final readonly class Classification
      * @param  list<ThemeAssignment>  $themes  un thème peut venir de plusieurs sources
      * @param  list<string>  $regions
      * @param  list<ProposedMapping>  $proposedMappings
+     * @param  bool  $isSponsored  contenu sponsorisé, d'après les marqueurs du dictionnaire (ADR 027)
+     * @param  bool  $inExcludedCategory  porte une catégorie que l'équipe a mise hors sélection (ADR 027)
      */
     public function __construct(
         public array $themes,
@@ -22,6 +24,8 @@ final readonly class Classification
         public Paywalled $paywalled,
         public ContentFormat $format,
         public array $proposedMappings,
+        public bool $isSponsored = false,
+        public bool $inExcludedCategory = false,
     ) {}
 
     /** @return list<string> thèmes distincts, dans l'ordre d'attribution */

@@ -10,9 +10,10 @@ use App\Domain\Feeds\FeedObserver;
 use App\Domain\Feeds\FeedParser;
 use App\Domain\Feeds\FetchResult;
 use App\Domain\Feeds\FetchStatus;
+use App\Domain\Selection\InstanceRules;
 
 beforeEach(function (): void {
-    $this->observer = new FeedObserver(new ArticleNormalizer, new DictionaryMatcher(Dictionary::fromFile(dirname(__DIR__, 3).'/data/dictionnaire.json')));
+    $this->observer = new FeedObserver(new ArticleNormalizer, new DictionaryMatcher(Dictionary::fromFile(dirname(__DIR__, 3).'/data/dictionnaire.json')), rules: new InstanceRules(['fr']));
     $this->now = new DateTimeImmutable('2026-11-21 12:00:00');
 });
 
@@ -61,4 +62,22 @@ it('se relit à l’identique depuis la base', function (): void {
     $obs = $this->observer->observe((new FeedParser)->parse(feedFixture('atom.xml')), null, $this->now);
 
     expect(FeedObservation::fromArray($obs->toArray()))->toEqual($obs);
+});
+
+it('compte les articles dans une autre langue et les contenus sponsorisés', function (): void {
+    $xml = <<<'XML'
+        <?xml version="1.0" encoding="utf-8"?>
+        <rss version="2.0"><channel><title>Journal</title><link>https://journal.example/</link><language>en-US</language>
+        <item><title>Un article</title><link>https://journal.example/un-article</link></item>
+        <item><title>An article</title><link>https://journal.example/en/an-article</link></item>
+        <item xml:lang="es"><title>Un artículo</title><link>https://journal.example/un-articulo</link></item>
+        <item><title>Publireportage : la ville de demain</title><link>https://journal.example/ville</link></item>
+        <item><title>Voyage</title><link>https://journal.example/voyage</link><category>Contenu de marque</category></item>
+        </channel></rss>
+        XML;
+    $obs = $this->observer->observe((new FeedParser)->parse($xml), null, $this->now);
+
+    expect($obs->otherLanguage)->toBe(2) // la langue déclarée du flux (en-US) n'est pas lue
+        ->and($obs->sponsored)->toBe(2)
+        ->and(FeedObservation::fromArray($obs->toArray()))->toEqual($obs);
 });

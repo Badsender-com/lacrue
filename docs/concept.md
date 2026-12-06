@@ -48,6 +48,8 @@ Catégories, titre et extrait sont lus ensemble ; un article garde deux thèmes 
 
 À part, les lieux cités, via un dictionnaire de lieux, rattachent un article à une région (rubriques locales).
 
+Pour un flux, l'équipe peut écarter des débuts d'adresse (« /en/ » pour des traductions publiées dans le même flux) : ces éléments ne sont pas collectés (ADR 028).
+
 ## La règle de diversité
 
 Dans chaque rubrique : un article par média au maximum, tiré au sort parmi ses articles frais, les plus récents ayant plus de chances (ADR 008). S'il y a plus de médias que de places, ceux qui étaient absents des dernières éditions passent en premier. Les médias suivis en priorité sont choisis avant les autres, à tour de rôle (ceux qui n'ont encore rien dans la lettre d'abord), jusqu'à 2 articles chacun par rubrique et environ 15 % de la lettre (au-delà, ils redeviennent des médias comme les autres), et une part des places de chaque rubrique (un tiers par défaut, `lacrue.selection.random_share_percent`, au moins une dès qu'elle en a deux places) reste tiré au sort parmi les autres médias, tant qu'ils ont des articles. Le tirage dépend de l'édition (graine = date + rubrique), jamais du lecteur. L'hebdo applique la même règle sur sept jours.
@@ -55,7 +57,7 @@ Dans chaque rubrique : un article par média au maximum, tiré au sort parmi ses
 ## Composer un envoi
 
 1. Récupérer les articles frais : publiés dans les 3 derniers jours (10 pour l'hebdomadaire), qu'ils soient déjà parus ou non ; ceux qui ne sont pas encore parus passent devant (ADR 008).
-2. Filtrer selon ses thèmes, territoires, formats, articles réservés aux abonnés et médias exclus. Un média local (qui a une région) n'entre que si le lecteur a choisi sa région, a coché « Aussi les médias locaux d'autres régions », ou le suit en priorité.
+2. Écarter, pour tous les lecteurs, les articles qui ne sont pas en français (langue lue dans le flux ou l'adresse, jamais devinée d'après le texte ; une langue inconnue passe), les contenus sponsorisés (repérés par des mots du dictionnaire dans le titre ou les catégories) et les articles d'une catégorie que l'équipe a mise hors sélection, comme les appels aux dons d'un média (ADR 026 et 027). Puis filtrer selon ses thèmes, territoires, formats, articles réservés aux abonnés et médias exclus. Un média local (qui a une région) n'entre que si le lecteur a choisi sa région, a coché « Aussi les médias locaux d'autres régions », ou le suit en priorité.
 3. Appliquer la règle de diversité.
 4. Grouper par thème (ordre choisi par le lecteur, sinon par nombre d'articles), trier par date dans chaque thème. Un article classé dans deux thèmes n'apparaît qu'une fois, dans le premier.
 5. Mettre en tête un article qui a une image (sinon, pas d'image). L'image affichée est une copie allégée servie par l'instance, jamais l'adresse du média ; sans copie, l'article reste en tête, sans image (ADR 019).

@@ -16,6 +16,7 @@ final readonly class ArticleInput
      * @param  list<string>  $mediaThemes  thèmes par défaut du média, dans l'ordre
      * @param  array<string, ?string>  $validatedMappings  valeur normalisée => thème (null : ignorée), correspondances validées ou écartées du média
      * @param  array<string, true>  $knownMappings  valeurs normalisées déjà présentes dans category_mappings, quel que soit leur statut
+     * @param  array<string, true>  $excludedMappings  valeurs normalisées des catégories hors sélection du média (ADR 027)
      */
     public function __construct(
         public string $title,
@@ -28,5 +29,6 @@ final readonly class ArticleInput
         public array $validatedMappings = [],
         public array $knownMappings = [],
         public string $excerpt = '',
+        public array $excludedMappings = [],
     ) {}
 }

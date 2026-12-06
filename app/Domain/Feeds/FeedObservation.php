@@ -32,6 +32,10 @@ final readonly class FeedObservation
         public bool $hasLogo,
         /** Mots-clés collés dans une seule balise, séparés par des virgules. */
         public bool $packedKeywords = false,
+        /** Articles dans une langue que l'instance ne garde pas (ADR 026). */
+        public int $otherLanguage = 0,
+        /** Articles signalés comme sponsorisés dans leur titre ou leurs catégories (ADR 027). */
+        public int $sponsored = 0,
     ) {}
 
     /** @return array<string, int|bool> */
@@ -50,7 +54,7 @@ final readonly class FeedObservation
             $int('items'), $int('emptyExcerpts'), $int('fullTexts'), $int('withCategories'), $int('distinctCategories'),
             $int('withImage'), $int('withGuid'), $int('trackingLinks'), $int('missingDates'), $int('futureDates'),
             $int('outOfOrder'), $int('largestSameDate'), $int('paywallMarked'), $int('freeMarked'), $int('audio'), $int('video'),
-            $bool('hasEtag'), $bool('hasLastModified'), $bool('hasLogo'), $bool('packedKeywords'),
+            $bool('hasEtag'), $bool('hasLastModified'), $bool('hasLogo'), $bool('packedKeywords'), $int('otherLanguage'), $int('sponsored'),
         );
     }
 }

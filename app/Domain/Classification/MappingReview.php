@@ -13,7 +13,8 @@ use InvalidArgumentException;
 
 /**
  * Relecture humaine des correspondances catégorie → thème (T12).
- * Valider ou écarter une correspondance reclasse aussitôt les articles concernés.
+ * Valider, écarter ou mettre hors sélection (ADR 027) une correspondance reclasse aussitôt les
+ * articles concernés.
  */
 final class MappingReview
 {
@@ -26,15 +27,16 @@ final class MappingReview
     ) {}
 
     /**
-     * Applique des décisions en une fois : [id => ['action' => 'validate'|'ignore', 'theme' => ?string]].
-     * Les décisions « laisser » ne sont pas transmises.
+     * Applique des décisions en une fois : [id => ['action' => 'validate'|'ignore'|'exclude', 'theme' => ?string]].
+     * Les décisions « laisser » ne sont pas transmises. « exclude » : hors sélection, aucun article
+     * qui porte cette catégorie n'entre dans une lettre (ADR 027).
      *
      * @param  array<int, array{action: string, theme?: ?string}>  $decisions
-     * @return array{validated: int, ignored: int, reclassified: int}
+     * @return array{validated: int, ignored: int, excluded: int, reclassified: int}
      */
     public function apply(array $decisions): array
     {
-        $result = ['validated' => 0, 'ignored' => 0, 'reclassified' => 0];
+        $result = ['validated' => 0, 'ignored' => 0, 'excluded' => 0, 'reclassified' => 0];
         $touched = [];
 
         DB::transaction(function () use ($decisions, &$result, &$touched): void {
@@ -52,6 +54,9 @@ final class MappingReview
                 } elseif ($decision['action'] === 'ignore') {
                     $this->ignore($mapping);
                     $result['ignored']++;
+                } elseif ($decision['action'] === 'exclude') {
+                    $this->exclude($mapping);
+                    $result['excluded']++;
                 } else {
                     continue;
                 }
@@ -107,6 +112,18 @@ final class MappingReview
         $mapping->forceFill([
             'theme' => null,
             'status' => MappingStatus::Rejected,
+            'validated_by' => self::REVIEWER,
+            'validated_at' => now(),
+        ])->save();
+    }
+
+    /** Hors sélection : la catégorie ne range rien, et ses articles n'entrent jamais dans une lettre. */
+    private function exclude(CategoryMapping $mapping): void
+    {
+        $this->journal->record('mapping.exclude', 'mapping', $mapping->id, (string) ($mapping->value ?? $mapping->normalized_value), ['status' => $mapping->status->value, 'theme' => $mapping->theme], ['status' => MappingStatus::Excluded->value, 'theme' => null]);
+        $mapping->forceFill([
+            'theme' => null,
+            'status' => MappingStatus::Excluded,
             'validated_by' => self::REVIEWER,
             'validated_at' => now(),
         ])->save();

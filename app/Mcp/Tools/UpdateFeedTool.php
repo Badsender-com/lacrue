@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Mcp\Tools;
 
+use App\Domain\Feeds\ExcludedPaths;
 use App\Domain\Feeds\FeedEditor;
 use App\Enums\ContentFormat;
 use App\Models\Feed;
@@ -15,7 +16,7 @@ use Laravel\Mcp\Server\Attributes\Description;
 use Laravel\Mcp\Server\Attributes\Name;
 
 #[Name('update-feed')]
-#[Description('Change l’adresse d’un flux (il a déménagé), son format par défaut, ou le désactive / réactive. Le format par défaut vaut pour les articles collectés ensuite ; reformat_existing=true le donne aussi aux articles déjà collectés du flux. Un flux ne se supprime pas. Sans apply=true, essai seulement.')]
+#[Description('Change l’adresse d’un flux (il a déménagé), son format par défaut, les débuts de chemin d’adresse à ne pas collecter (excluded_paths, par exemple ["/en/"] pour des traductions publiées dans le même flux ; [] pour tout reprendre), ou le désactive / réactive. Le format par défaut vaut pour les articles collectés ensuite ; reformat_existing=true le donne aussi aux articles déjà collectés du flux. Les chemins exclus valent pour les articles collectés ensuite ; l’essai dit combien d’articles déjà collectés y répondent. Un flux ne se supprime pas. Sans apply=true, essai seulement.')]
 final class UpdateFeedTool extends AdminTool
 {
     public function handle(Request $request, FeedEditor $editor): Response
@@ -26,6 +27,8 @@ final class UpdateFeedTool extends AdminTool
             'format' => ['nullable', 'in:article,podcast,video,magazine,none'],
             'is_active' => ['nullable', 'boolean'],
             'reformat_existing' => ['nullable', 'boolean'],
+            'excluded_paths' => ['nullable', 'array', 'max:'.ExcludedPaths::MAX_PATHS],
+            'excluded_paths.*' => ['string', 'max:'.ExcludedPaths::MAX_LENGTH],
         ]);
         $feed = Feed::find($data['feed_id']);
         if ($feed === null) {
@@ -41,9 +44,12 @@ final class UpdateFeedTool extends AdminTool
         if (isset($data['is_active'])) {
             $changes['is_active'] = (bool) $data['is_active'];
         }
+        if (array_key_exists('excluded_paths', $data)) {
+            $changes['excluded_paths'] = array_values($data['excluded_paths'] ?? []);
+        }
         $reformat = ($data['reformat_existing'] ?? false) === true;
         if ($changes === [] && ! $reformat) {
-            return Response::error('Rien à changer : url, format, is_active ou reformat_existing.');
+            return Response::error('Rien à changer : url, format, is_active, excluded_paths ou reformat_existing.');
         }
         $target = array_key_exists('default_format', $changes) ? $changes['default_format'] : $feed->default_format;
         if ($reformat && $target === null) {
@@ -56,9 +62,13 @@ final class UpdateFeedTool extends AdminTool
                 $updated = $changes === [] ? $feed : $editor->update($feed, $changes);
                 $reformatted = $reformat ? $editor->reformatArticles($updated, $target) : 0;
 
-                return ['feed' => $updated, 'reformatted' => $reformatted];
+                return ['feed' => $updated, 'reformatted' => $reformatted, 'matching' => $editor->alreadyCollectedMatching($updated)];
             },
-            fn (array $result): array => ['articles_reformatted' => $result['reformatted']],
+            fn (array $result): array => [
+                'articles_reformatted' => $result['reformatted'],
+                'excluded_paths' => $result['feed']->excluded_paths ?? [],
+                'already_collected_matching_excluded_paths' => $result['matching'],
+            ],
         );
     }
 
@@ -71,6 +81,7 @@ final class UpdateFeedTool extends AdminTool
             'format' => $schema->string()->enum(['article', 'podcast', 'video', 'magazine', 'none'])->description('none : d’après les fichiers joints.'),
             'is_active' => $schema->boolean(),
             'reformat_existing' => $schema->boolean()->description('Donne aussi le format aux articles déjà collectés de ce flux.')->default(false),
+            'excluded_paths' => $schema->array()->max(ExcludedPaths::MAX_PATHS)->items($schema->string())->description('Débuts de chemin d’adresse à ne pas collecter, chacun commençant par « / » (« /en/ ») ; pas d’expression régulière. Remplace la liste ; [] : tout reprendre.'),
             'apply' => $schema->boolean()->default(false),
         ];
     }

@@ -19,6 +19,9 @@ use Illuminate\Support\Carbon;
  * @property Carbon $first_seen_at
  * @property Paywalled $paywalled
  * @property bool $is_investigation
+ * @property string|null $language code de langue (« fr », « en »), null si inconnue (ADR 026)
+ * @property bool $is_sponsored contenu sponsorisé, d'après le dictionnaire (ADR 027)
+ * @property bool $in_excluded_category porte une catégorie hors sélection (ADR 027)
  */
 class Article extends Model
 {
@@ -35,6 +38,8 @@ class Article extends Model
             'first_seen_at' => 'datetime',
             'paywalled' => Paywalled::class,
             'is_investigation' => 'boolean',
+            'is_sponsored' => 'boolean',
+            'in_excluded_category' => 'boolean',
         ];
     }
 

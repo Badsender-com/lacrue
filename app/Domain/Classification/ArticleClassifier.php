@@ -15,14 +15,15 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * Classe des articles enregistrés : prépare l'entrée du Classifier à partir de la base,
- * puis écrit le résultat (article_themes, article_places, drapeaux de l'article) et crée
+ * puis écrit le résultat (article_themes, article_places, drapeaux de l'article, dont ceux qui le
+ * tiennent hors des lettres : sponsorisé, catégorie hors sélection) et crée
  * les correspondances proposées pour les catégories inconnues.
  *
  * Reclasser un article remplace entièrement son classement précédent.
  */
 final class ArticleClassifier
 {
-    /** @var array<int, array{themes: list<string>, region: ?string, paywall: ?PaywallStatus, validated: array<string, ?string>, known: array<string, true>}> */
+    /** @var array<int, array{themes: list<string>, region: ?string, paywall: ?PaywallStatus, validated: array<string, ?string>, known: array<string, true>, excluded: array<string, true>}> */
     private array $mediaContext = [];
 
     public function __construct(private readonly Classifier $classifier) {}
@@ -70,6 +71,7 @@ final class ArticleClassifier
                     validatedMappings: $context['validated'],
                     knownMappings: $context['known'],
                     excerpt: (string) $article->excerpt,
+                    excludedMappings: $context['excluded'],
                 ));
 
                 foreach ($result->themes as $assignment) {
@@ -87,6 +89,8 @@ final class ArticleClassifier
                     'is_investigation' => $result->isInvestigation,
                     'paywalled' => $result->paywalled,
                     'format' => $result->format,
+                    'is_sponsored' => $result->isSponsored,
+                    'in_excluded_category' => $result->inExcludedCategory,
                 ]);
                 if ($article->isDirty()) {
                     $article->save();
@@ -120,7 +124,7 @@ final class ArticleClassifier
         }
     }
 
-    /** @return array{themes: list<string>, region: ?string, paywall: ?PaywallStatus, validated: array<string, ?string>, known: array<string, true>} */
+    /** @return array{themes: list<string>, region: ?string, paywall: ?PaywallStatus, validated: array<string, ?string>, known: array<string, true>, excluded: array<string, true>} */
     private function context(int $mediaId): array
     {
         if (isset($this->mediaContext[$mediaId])) {
@@ -130,12 +134,17 @@ final class ArticleClassifier
         $media = Media::query()->findOrFail($mediaId);
         $validated = [];
         $known = [];
+        $excluded = [];
         foreach (CategoryMapping::query()->where('media_id', $mediaId)->get(['normalized_value', 'theme', 'status']) as $mapping) {
             $known[$mapping->normalized_value] = true;
             if ($mapping->status === MappingStatus::Validated) {
                 $validated[$mapping->normalized_value] = $mapping->theme;
             } elseif ($mapping->status === MappingStatus::Rejected) {
                 $validated[$mapping->normalized_value] = null; // écartée : comptée comme sans thème
+            } elseif ($mapping->status === MappingStatus::Excluded) {
+                // Hors sélection : sans thème non plus, et l'article n'entre jamais dans une lettre.
+                $validated[$mapping->normalized_value] = null;
+                $excluded[$mapping->normalized_value] = true;
             }
         }
 
@@ -145,6 +154,7 @@ final class ArticleClassifier
             'paywall' => $media->paywall_status,
             'validated' => $validated,
             'known' => $known,
+            'excluded' => $excluded,
         ];
     }
 }

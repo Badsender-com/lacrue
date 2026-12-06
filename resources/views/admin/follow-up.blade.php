@@ -119,6 +119,9 @@
                                             @foreach ($formats as $value => $label)<option value="{{ $value }}" @selected(($feed->default_format?->value ?? '') === $value)>{{ $label }}</option>@endforeach
                                         </select>
                                     </label>
+                                    <label for="feed-excluded-{{ $feed->id }}">Adresses à ne pas collecter (débuts de chemin, séparés par des virgules, par exemple “/en/”)
+                                        <input type="text" id="feed-excluded-{{ $feed->id }}" name="excluded_paths" value="{{ implode(', ', $feed->excluded_paths ?? []) }}" placeholder="/en/" autocomplete="off" spellcheck="false" maxlength="1010">
+                                    </label>
                                     <label class="check"><input type="checkbox" name="is_active" value="1" @checked($feed->is_active)> Lu par la collecte</label>
                                     <div><button type="submit">Enregistrer ce flux</button></div>
                                 </form>
