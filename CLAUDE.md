@@ -32,6 +32,7 @@ Si une tâche semble demander d'enfreindre une de ces règles, s'arrêter et pos
 - Une nouvelle dépendance Composer doit se justifier dans le message de commit.
 - Une décision d'architecture nouvelle ou un écart avec `docs/architecture.md` : ajouter un fichier dans `docs/decisions/` et mettre la doc à jour.
 - Les données de départ (`data/*.csv`, `data/*.json`) sont la source de vérité initiale ; ne pas les recopier en dur dans le code. Une fois en base, les médias, leurs flux et les mots du dictionnaire se modifient dans l'administration ou par le serveur MCP (ADR 014, 016), pas dans le fichier.
+- Revue d'une fiche média (logo, réseaux, statut payant, flux, catégories) : agent `revue-media` (`.claude/agents/revue-media.md`). Il propose en lecture seule ; il n'applique que ce qu'une personne de l'équipe a approuvé.
 
 ## Sécurité
 
