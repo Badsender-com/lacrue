@@ -15,7 +15,7 @@ use Laravel\Mcp\Server\Tools\Annotations\IsOpenWorld;
 use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
 
 #[Name('test-feed')]
-#[Description('Lit une adresse de flux RSS ou Atom sans rien enregistrer : lisible ou non, nombre d’articles, date du dernier, formats (articles, podcast, vidéo), cinq titres. Seules les adresses web publiques sont lues.')]
+#[Description('Lit une adresse de flux RSS ou Atom sans rien enregistrer : lisible ou non, plateforme (YouTube, SoundCloud…), format à donner au flux (suggested_format, à passer à add-feed ou update-feed), nombre d’articles, date du dernier, formats que donnerait la collecte avec ce format (articles, podcast, vidéo), cinq titres. Seules les adresses web publiques sont lues.')]
 #[IsReadOnly]
 #[IsOpenWorld]
 final class TestFeedTool extends AdminTool
