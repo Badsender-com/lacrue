@@ -75,6 +75,27 @@ final class FeedEditor
         return $feed;
     }
 
+    /**
+     * Donne un format à tous les articles déjà collectés d'un flux : le format par défaut ne s'applique
+     * sinon qu'aux articles collectés ensuite (une chaîne d'émissions d'abord prise pour un podcast).
+     * Renvoie le nombre d'articles changés.
+     */
+    public function reformatArticles(Feed $feed, ContentFormat $format): int
+    {
+        $byFormat = $feed->articles()->where('format', '!=', $format->value)
+            ->selectRaw('format, count(*) as n')->groupBy('format')->pluck('n', 'format')->map(fn ($n): int => (int) $n)->all();
+        $changed = array_sum($byFormat);
+        if ($changed === 0) {
+            return 0;
+        }
+        $feed->articles()->where('format', '!=', $format->value)->update(['format' => $format->value]);
+
+        $media = $feed->media()->firstOrFail();
+        $this->journal->record('feed.reformat', 'feed', $feed->id, "{$media->name} · {$feed->url}", ['articles_by_format' => $byFormat], ['articles_by_format' => [$format->value => $changed]]);
+
+        return $changed;
+    }
+
     /** @return array<string, mixed> */
     public static function snapshot(Feed $feed): array
     {

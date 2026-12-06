@@ -47,6 +47,7 @@ final class AdminServer extends Server
         Tools\TestFeedTool::class,
         Tools\DictionaryTool::class,
         Tools\ClassificationGapsTool::class,
+        Tools\MediaMappingsTool::class,
         Tools\ListChangesTool::class,
         Tools\CreateMediaTool::class,
         Tools\UpdateMediaTool::class,

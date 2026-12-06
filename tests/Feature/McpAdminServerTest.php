@@ -4,9 +4,12 @@ declare(strict_types=1);
 
 use App\Domain\Admin\AdminJournal;
 use App\Domain\Network\HostResolver;
+use App\Enums\MappingStatus;
 use App\Mcp\Servers\AdminServer;
 use App\Mcp\Tools;
 use App\Models\AdminChange;
+use App\Models\Article;
+use App\Models\CategoryMapping;
 use App\Models\Feed;
 use App\Models\Media;
 use App\Models\ThemeWord;
@@ -112,6 +115,41 @@ describe('les outils', function (): void {
         expect(ThemeWord::where('word', 'semenci')->exists())->toBeFalse();
     });
 
+    it('liste les catégories d’un seul média, en attente par défaut, et les compte dans sa fiche', function (): void {
+        $alpha = Media::where('slug', 'alpha')->firstOrFail();
+        $beta = Media::where('slug', 'beta')->firstOrFail();
+        CategoryMapping::create(['media_id' => $alpha->id, 'value' => 'Santé', 'normalized_value' => 'sante', 'theme' => 'sante', 'status' => MappingStatus::Proposed, 'articles_count' => 3]);
+        CategoryMapping::create(['media_id' => $alpha->id, 'value' => 'Témoignage', 'normalized_value' => 'temoignage', 'theme' => null, 'status' => MappingStatus::Rejected]);
+        CategoryMapping::create(['media_id' => $beta->id, 'value' => 'Climat', 'normalized_value' => 'climat', 'theme' => 'ecologie-et-climat', 'status' => MappingStatus::Proposed]);
+
+        AdminServer::actingAs($this->admin)->tool(Tools\MediaMappingsTool::class, ['media' => 'alpha'])
+            ->assertOk()->assertSee('"count":1')->assertSee('"category":"Santé"')->assertDontSee('Témoignage')->assertDontSee('Climat');
+        AdminServer::actingAs($this->admin)->tool(Tools\MediaMappingsTool::class, ['media' => 'alpha', 'status' => 'all'])
+            ->assertOk()->assertSee('"count":2');
+        AdminServer::actingAs($this->admin)->tool(Tools\GetMediaTool::class, ['media' => 'alpha'])
+            ->assertOk()->assertSee('"proposed":1')->assertSee('"rejected":1');
+    });
+
+    it('donne un format aux articles déjà collectés d’un flux, après essai', function (): void {
+        $feed = Feed::whereHas('media', fn ($q) => $q->where('slug', 'alpha'))->firstOrFail();
+        foreach (['a', 'b'] as $guid) {
+            Article::create(['media_id' => $feed->media_id, 'feed_id' => $feed->id, 'guid' => $guid, 'url' => "https://alpha.example/{$guid}", 'title' => "Émission {$guid}", 'format' => 'podcast', 'published_at' => now(), 'first_seen_at' => now()]);
+        }
+        $args = ['feed_id' => $feed->id, 'format' => 'video', 'reformat_existing' => true];
+
+        AdminServer::actingAs($this->admin)->tool(Tools\UpdateFeedTool::class, $args)->assertOk()->assertSee('"articles_reformatted":2');
+        expect(Article::where('format', 'video')->count())->toBe(0);
+
+        AdminServer::actingAs($this->admin)->tool(Tools\UpdateFeedTool::class, $args + ['apply' => true])->assertOk();
+        expect(Article::where('feed_id', $feed->id)->pluck('format')->map->value->unique()->all())->toBe(['video'])
+            ->and(AdminChange::where('action', 'feed.reformat')->exists())->toBeTrue();
+
+        $none = Feed::whereHas('media', fn ($q) => $q->where('slug', 'beta'))->firstOrFail();
+        $none->update(['default_format' => null]);
+        AdminServer::actingAs($this->admin)->tool(Tools\UpdateFeedTool::class, ['feed_id' => $none->id, 'reformat_existing' => true])
+            ->assertSee('demande un format');
+    });
+
     it('n’expose aucun outil sur les abonnés ni sur les envois', function (): void {
         $names = collect((new ReflectionProperty(AdminServer::class, 'tools'))->getDefaultValue())->map(fn ($c) => class_basename($c))->implode(' ');
 
@@ -182,7 +220,7 @@ it('répond en HTTP : initialisation, liste des outils, appel', function (): voi
         ->assertOk()->assertSee('LaCrue · administration', false);
 
     $tools = $this->postJson('/mcp/admin', ['jsonrpc' => '2.0', 'id' => 2, 'method' => 'tools/list'], $headers)->assertOk()->json('result.tools');
-    expect(collect($tools)->pluck('name')->all())->toContain('search-media', 'create-media', 'change-dictionary-words')->toHaveCount(16);
+    expect(collect($tools)->pluck('name')->all())->toContain('search-media', 'create-media', 'change-dictionary-words', 'media-mappings')->toHaveCount(17);
 
     $this->postJson('/mcp/admin', ['jsonrpc' => '2.0', 'id' => 3, 'method' => 'tools/call', 'params' => ['name' => 'get-media', 'arguments' => ['media' => 'alpha']]], $headers)
         ->assertOk()->assertSee('alpha.example');

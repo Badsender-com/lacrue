@@ -10,6 +10,7 @@ use App\Domain\Images\ImagePurpose;
 use App\Domain\Images\ImageUrls;
 use App\Domain\Media\SocialLinks;
 use App\Models\Article;
+use App\Models\CategoryMapping;
 use App\Models\Feed;
 use App\Models\ImageCopy;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
@@ -21,7 +22,7 @@ use Laravel\Mcp\Server\Attributes\Name;
 use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
 
 #[Name('get-media')]
-#[Description('Fiche complète d’un média : identité, date d’ajout dans l’instance, réglages, thèmes, région, flux (adresse, format, état de collecte), diagnostic et derniers titres collectés. Identifiant numérique ou slug.')]
+#[Description('Fiche complète d’un média : identité, date d’ajout dans l’instance, réglages, thèmes, région, logo et favicon (état de la copie), flux (adresse, format, état de collecte), diagnostic, catégories par statut et derniers titres collectés. Identifiant numérique ou slug.')]
 #[IsReadOnly]
 final class GetMediaTool extends AdminTool
 {
@@ -74,6 +75,10 @@ final class GetMediaTool extends AdminTool
                 'consecutive_errors' => $f->consecutive_errors,
                 'last_http_status' => $f->last_http_status,
             ])->all(),
+            'category_mappings' => [
+                'note' => 'Détail et identifiants : media-mappings.',
+                ...CategoryMapping::where('media_id', $media->id)->selectRaw('status, count(*) as n')->groupBy('status')->pluck('n', 'status')->map(fn ($n): int => (int) $n)->all(),
+            ],
             'recent_titles' => [
                 'note' => self::THIRD_PARTY,
                 'items' => Article::where('media_id', $media->id)->latest('first_seen_at')->limit(10)

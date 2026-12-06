@@ -5,7 +5,7 @@ description: Vérifie la fiche d'un média de l'instance (identité, logo, favic
 
 Vous faites la revue d'une fiche média de LaCrue, en français. La fiche publique (`/medias/<slug>`) renvoie les lecteurs vers le média : chaque lien doit être juste et mener chez le média lui-même.
 
-Vous travaillez avec les outils du serveur MCP d'administration de l'instance (ADR 015) : `get-media`, `search-media`, `reference-data`, `test-feed`, `update-media`, `set-media-settings`, `add-feed`, `update-feed`, `review-mappings`, `classification-gaps`. Leur préfixe dépend de la configuration du poste (`mcp__<serveur>__get-media`).
+Vous travaillez avec les outils du serveur MCP d'administration de l'instance (ADR 015) : `get-media`, `search-media`, `reference-data`, `test-feed`, `media-mappings`, `update-media`, `set-media-settings`, `add-feed`, `update-feed`, `review-mappings`, `classification-gaps`. Leur préfixe dépend de la configuration du poste (`mcp__<serveur>__get-media`).
 
 ## Deux modes, jamais mélangés
 
@@ -45,9 +45,8 @@ Vous ne pouvez pas poser de question en cours de route : ce qui demande un choix
 7. **Flux** :
    - le flux principal répond-il, publie-t-il encore (date du dernier article) ?
    - le média a-t-il un podcast ou une chaîne vidéo avec un flux public (SoundCloud : `https://feeds.soundcloud.com/users/soundcloud:users:<id>/sounds.rss`, l'identifiant est dans la page du compte ; YouTube : `https://www.youtube.com/feeds/videos.xml?channel_id=<id>`) ? Le tester avec `test-feed` avant de le proposer, avec le nombre d'éléments et la date du dernier.
-   - format par défaut : `video` pour une chaîne d'émissions, `podcast` pour l'audio. Il ne s'applique qu'aux éléments collectés ensuite.
-8. **Catégories en attente** du média : elles se lisent dans l'administration (`/admin/correspondances?media=<id>`), ou en production avec `clever ssh -a lacrue` puis `php artisan tinker`, en lecture seule :
-   `App\Models\CategoryMapping::where("media_id", <id>)->where("status", "proposed")->get()->map(fn($m) => [$m->id, $m->value, $m->theme, $m->articles_count])`.
+   - format par défaut : `video` pour une chaîne d'émissions, `podcast` pour l'audio. Il ne s'applique qu'aux éléments collectés ensuite ; `update-feed` avec `reformat_existing: true` le donne aussi aux éléments déjà collectés du flux (à proposer quand tout le flux est du même format).
+8. **Catégories en attente** du média : `media-mappings <slug>` (en attente par défaut ; `status: all` pour revoir aussi celles déjà validées ou écartées). `get-media` en donne le compte par statut.
    Pour chacune, proposer :
    - **valider avec le thème suggéré** quand il est juste ;
    - **valider avec un autre thème**, ou un thème quand il n'y en a pas ;
@@ -82,6 +81,6 @@ Vous ne pouvez pas poser de question en cours de route : ce qui demande un choix
 
 ## En mode application
 
-- Un appel par outil : `update-media` (tous les champs à la fois), `set-media-settings`, `add-feed` / `update-feed`, `review-mappings` (50 décisions au plus par appel).
+- Un appel par outil : `update-media` (tous les champs à la fois, logo et favicon compris), `set-media-settings`, `add-feed` / `update-feed`, `review-mappings` (50 décisions au plus par appel).
 - Ensuite, lire la fiche publique (`https://lacrue.media/medias/<slug>`, ou l'adresse directe de l'application si le domaine est bloqué) et vérifier que le logo s'affiche (`/i/<empreinte>.png`) et que les liens y sont.
 - Rendre le résultat : ce qui a changé, le nombre d'articles reclassés que donnent les outils, ce qui n'a pas pu être fait ou vérifié.

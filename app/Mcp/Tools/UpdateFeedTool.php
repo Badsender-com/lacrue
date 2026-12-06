@@ -15,7 +15,7 @@ use Laravel\Mcp\Server\Attributes\Description;
 use Laravel\Mcp\Server\Attributes\Name;
 
 #[Name('update-feed')]
-#[Description('Change l’adresse d’un flux (il a déménagé), son format par défaut, ou le désactive / réactive. Un flux ne se supprime pas. Sans apply=true, essai seulement.')]
+#[Description('Change l’adresse d’un flux (il a déménagé), son format par défaut, ou le désactive / réactive. Le format par défaut vaut pour les articles collectés ensuite ; reformat_existing=true le donne aussi aux articles déjà collectés du flux. Un flux ne se supprime pas. Sans apply=true, essai seulement.')]
 final class UpdateFeedTool extends AdminTool
 {
     public function handle(Request $request, FeedEditor $editor): Response
@@ -25,6 +25,7 @@ final class UpdateFeedTool extends AdminTool
             'url' => ['nullable', 'string', 'max:2048'],
             'format' => ['nullable', 'in:article,podcast,video,magazine,none'],
             'is_active' => ['nullable', 'boolean'],
+            'reformat_existing' => ['nullable', 'boolean'],
         ]);
         $feed = Feed::find($data['feed_id']);
         if ($feed === null) {
@@ -40,11 +41,25 @@ final class UpdateFeedTool extends AdminTool
         if (isset($data['is_active'])) {
             $changes['is_active'] = (bool) $data['is_active'];
         }
-        if ($changes === []) {
-            return Response::error('Rien à changer : url, format ou is_active.');
+        $reformat = ($data['reformat_existing'] ?? false) === true;
+        if ($changes === [] && ! $reformat) {
+            return Response::error('Rien à changer : url, format, is_active ou reformat_existing.');
+        }
+        $target = array_key_exists('default_format', $changes) ? $changes['default_format'] : $feed->default_format;
+        if ($reformat && $target === null) {
+            return Response::error('reformat_existing demande un format (article, podcast, video ou magazine), donné ici ou déjà réglé sur le flux.');
         }
 
-        return $this->write($request, fn (): Feed => $editor->update($feed, $changes));
+        return $this->write(
+            $request,
+            function () use ($editor, $feed, $changes, $reformat, $target): array {
+                $updated = $changes === [] ? $feed : $editor->update($feed, $changes);
+                $reformatted = $reformat ? $editor->reformatArticles($updated, $target) : 0;
+
+                return ['feed' => $updated, 'reformatted' => $reformatted];
+            },
+            fn (array $result): array => ['articles_reformatted' => $result['reformatted']],
+        );
     }
 
     /** @return array<string, Type> */
@@ -55,6 +70,7 @@ final class UpdateFeedTool extends AdminTool
             'url' => $schema->string(),
             'format' => $schema->string()->enum(['article', 'podcast', 'video', 'magazine', 'none'])->description('none : d’après les fichiers joints.'),
             'is_active' => $schema->boolean(),
+            'reformat_existing' => $schema->boolean()->description('Donne aussi le format aux articles déjà collectés de ce flux.')->default(false),
             'apply' => $schema->boolean()->default(false),
         ];
     }
