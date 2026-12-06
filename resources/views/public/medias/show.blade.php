@@ -152,7 +152,7 @@
 
         <details>
             <summary>Comment ce score est calculé @include('public.partials.icon', ['name' => 'chevron', 'small' => true])</summary>
-            <p>Chaque critère pèse un nombre de points, 100 en tout. Un critère bon rapporte tous ses points, un critère à améliorer {{ $improveShare }} %, un critère bloquant aucun. Un critère pas encore observé ne compte pas, ni les rubriques que nous n’avons pas encore relues (ce retard est de notre côté). Un seul critère bloquant limite le score à {{ $blockingCap }}. L’image et l’infolettre relèvent du choix du média : elles sont expliquées, pas notées.</p>
+            <p>Chaque critère pèse un nombre de points, 100 en tout. Un critère bon rapporte tous ses points, un critère à améliorer {{ $improveShare }} %, un critère bloquant aucun. Un critère pas encore observé ne compte pas, ni les rubriques que nous n’avons pas encore relues (ce retard est de notre côté), ni, pour un flux fabriqué par une plateforme comme YouTube ou SoundCloud, ce qui dépend de la plateforme et pas du média. Un seul critère bloquant limite le score à {{ $blockingCap }}. L’image et l’infolettre relèvent du choix du média : elles sont expliquées, pas notées.</p>
             <table class="lc-table grille">
                 <tbody>
                     @foreach ($grid as $row)<tr><td>{{ $row['label'] }}</td><td>{{ $row['points'] }} points</td></tr>@endforeach

@@ -33,5 +33,7 @@ final readonly class DiagnosticInput
         public ?int $categoryStableShare = null,
         /** Parmi les articles récents à catégorie stable, part dont aucune catégorie stable n'attend de relecture. */
         public ?int $categoryReviewedShare = null,
+        /** Plateforme qui fabrique le flux (YouTube, SoundCloud…), null pour un flux du média. */
+        public ?string $platform = null,
     ) {}
 }

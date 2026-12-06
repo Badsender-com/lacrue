@@ -48,6 +48,7 @@ final class AdminServer extends Server
         Tools\DictionaryTool::class,
         Tools\ClassificationGapsTool::class,
         Tools\MediaMappingsTool::class,
+        Tools\MediaArticlesTool::class,
         Tools\ListChangesTool::class,
         Tools\CreateMediaTool::class,
         Tools\UpdateMediaTool::class,

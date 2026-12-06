@@ -150,6 +150,19 @@ describe('les outils', function (): void {
             ->assertSee('demande un format');
     });
 
+    it('liste les articles d’un média avec ce que l’instance en a compris', function (): void {
+        $feed = Feed::whereHas('media', fn ($q) => $q->where('slug', 'alpha'))->firstOrFail();
+        $enquete = Article::create(['media_id' => $feed->media_id, 'feed_id' => $feed->id, 'guid' => 'e', 'url' => 'https://alpha.example/e', 'title' => 'Enquête sur la Loire', 'is_investigation' => true, 'published_at' => now(), 'first_seen_at' => now()]);
+        $enquete->categories()->create(['value' => 'Enquêtes', 'normalized_value' => 'enquetes', 'origin' => 'feed']);
+        $enquete->places()->create(['region' => 'pays-de-la-loire']);
+        Article::create(['media_id' => $feed->media_id, 'feed_id' => $feed->id, 'guid' => 'b', 'url' => 'https://alpha.example/b', 'title' => 'Brève du jour', 'published_at' => now(), 'first_seen_at' => now()->subDay()]);
+
+        AdminServer::actingAs($this->admin)->tool(Tools\MediaArticlesTool::class, ['media' => 'alpha'])
+            ->assertOk()->assertSee('"total":2')->assertSee('"investigations":1')->assertSee('"categories":["Enquêtes"]')->assertSee('pays-de-la-loire');
+        AdminServer::actingAs($this->admin)->tool(Tools\MediaArticlesTool::class, ['media' => 'alpha', 'investigation' => true])
+            ->assertOk()->assertSee('"total":1')->assertDontSee('Brève du jour');
+    });
+
     it('n’expose aucun outil sur les abonnés ni sur les envois', function (): void {
         $names = collect((new ReflectionProperty(AdminServer::class, 'tools'))->getDefaultValue())->map(fn ($c) => class_basename($c))->implode(' ');
 
@@ -220,7 +233,7 @@ it('répond en HTTP : initialisation, liste des outils, appel', function (): voi
         ->assertOk()->assertSee('LaCrue · administration', false);
 
     $tools = $this->postJson('/mcp/admin', ['jsonrpc' => '2.0', 'id' => 2, 'method' => 'tools/list'], $headers)->assertOk()->json('result.tools');
-    expect(collect($tools)->pluck('name')->all())->toContain('search-media', 'create-media', 'change-dictionary-words', 'media-mappings')->toHaveCount(17);
+    expect(collect($tools)->pluck('name')->all())->toContain('search-media', 'create-media', 'change-dictionary-words', 'media-mappings', 'media-articles')->toHaveCount(18);
 
     $this->postJson('/mcp/admin', ['jsonrpc' => '2.0', 'id' => 3, 'method' => 'tools/call', 'params' => ['name' => 'get-media', 'arguments' => ['media' => 'alpha']]], $headers)
         ->assertOk()->assertSee('alpha.example');

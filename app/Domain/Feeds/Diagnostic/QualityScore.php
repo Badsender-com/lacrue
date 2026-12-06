@@ -37,9 +37,10 @@ final class QualityScore
 
     /**
      * Cas qui ne comptent pas dans le score : pas encore observé, rien de récent pour juger, ou
-     * catégories que nous n'avons pas encore relues (notre retard, pas un défaut du média).
+     * catégories que nous n'avons pas encore relues (notre retard, pas un défaut du média), ou point
+     * d'un flux fabriqué par une plateforme, que le média ne peut pas changer.
      */
-    public const UNSCORED_OUTCOMES = ['not_observed', 'no_recent', 'pending_review'];
+    public const UNSCORED_OUTCOMES = ['not_observed', 'no_recent', 'pending_review', 'platform'];
 
     public function score(Diagnostic $diagnostic): int
     {

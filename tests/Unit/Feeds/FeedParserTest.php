@@ -256,3 +256,12 @@ describe('Liens dangereux', function (): void {
         expect($feed->items[0]->imageUrl)->toBeNull();
     });
 });
+
+describe('YouTube', function (): void {
+    it('prend le résumé d’une vidéo dans media:description', function (): void {
+        $item = parseFixture('youtube.xml')->items[0];
+
+        expect($item->link)->toBe('https://www.youtube.com/watch?v=abc123')
+            ->and($item->summary)->toBe('Les salariés de la papeterie racontent trois semaines de grève et la victoire obtenue face à la direction.');
+    });
+});

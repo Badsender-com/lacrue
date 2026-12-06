@@ -22,6 +22,9 @@ final class FeedDiagnostic
     /** Une catégorie « stable » revient sur au moins ce nombre d'articles du média. */
     public const STABLE_CATEGORY_ARTICLES = 3;
 
+    /** Critères qui dépendent de l'outil qui fabrique le flux, pas du média, quand c'est une plateforme. */
+    public const PLATFORM_KEYS = ['depth', 'excerpt', 'categories', 'dates', 'guid', 'tracking', 'conditional'];
+
     public function diagnose(DiagnosticInput $in): Diagnostic
     {
         if (! $in->hasFeed) {
@@ -42,7 +45,7 @@ final class FeedDiagnostic
                 new Criterion('newsletter', $in->hasNewsletter ? DiagnosticLevel::Good : DiagnosticLevel::Info, $in->hasNewsletter ? 'ok' : 'none'),
             ];
 
-            return $this->conclude($criteria);
+            return $this->conclude($this->forPlatform($criteria, $in));
         }
 
         $criteria = [
@@ -61,7 +64,28 @@ final class FeedDiagnostic
             new Criterion('newsletter', $in->hasNewsletter ? DiagnosticLevel::Good : DiagnosticLevel::Info, $in->hasNewsletter ? 'ok' : 'none'),
         ];
 
-        return $this->conclude($criteria);
+        return $this->conclude($this->forPlatform($criteria, $in));
+    }
+
+    /**
+     * Flux fabriqué par une plateforme (YouTube, SoundCloud…) : ce que le média ne peut pas changer
+     * n'est pas « à améliorer » ; c'est dit, sans compter dans le score (QualityScore).
+     *
+     * @param  list<Criterion>  $criteria
+     * @return list<Criterion>
+     */
+    private function forPlatform(array $criteria, DiagnosticInput $in): array
+    {
+        if ($in->platform === null) {
+            return $criteria;
+        }
+
+        return array_map(
+            static fn (Criterion $c): Criterion => $c->level === DiagnosticLevel::Improve && in_array($c->key, self::PLATFORM_KEYS, true)
+                ? new Criterion($c->key, DiagnosticLevel::Info, 'platform', ['platform' => $in->platform])
+                : $c,
+            $criteria,
+        );
     }
 
     /** @param  list<Criterion>  $criteria */

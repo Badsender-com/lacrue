@@ -34,6 +34,11 @@ return [
         'advice' => '',
     ],
 
+    'platform' => [
+        'text' => 'Ce flux est fabriqué par :platform : ce point dépend de la plateforme, pas de vous. Nous ne le comptons pas dans la note.',
+        'advice' => '',
+    ],
+
     'criteria' => [
 
         'feed' => [

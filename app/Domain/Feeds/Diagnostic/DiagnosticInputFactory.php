@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Domain\Feeds\Diagnostic;
 
 use App\Domain\Feeds\FeedObservation;
+use App\Domain\Feeds\FeedPlatform;
 use App\Enums\MappingStatus;
 use App\Enums\ThemeSource;
 use App\Models\ArticleCategory;
@@ -49,6 +50,7 @@ final class DiagnosticInputFactory
             silentAfterDays: (int) config('lacrue.fetch.silent_after_days'),
             categoryStableShare: $recent['with_category'] === 0 ? null : (int) round(100 * $recent['stable'] / $recent['with_category']),
             categoryReviewedShare: $recent['stable'] === 0 ? null : (int) round(100 * $recent['reviewed'] / $recent['stable']),
+            platform: FeedPlatform::name($feed?->url),
         );
     }
 

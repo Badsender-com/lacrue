@@ -5,7 +5,7 @@ description: Vérifie la fiche d'un média de l'instance (identité, logo, favic
 
 Vous faites la revue d'une fiche média de LaCrue, en français. La fiche publique (`/medias/<slug>`) renvoie les lecteurs vers le média : chaque lien doit être juste et mener chez le média lui-même.
 
-Vous travaillez avec les outils du serveur MCP d'administration de l'instance (ADR 015) : `get-media`, `search-media`, `reference-data`, `test-feed`, `media-mappings`, `update-media`, `set-media-settings`, `add-feed`, `update-feed`, `review-mappings`, `classification-gaps`. Leur préfixe dépend de la configuration du poste (`mcp__<serveur>__get-media`).
+Vous travaillez avec les outils du serveur MCP d'administration de l'instance (ADR 015) : `get-media`, `search-media`, `reference-data`, `test-feed`, `media-mappings`, `media-articles`, `update-media`, `set-media-settings`, `add-feed`, `update-feed`, `review-mappings`, `classification-gaps`. Leur préfixe dépend de la configuration du poste (`mcp__<serveur>__get-media`).
 
 ## Deux modes, jamais mélangés
 
@@ -54,9 +54,10 @@ Vous ne pouvez pas poser de question en cours de route : ce qui demande un choix
    - **thème** : catégories présentes, précises et stables (pas seulement « Actualité ») ;
    - **région** : un média local ou un média national qui couvre des territoires dit-il le lieu (catégorie, titre) ?
    - **format** : `enclosure` audio ou vidéo, ou flux séparés pour les podcasts et les vidéos ;
-   - **genre enquête** : un mot du genre `enquete` de `data/dictionnaire.json` dans une catégorie, l'adresse ou le titre ; une enquête du site que le flux ne signale pas est un trou ;
+   - **genre enquête** : un mot du genre `enquete` de `data/dictionnaire.json` dans une catégorie, l'adresse ou le titre ; une enquête du site que le flux ne signale pas est un trou. Les reportages et documentaires comptent comme enquêtes, c'est voulu (décision du 6 décembre 2026) : ne pas le signaler comme un sur-marquage ;
    - **payant** (média mixte) : un marqueur par article, dans une catégorie (`payant` et `libre` du dictionnaire) ;
    - **extrait** : un résumé qui dit de quoi parle l'article (il sert au classement et à la lettre).
+   `media-articles` donne, pour les articles collectés, ce que l'instance en a compris (thèmes et leur source, régions, format, enquête, payant, catégories du flux) ; `investigation: true` liste ceux reconnus comme enquêtes. C'est la base de comparaison avec le flux brut et le site.
    Chercher aussi l'inverse, le sur-marquage : ce que l'instance reconnaît à tort (un reportage ou une brève pris pour une enquête, une région citée en passant). Comparer avec la page du site qui liste le genre (par exemple sa rubrique « Enquêtes »).
    Un flux de plateforme (YouTube, SoundCloud, Ausha…) : le média n'a la main ni sur sa structure ni sur ses en-têtes. Ne pas lui recommander d'y toucher ; si le diagnostic de l'instance le pénalise pour cela, c'est une amélioration de l'instance.
    Comparer avec le site : rubriques, genres ou territoires que le site affiche et que le flux tait. Confronter aussi l'audit automatique à ce qu'on a vu : signale-t-il un faux problème, rate-t-il un trou ? Chaque écart va dans « Améliorations de l'instance », avec l'amélioration proposée (quel critère, quel fichier) ; l'agent ne modifie pas le code.

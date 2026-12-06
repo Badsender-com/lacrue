@@ -8,6 +8,7 @@ use App\Domain\Feeds\Diagnostic\DiagnosticStatus;
 use App\Domain\Feeds\Diagnostic\FeedDiagnostic;
 use App\Domain\Feeds\Diagnostic\QualityScore;
 use App\Domain\Feeds\FeedObservation;
+use App\Domain\Feeds\FeedPlatform;
 use App\Enums\AuditStatus;
 use App\Enums\PaywallStatus;
 
@@ -182,3 +183,27 @@ it('juge les rubriques à leur usage réel, pas à leur seule présence', functi
     'rubriques relues mais sans thème' => [['categoryClassifiedShare' => 10, 'categoryReviewedShare' => 100], DiagnosticLevel::Improve, 'unmatched'],
     'pas d’article récent à rubrique' => [['categoryStableShare' => null], DiagnosticLevel::Info, 'no_recent'],
 ]);
+
+describe('flux fabriqué par une plateforme', function (): void {
+    it('ne reproche pas au média ce que la plateforme décide, et ne le compte pas', function (): void {
+        $youtube = ['platform' => 'YouTube', 'observation' => observation(['withCategories' => 0, 'distinctCategories' => 0, 'hasEtag' => false, 'hasLastModified' => false])];
+
+        expect(outcome($youtube, 'categories'))->toBe([DiagnosticLevel::Info, 'platform'])
+            ->and(outcome($youtube, 'conditional'))->toBe([DiagnosticLevel::Info, 'platform'])
+            ->and(outcome(['observation' => $youtube['observation']], 'categories'))->toBe([DiagnosticLevel::Improve, 'none']);
+
+        $score = new QualityScore;
+        expect($score->score((new FeedDiagnostic)->diagnose(diagnosticInput($youtube))))
+            ->toBeGreaterThan($score->score((new FeedDiagnostic)->diagnose(diagnosticInput(['observation' => $youtube['observation']]))));
+    });
+
+    it('reconnaît les plateformes par l’adresse du flux', function (string $url, ?string $name): void {
+        expect(FeedPlatform::name($url))->toBe($name);
+    })->with([
+        ['https://www.youtube.com/feeds/videos.xml?channel_id=UCx', 'YouTube'],
+        ['https://feeds.soundcloud.com/users/soundcloud:users:1/sounds.rss', 'SoundCloud'],
+        ['https://feed.ausha.co/abc', 'Ausha'],
+        ['https://basta.media/spip.php?page=backend', null],
+        ['https://notyoutube.com/feed', null],
+    ]);
+});

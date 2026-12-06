@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<feed xmlns:yt="http://www.youtube.com/xml/schemas/2015" xmlns:media="http://search.yahoo.com/mrss/" xmlns="http://www.w3.org/2005/Atom">
+ <link rel="self" href="https://www.youtube.com/feeds/videos.xml?channel_id=UCexemple"/>
+ <id>yt:channel:UCexemple</id>
+ <title>Le Courrier des Vallées</title>
+ <link rel="alternate" href="https://www.youtube.com/channel/UCexemple"/>
+ <published>2020-01-01T00:00:00+00:00</published>
+ <entry>
+  <id>yt:video:abc123</id>
+  <yt:videoId>abc123</yt:videoId>
+  <title>Grève à la papeterie, le reportage</title>
+  <link rel="alternate" href="https://www.youtube.com/watch?v=abc123"/>
+  <published>2026-11-21T08:00:00+00:00</published>
+  <updated>2026-11-21T09:00:00+00:00</updated>
+  <media:group>
+   <media:title>Grève à la papeterie, le reportage</media:title>
+   <media:content url="https://www.youtube.com/v/abc123?version=3" type="application/x-shockwave-flash" width="640" height="390"/>
+   <media:thumbnail url="https://i1.ytimg.com/vi/abc123/hqdefault.jpg" width="480" height="360"/>
+   <media:description>Les salariés de la papeterie racontent trois semaines de grève et la victoire obtenue face à la direction.</media:description>
+  </media:group>
+ </entry>
+</feed>

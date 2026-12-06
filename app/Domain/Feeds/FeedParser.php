@@ -112,7 +112,7 @@ final class FeedParser
         }
 
         $enclosures = $this->enclosures($item);
-        $summary = $this->text($item->get_description(true));
+        $summary = $this->text($item->get_description(true)) ?? $this->mediaDescription($item);
         $content = $this->text($item->get_content(true));
 
         return new FeedItem(
@@ -128,6 +128,20 @@ final class FeedParser
             enclosures: $enclosures,
             hasGuid: $this->hasGuid($item),
         );
+    }
+
+    /**
+     * Description Media RSS (`media:description`, seule ou dans `media:group`) : c'est là que
+     * YouTube et d'autres plateformes mettent le résumé d'une vidéo, faute de `description`.
+     */
+    private function mediaDescription(Item $item): ?string
+    {
+        $ns = 'http://search.yahoo.com/mrss/';
+        $direct = $item->get_item_tags($ns, 'description')[0]['data'] ?? null;
+        $grouped = $item->get_item_tags($ns, 'group')[0]['child'][$ns]['description'][0]['data'] ?? null;
+        $value = is_string($direct) ? $direct : (is_string($grouped) ? $grouped : null);
+
+        return $this->text($value === null ? null : htmlspecialchars($value, ENT_QUOTES | ENT_XML1, 'UTF-8'));
     }
 
     /** Le guid du flux s'il existe ; sinon le lien (SimplePie renvoie alors un hachage). */

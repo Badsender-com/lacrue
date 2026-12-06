@@ -16,9 +16,11 @@ final class DiagnosticPresenter
             'fetch_minutes' => (int) config('lacrue.fetch.interval.min_minutes'),
             'silent_days' => (int) config('lacrue.fetch.silent_after_days'),
         ];
-        $base = $criterion->outcome === 'not_observed'
-            ? 'diagnostic.not_observed'
-            : "diagnostic.criteria.{$criterion->key}.{$criterion->outcome}";
+        $base = match ($criterion->outcome) {
+            'not_observed' => 'diagnostic.not_observed',
+            'platform' => 'diagnostic.platform',
+            default => "diagnostic.criteria.{$criterion->key}.{$criterion->outcome}",
+        };
 
         return [
             'key' => $criterion->key,
