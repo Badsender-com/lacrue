@@ -79,6 +79,7 @@ final class GetMediaTool extends AdminTool
                 'default_format' => $f->default_format?->value,
                 'default_genre' => $f->default_genre,
                 'outside_media_region' => (bool) $f->outside_media_region,
+                'role' => $f->role->value,
                 'is_active' => (bool) $f->is_active,
                 'last_fetched_at' => $f->last_fetched_at?->toAtomString(),
                 'last_published_at' => $f->last_published_at?->toAtomString(),

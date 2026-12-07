@@ -17,6 +17,7 @@ use Illuminate\Support\Carbon;
  * @property ContentFormat $format
  * @property Carbon|null $published_at
  * @property string|null $declared_genre genre déclaré par un flux de rubrique du média (ADR 029)
+ * @property string|null $audio_url fichier son de l'article (flux qui l'a collecté, ou flux d'écoute, ADR 033)
  * @property bool $outside_media_region vu dans un flux de rubrique « Ailleurs » du média : pas de région du média (ADR 032)
  * @property Carbon $first_seen_at
  * @property Paywalled $paywalled

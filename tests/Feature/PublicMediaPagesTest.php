@@ -3,8 +3,10 @@
 declare(strict_types=1);
 
 use App\Domain\Feeds\Diagnostic\QualityScore;
+use App\Domain\Feeds\FeedEditor;
 use App\Domain\Media\FollowUp;
 use App\Enums\ContentFormat;
+use App\Enums\FeedRole;
 use App\Enums\FollowStatus;
 use App\Enums\PaywallStatus;
 use App\Models\Article;
@@ -286,3 +288,13 @@ function hiddenNames(string $html): array
 
     return $names;
 }
+
+it('montre un flux d’écoute sur la fiche, sans le juger dans le diagnostic', function (): void {
+    $alpha = Media::where('slug', 'alpha')->firstOrFail();
+    app(FeedEditor::class)->add($alpha, 'https://alpha.example/emissions.xml', role: FeedRole::Listen);
+
+    $this->get('/medias/alpha')->assertOk()
+        ->assertSeeInOrder(['Flux RSS', 'Podcast', 'https://alpha.example/emissions.xml', 'Diagnostic du flux RSS'])
+        ->assertDontSee('Alpha a 2 flux');
+    $this->get('/medias')->assertOk()->assertSee('Flux du podcast');
+});

@@ -8,6 +8,7 @@ use App\Domain\Feeds\ExcludedPaths;
 use App\Domain\Feeds\FeedEditor;
 use App\Domain\Feeds\FeedTester;
 use App\Enums\ContentFormat;
+use App\Enums\FeedRole;
 use App\Http\Controllers\Controller;
 use App\Models\Feed;
 use App\Models\Media;
@@ -31,11 +32,12 @@ final class FeedController extends Controller
             'default_format' => ['nullable', Rule::enum(ContentFormat::class)],
             'excluded_paths' => ['nullable', 'string', 'max:'.self::EXCLUDED_PATHS_MAX],
             'default_genre' => ['nullable', Rule::in(array_keys(Feed::GENRES))],
+            'role' => ['nullable', Rule::enum(FeedRole::class)],
         ]);
 
         $excluded = FeedEditor::excludedPaths($data['excluded_paths'] ?? null); // vérifié avant de tester le flux
         $test = $tester->test($data['url']);
-        $feed = $editor->add($media, $data['url'], ContentFormat::tryFrom((string) ($data['default_format'] ?? '')), excludedPaths: $excluded->paths, genre: $data['default_genre'] ?? null, outsideMediaRegion: $request->boolean('outside_media_region'));
+        $feed = $editor->add($media, $data['url'], ContentFormat::tryFrom((string) ($data['default_format'] ?? '')), excludedPaths: $excluded->paths, genre: $data['default_genre'] ?? null, outsideMediaRegion: $request->boolean('outside_media_region'), role: FeedRole::tryFrom((string) ($data['role'] ?? '')) ?? FeedRole::Letters);
         $message = $test['ok']
             ? "{$media->name} : flux ajouté ({$test['items']} articles lus)."
             : "{$media->name} : flux ajouté, mais illisible pour l’instant : {$test['error']}";
@@ -50,6 +52,7 @@ final class FeedController extends Controller
             'default_format' => ['nullable', Rule::enum(ContentFormat::class)],
             'excluded_paths' => ['nullable', 'string', 'max:'.self::EXCLUDED_PATHS_MAX],
             'default_genre' => ['nullable', Rule::in(array_keys(Feed::GENRES))],
+            'role' => ['nullable', Rule::enum(FeedRole::class)],
         ]);
 
         $editor->update($feed, [
@@ -59,6 +62,7 @@ final class FeedController extends Controller
             'excluded_paths' => $data['excluded_paths'] ?? null,
             'default_genre' => $data['default_genre'] ?? null,
             'outside_media_region' => $request->boolean('outside_media_region'),
+            'role' => FeedRole::tryFrom((string) ($data['role'] ?? '')) ?? FeedRole::Letters,
         ]);
 
         return redirect()->to(url()->previous().'#media-'.$feed->media_id)->with('status', 'Flux enregistré.');

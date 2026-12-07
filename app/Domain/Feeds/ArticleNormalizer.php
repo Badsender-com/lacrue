@@ -61,6 +61,7 @@ final class ArticleNormalizer
             publishedAt: $item->publishedAt,
             categories: $this->categories($item->categories),
             language: $this->language->resolve($item->language, $feedLanguage, $url),
+            audioUrl: $this->audioUrl($item),
         );
     }
 
@@ -180,6 +181,23 @@ final class ArticleNormalizer
         }
 
         return $feedFormat ?? ContentFormat::Article;
+    }
+
+    /** Adresse du premier fichier son joint, en http(s) et de longueur raisonnable ; null sinon (ADR 033). */
+    private function audioUrl(FeedItem $item): ?string
+    {
+        foreach ($item->enclosures as $enclosure) {
+            if (! $enclosure->isAudio()) {
+                continue;
+            }
+            $url = trim($this->decode($enclosure->url));
+            $scheme = strtolower((string) parse_url($url, PHP_URL_SCHEME));
+            if (($scheme === 'https' || $scheme === 'http') && mb_strlen($url) <= 2048 && filter_var($url, FILTER_VALIDATE_URL) !== false) {
+                return $url;
+            }
+        }
+
+        return null;
     }
 
     /** Le lien mène-t-il à une plateforme vidéo (YouTube, Vimeo, Dailymotion) ? */

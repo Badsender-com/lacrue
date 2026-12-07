@@ -3,9 +3,12 @@
 declare(strict_types=1);
 
 use App\Domain\Classification\ArticleClassifier;
+use App\Domain\Feeds\Diagnostic\MediaDiagnostic;
 use App\Domain\Feeds\FeedCollector;
 use App\Domain\Feeds\FeedEditor;
 use App\Domain\Feeds\FetchStatus;
+use App\Enums\ContentFormat;
+use App\Enums\FeedRole;
 use App\Enums\FetchPace;
 use App\Enums\FollowStatus;
 use App\Models\Article;
@@ -351,6 +354,57 @@ it('ne donne pas la région du média aux articles d’une rubrique « Ailleurs 
 
     app(ArticleClassifier::class)->classify(Article::all());
     expect($regions('greve'))->toBe([]); // le reclassement garde la marque
+});
+
+it('lit un flux d’écoute sans créer d’article : les épisodes donnent leur son aux articles connus', function (): void {
+    $main = makeFeed();
+    $listen = app(FeedEditor::class)->add($main->media, 'https://podcast.courrier-vallees.example/emissions.xml', role: FeedRole::Listen);
+    $item = fn (string $link, string $guid, string $title, string $enclosure = ''): string => "<item><title>{$title}</title><link>{$link}</link><guid>{$guid}</guid><pubDate>Sat, 21 Nov 2026 08:00:00 +0000</pubDate><description>Un résumé.</description>{$enclosure}</item>";
+    $mp3 = fn (string $name): string => "<enclosure url=\"https://cdn.courrier-vallees.example/{$name}.mp3\" type=\"audio/mpeg\" length=\"1000\"/>";
+    $rss = fn (string $items): string => '<?xml version="1.0"?><rss version="2.0"><channel><title>Courrier</title><link>https://courrier-vallees.example/</link>'.$items.'</channel></rss>';
+    Http::fakeSequence(WP_URL)
+        ->push($rss($item('https://courrier-vallees.example/emissions/matinale-1', 'a1', 'La matinale du lundi').$item('https://courrier-vallees.example/articles/edito', 'a2', 'Un édito')))
+        ->push($rss($item('https://courrier-vallees.example/emissions/matinale-2', 'a3', 'La matinale du mardi', $mp3('direct')).$item('https://courrier-vallees.example/emissions/matinale-1', 'a1', 'La matinale du lundi')));
+    Http::fake(['https://podcast.courrier-vallees.example/*' => Http::response($rss(
+        $item('http://www.courrier-vallees.example/emissions/matinale-1/', 'uuid-1', 'La matinale du lundi', $mp3('lundi'))
+        .$item('https://courrier-vallees.example/emissions/inconnue', 'uuid-2', 'Une émission inconnue', $mp3('inconnue'))
+        .$item('https://courrier-vallees.example/articles/edito', 'uuid-3', 'Un édito, sans son'),
+    ))]);
+
+    app(FeedCollector::class)->collect($main);
+    $result = app(FeedCollector::class)->collect($listen->refresh());
+
+    $lundi = Article::where('guid', 'a1')->sole();
+    expect($result->newCount)->toBe(0)
+        ->and($result->enrichedCount)->toBe(1)
+        ->and(Article::count())->toBe(2)
+        ->and($listen->articles()->count())->toBe(0)
+        ->and($listen->fresh()->default_format)->toBe(ContentFormat::Podcast)
+        ->and($lundi->format)->toBe(ContentFormat::Podcast)
+        ->and($lundi->audio_url)->toBe('https://cdn.courrier-vallees.example/lundi.mp3')
+        ->and(Article::where('guid', 'a2')->sole()->format)->toBe(ContentFormat::Article)
+        ->and(Article::where('guid', 'a2')->sole()->audio_url)->toBeNull();
+
+    // Un flux d'articles garde aussi le son joint à ses articles.
+    app(FeedCollector::class)->collect($main->refresh(), force: true);
+    $mardi = Article::where('guid', 'a3')->sole();
+    expect($mardi->format)->toBe(ContentFormat::Podcast)
+        ->and($mardi->audio_url)->toBe('https://cdn.courrier-vallees.example/direct.mp3');
+
+    app(ArticleClassifier::class)->classify(Article::all());
+    expect($lundi->fresh()->format)->toBe(ContentFormat::Podcast); // le reclassement garde le format
+});
+
+it('ne juge pas un flux d’écoute dans le diagnostic du média', function (): void {
+    $main = makeFeed();
+    $listen = app(FeedEditor::class)->add($main->media, 'https://podcast.courrier-vallees.example/emissions.xml', role: FeedRole::Listen);
+
+    $perFeed = app(MediaDiagnostic::class)->perFeed($main->media->refresh());
+
+    expect(array_map(fn (array $row): int => $row['feed']->id, $perFeed))->toBe([$main->id])
+        ->and($listen->role)->toBe(FeedRole::Listen);
+    app(FeedEditor::class)->update($listen, ['role' => FeedRole::Letters]);
+    expect(count(app(MediaDiagnostic::class)->perFeed($main->media->refresh())))->toBe(2);
 });
 
 it('refuse un genre de flux inconnu', function (): void {

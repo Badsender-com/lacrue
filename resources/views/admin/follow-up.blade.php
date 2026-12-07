@@ -130,6 +130,11 @@
                                     <label for="feed-excluded-{{ $feed->id }}">Adresses à ne pas collecter (débuts de chemin, séparés par des virgules, par exemple “/en/”)
                                         <input type="text" id="feed-excluded-{{ $feed->id }}" name="excluded_paths" value="{{ implode(', ', $feed->excluded_paths ?? []) }}" placeholder="/en/" autocomplete="off" spellcheck="false" maxlength="1010">
                                     </label>
+                                    <label for="feed-role-{{ $feed->id }}">Rôle du flux
+                                        <select id="feed-role-{{ $feed->id }}" name="role">
+                                            @foreach (\App\Enums\FeedRole::cases() as $role)<option value="{{ $role->value }}" @selected($feed->role === $role)>{{ $role->label() }}</option>@endforeach
+                                        </select>
+                                    </label>
                                     @if ($item->region)
                                         <label class="check"><input type="checkbox" name="outside_media_region" value="1" @checked($feed->outside_media_region)> Rubrique “Ailleurs” : ses articles ne reçoivent pas la région du média</label>
                                     @endif
@@ -150,6 +155,11 @@
                                 <label for="new-genre-{{ $item->id }}">Genre déclaré par ce flux
                                     <select id="new-genre-{{ $item->id }}" name="default_genre">
                                         @foreach ($genres as $value => $label)<option value="{{ $value }}">{{ $label }}</option>@endforeach
+                                    </select>
+                                </label>
+                                <label for="new-role-{{ $item->id }}">Rôle du flux
+                                    <select id="new-role-{{ $item->id }}" name="role">
+                                        @foreach (\App\Enums\FeedRole::cases() as $role)<option value="{{ $role->value }}">{{ $role->label() }}</option>@endforeach
                                     </select>
                                 </label>
                                 @if ($item->region)

@@ -8,6 +8,8 @@ use App\Domain\Classification\ArticleClassifier;
 use App\Domain\Classification\Normalizer;
 use App\Domain\Classification\UrlSections;
 use App\Domain\Selection\Freshness;
+use App\Enums\ContentFormat;
+use App\Enums\FeedRole;
 use App\Models\Article;
 use App\Models\ArticleCategory;
 use App\Models\Feed;
@@ -28,6 +30,8 @@ use Illuminate\Support\Facades\DB;
  * - Un article dont l'adresse commence par un chemin exclu du flux n'est pas collecté (ADR 028).
  * - Un flux de rubrique qui déclare un genre (« enquete ») le donne à ses articles, nouveaux ou
  *   déjà connus par un autre flux du média (ADR 029).
+ * - Un flux d'écoute (podcast qui double le site, ADR 033) ne crée aucun article : un épisode dont la
+ *   page est un article connu du média donne à cet article son fichier son et le format podcast.
  */
 final class FeedCollector
 {
@@ -81,15 +85,21 @@ final class FeedCollector
         }
 
         $articles = $this->normalizeAll($parsed, $feed);
-        $hadArticles = $feed->articles()->exists();
-        [$newCount, $knownCount, $enrichedCount] = $this->store($feed, $articles, $now, firstRead: ! $hadArticles);
+        if ($feed->role === FeedRole::Listen) {
+            // Rien n'est créé : la relève suit le rythme des épisodes, sans perte possible à mesurer.
+            $hadArticles = true;
+            [$newCount, $knownCount, $enrichedCount] = [0, count($articles), $this->listen($feed, $articles)];
+        } else {
+            $hadArticles = $feed->articles()->exists();
+            [$newCount, $knownCount, $enrichedCount] = $this->store($feed, $articles, $now, firstRead: ! $hadArticles);
+        }
 
         // Relève adaptative (T40) : rythme des articles récents du flux (ceux de cette lecture compris),
         // et perte possible quand aucun article lu n'était déjà connu.
         $decision = $this->interval->decide(new FetchHistory(
             currentMinutes: $feed->interval_minutes,
             slowerReads: $feed->slower_reads,
-            moments: $this->recentMoments($feed, $now),
+            moments: $feed->role === FeedRole::Listen ? $this->episodeMoments($articles, $now) : $this->recentMoments($feed, $now),
             feedSize: count($articles),
             newCount: $newCount,
             knownCount: $knownCount,
@@ -180,6 +190,7 @@ final class FeedCollector
                     'language' => $article->language,
                     'declared_genre' => $feed->default_genre,
                     'outside_media_region' => (bool) $feed->outside_media_region,
+                    'audio_url' => $article->audioUrl,
                     'first_seen_at' => $firstRead ? $this->freshness->firstReadSeenAt($article->publishedAt, $now->toDateTimeImmutable(), $dateCounts) : $now,
                 ]);
 
@@ -226,6 +237,108 @@ final class FeedCollector
         }
 
         return $declared;
+    }
+
+    /**
+     * Flux d'écoute (ADR 033) : chaque épisode qui a un fichier son et dont la page est un article déjà
+     * connu du média (même adresse, au protocole, au « www » et à la barre finale près) donne à cet
+     * article son fichier son, et le format podcast s'il était un simple article. Un épisode sans
+     * article connu est laissé : il sera repris à une lecture suivante, si la page arrive entre-temps
+     * par un autre flux. Renvoie le nombre d'articles changés, reclassés aussitôt.
+     *
+     * @param  list<NormalizedArticle>  $episodes
+     */
+    private function listen(Feed $feed, array $episodes): int
+    {
+        $audio = [];
+        $variants = [];
+        foreach ($episodes as $episode) {
+            if ($episode->audioUrl === null) {
+                continue;
+            }
+            $audio[self::pageKey($episode->url)] ??= $episode->audioUrl;
+            array_push($variants, ...self::pageVariants($episode->url));
+        }
+        if ($audio === []) {
+            return 0;
+        }
+
+        $changed = [];
+        foreach (array_chunk(array_values(array_unique($variants)), 500) as $chunk) {
+            foreach (Article::query()->where('media_id', $feed->media_id)->whereIn('url', $chunk)->get() as $article) {
+                $audioUrl = $audio[self::pageKey($article->url)] ?? null;
+                if ($audioUrl === null || isset($changed[$article->id])) {
+                    continue;
+                }
+                $article->audio_url = $audioUrl;
+                if ($article->format === ContentFormat::Article) {
+                    $article->format = ContentFormat::Podcast;
+                }
+                if ($article->isDirty()) {
+                    $article->save();
+                    $changed[$article->id] = $article;
+                }
+            }
+        }
+        $this->classifier->classify(array_values($changed));
+
+        return count($changed);
+    }
+
+    /** Clé d'une page : hôte sans « www », chemin sans barre finale, paramètres ; sans le protocole. */
+    private static function pageKey(string $url): string
+    {
+        $parts = parse_url($url);
+        $host = (string) preg_replace('/^www\./', '', strtolower((string) ($parts['host'] ?? '')));
+        $path = rtrim((string) ($parts['path'] ?? ''), '/');
+        $query = isset($parts['query']) ? '?'.$parts['query'] : '';
+
+        return $host.$path.$query;
+    }
+
+    /**
+     * Adresses qui ont la même clé (http ou https, avec ou sans « www », avec ou sans barre finale),
+     * pour retrouver l'article par son adresse enregistrée.
+     *
+     * @return list<string>
+     */
+    private static function pageVariants(string $url): array
+    {
+        $parts = parse_url($url);
+        $host = (string) preg_replace('/^www\./', '', strtolower((string) ($parts['host'] ?? '')));
+        $path = rtrim((string) ($parts['path'] ?? ''), '/');
+        $query = isset($parts['query']) ? '?'.$parts['query'] : '';
+        $variants = [];
+        foreach (['https://', 'http://'] as $scheme) {
+            foreach ([$host, 'www.'.$host] as $h) {
+                foreach (array_unique([$path, $path.'/', $path === '' ? '/' : $path]) as $p) {
+                    $variants[] = $scheme.$h.$p.$query;
+                }
+            }
+        }
+
+        return $variants;
+    }
+
+    /**
+     * Moments des épisodes d'un flux d'écoute, pour la relève : leur date de publication passée,
+     * dans la fenêtre d'historique (un flux d'écoute n'a pas d'articles à lui).
+     *
+     * @param  list<NormalizedArticle>  $episodes
+     * @return list<DateTimeImmutable>
+     */
+    private function episodeMoments(array $episodes, CarbonImmutable $now): array
+    {
+        $since = $now->subDays($this->interval->policy()->historyDays);
+        $moments = [];
+        foreach ($episodes as $episode) {
+            if ($episode->publishedAt !== null && $episode->publishedAt >= $since && $episode->publishedAt <= $now) {
+                $moments[] = $episode->publishedAt;
+            }
+        }
+        rsort($moments);
+
+        return $moments;
     }
 
     /**

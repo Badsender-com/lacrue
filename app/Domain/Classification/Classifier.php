@@ -225,7 +225,7 @@ final class Classifier
 
     /**
      * Le fichier joint décide (collecte) ; à défaut, les catégories et les rubriques de l'adresse
-     * (« /podcasts/ », « /emissions/ »), puis un marqueur entre crochets dans le titre (« [Podcast] »).
+     * (« /podcasts/ », « /videos/ »), puis un marqueur entre crochets dans le titre (« [Podcast] »).
      * Le reste du titre et le dernier segment de l'adresse ne sont pas lus, pour qu'« …-emissions-de-co2 »
      * ne devienne pas un podcast.
      */

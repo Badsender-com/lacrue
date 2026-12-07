@@ -22,5 +22,7 @@ final readonly class NormalizedArticle
         public array $categories,
         /** Code de langue (« fr », « en »), ou null si rien ne la dit (ADR 026). */
         public ?string $language = null,
+        /** Adresse du premier fichier son joint (ADR 033). */
+        public ?string $audioUrl = null,
     ) {}
 }

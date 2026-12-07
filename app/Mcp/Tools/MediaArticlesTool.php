@@ -54,6 +54,7 @@ final class MediaArticlesTool extends AdminTool
                 'seen' => $a->first_seen_at->format('Y-m-d'),
                 'feed_id' => $a->feed_id,
                 'format' => $a->format->value,
+                'audio_url' => $a->audio_url,
                 'investigation' => $a->is_investigation,
                 'paywalled' => $a->paywalled->value,
                 'language' => $a->language,

@@ -9,6 +9,7 @@ use App\Domain\Media\FollowUp;
 use App\Domain\Network\BlockedUrl;
 use App\Domain\Network\OutboundUrlGuard;
 use App\Enums\ContentFormat;
+use App\Enums\FeedRole;
 use App\Models\Feed;
 use App\Models\Media;
 use Illuminate\Validation\ValidationException;
@@ -21,6 +22,7 @@ use InvalidArgumentException;
  * partiraient avec lui) : il se désactive. Des débuts de chemin d'adresse peuvent être exclus de la
  * collecte d'un flux (ADR 028), par exemple « /en/ » pour des traductions publiées dans le même flux.
  * Le flux d'une rubrique « Ailleurs » d'un média local ne donne pas la région du média (ADR 032).
+ * Un flux d'écoute (podcast qui double le site) est montré sur la fiche sans créer d'article (ADR 033).
  */
 final class FeedEditor
 {
@@ -34,8 +36,9 @@ final class FeedEditor
      * @param  string|list<string>|null  $excludedPaths  débuts de chemin à ne pas collecter (ADR 028)
      * @param  ?string  $genre  genre déclaré par un flux de rubrique (Feed::GENRES, ADR 029)
      * @param  bool  $outsideMediaRegion  rubrique « Ailleurs » : pas de région du média pour ses articles (ADR 032)
+     * @param  FeedRole  $role  lettres, ou écoute seulement (podcast qui double le site, ADR 033)
      */
-    public function add(Media $media, string $url, ?ContentFormat $format = null, bool $active = true, string|array|null $excludedPaths = null, ?string $genre = null, bool $outsideMediaRegion = false): Feed
+    public function add(Media $media, string $url, ?ContentFormat $format = null, bool $active = true, string|array|null $excludedPaths = null, ?string $genre = null, bool $outsideMediaRegion = false, FeedRole $role = FeedRole::Letters): Feed
     {
         $url = $this->checkUrl($url);
         $genre = self::genre($genre);
@@ -46,11 +49,12 @@ final class FeedEditor
 
         $feed = $media->feeds()->create([
             'url' => $url,
-            'default_format' => $format,
+            'default_format' => $format ?? ($role === FeedRole::Listen ? ContentFormat::Podcast : null), // un flux d'écoute est un podcast (annuaire, fiche)
             'is_active' => $active,
             'excluded_paths' => $excluded->toStored(),
             'default_genre' => $genre,
             'outside_media_region' => $outsideMediaRegion,
+            'role' => $role,
             'interval_minutes' => FetchPolicy::fromConfig()->initialMinutes, // la collecte l'ajuste ensuite au rythme du flux (T40)
         ]);
         $this->journal->record('feed.create', 'feed', $feed->id, "{$media->name} · {$url}", [], self::snapshot($feed));
@@ -59,7 +63,7 @@ final class FeedEditor
         return $feed;
     }
 
-    /** @param  array{url?: string, default_format?: ?ContentFormat, is_active?: bool, excluded_paths?: string|list<string>|null, default_genre?: ?string, outside_media_region?: bool}  $changes */
+    /** @param  array{url?: string, default_format?: ?ContentFormat, is_active?: bool, excluded_paths?: string|list<string>|null, default_genre?: ?string, outside_media_region?: bool, role?: FeedRole}  $changes */
     public function update(Feed $feed, array $changes): Feed
     {
         $before = self::snapshot($feed);
@@ -81,6 +85,12 @@ final class FeedEditor
         }
         if (array_key_exists('default_genre', $changes)) {
             $feed->default_genre = self::genre($changes['default_genre']);
+        }
+        if (array_key_exists('role', $changes)) {
+            $feed->role = $changes['role'];
+            if ($feed->role === FeedRole::Listen && $feed->default_format === null) {
+                $feed->default_format = ContentFormat::Podcast;
+            }
         }
         if (array_key_exists('outside_media_region', $changes)) {
             $feed->outside_media_region = $changes['outside_media_region'];
@@ -149,7 +159,7 @@ final class FeedEditor
     /** @return array<string, mixed> */
     public static function snapshot(Feed $feed): array
     {
-        return ['url' => $feed->url, 'default_format' => $feed->default_format?->value, 'is_active' => (bool) $feed->is_active, 'excluded_paths' => $feed->excluded_paths ?? [], 'default_genre' => $feed->default_genre, 'outside_media_region' => (bool) $feed->outside_media_region];
+        return ['url' => $feed->url, 'default_format' => $feed->default_format?->value, 'is_active' => (bool) $feed->is_active, 'excluded_paths' => $feed->excluded_paths ?? [], 'default_genre' => $feed->default_genre, 'outside_media_region' => (bool) $feed->outside_media_region, 'role' => $feed->role->value];
     }
 
     /** Genre d'un flux de rubrique : une clé de Feed::GENRES, ou null (« aucun », chaîne vide). */

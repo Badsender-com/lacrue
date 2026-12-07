@@ -6,6 +6,7 @@ namespace App\Models;
 
 use App\Enums\AuditStatus;
 use App\Enums\ContentFormat;
+use App\Enums\FeedRole;
 use App\Enums\FetchPace;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -30,6 +31,7 @@ use Illuminate\Support\Carbon;
  * @property Carbon|null $observed_at
  * @property list<string>|null $excluded_paths débuts de chemin non collectés (ADR 028)
  * @property string|null $default_genre genre déclaré par un flux de rubrique (« enquete », ADR 029)
+ * @property FeedRole $role lettres, ou écoute seulement (podcast qui double le site, ADR 033)
  * @property bool $outside_media_region flux de rubrique « Ailleurs » : ses articles ne reçoivent pas la région du média (ADR 032)
  */
 class Feed extends Model
@@ -38,6 +40,9 @@ class Feed extends Model
     public const GENRES = ['enquete' => 'Enquêtes et reportages'];
 
     protected $guarded = ['id'];
+
+    /** @var array<string, mixed> */
+    protected $attributes = ['role' => 'letters'];
 
     /**
      * @return array<string, string>
@@ -49,6 +54,7 @@ class Feed extends Model
             'audit_status' => AuditStatus::class,
             'is_active' => 'boolean',
             'outside_media_region' => 'boolean',
+            'role' => FeedRole::class,
             'interval_minutes' => 'integer',
             'fetch_pace' => FetchPace::class,
             'slower_reads' => 'integer',
