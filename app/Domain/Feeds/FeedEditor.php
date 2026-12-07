@@ -20,6 +20,7 @@ use InvalidArgumentException;
  * les articles quand leurs fichiers joints ne le disent pas. Un flux ne se supprime pas (ses articles
  * partiraient avec lui) : il se désactive. Des débuts de chemin d'adresse peuvent être exclus de la
  * collecte d'un flux (ADR 028), par exemple « /en/ » pour des traductions publiées dans le même flux.
+ * Le flux d'une rubrique « Ailleurs » d'un média local ne donne pas la région du média (ADR 032).
  */
 final class FeedEditor
 {
@@ -32,8 +33,9 @@ final class FeedEditor
     /**
      * @param  string|list<string>|null  $excludedPaths  débuts de chemin à ne pas collecter (ADR 028)
      * @param  ?string  $genre  genre déclaré par un flux de rubrique (Feed::GENRES, ADR 029)
+     * @param  bool  $outsideMediaRegion  rubrique « Ailleurs » : pas de région du média pour ses articles (ADR 032)
      */
-    public function add(Media $media, string $url, ?ContentFormat $format = null, bool $active = true, string|array|null $excludedPaths = null, ?string $genre = null): Feed
+    public function add(Media $media, string $url, ?ContentFormat $format = null, bool $active = true, string|array|null $excludedPaths = null, ?string $genre = null, bool $outsideMediaRegion = false): Feed
     {
         $url = $this->checkUrl($url);
         $genre = self::genre($genre);
@@ -48,6 +50,7 @@ final class FeedEditor
             'is_active' => $active,
             'excluded_paths' => $excluded->toStored(),
             'default_genre' => $genre,
+            'outside_media_region' => $outsideMediaRegion,
             'interval_minutes' => FetchPolicy::fromConfig()->initialMinutes, // la collecte l'ajuste ensuite au rythme du flux (T40)
         ]);
         $this->journal->record('feed.create', 'feed', $feed->id, "{$media->name} · {$url}", [], self::snapshot($feed));
@@ -56,7 +59,7 @@ final class FeedEditor
         return $feed;
     }
 
-    /** @param  array{url?: string, default_format?: ?ContentFormat, is_active?: bool, excluded_paths?: string|list<string>|null, default_genre?: ?string}  $changes */
+    /** @param  array{url?: string, default_format?: ?ContentFormat, is_active?: bool, excluded_paths?: string|list<string>|null, default_genre?: ?string, outside_media_region?: bool}  $changes */
     public function update(Feed $feed, array $changes): Feed
     {
         $before = self::snapshot($feed);
@@ -78,6 +81,9 @@ final class FeedEditor
         }
         if (array_key_exists('default_genre', $changes)) {
             $feed->default_genre = self::genre($changes['default_genre']);
+        }
+        if (array_key_exists('outside_media_region', $changes)) {
+            $feed->outside_media_region = $changes['outside_media_region'];
         }
         if (array_key_exists('excluded_paths', $changes)) {
             $feed->excluded_paths = self::excludedPaths($changes['excluded_paths'])->toStored();
@@ -143,7 +149,7 @@ final class FeedEditor
     /** @return array<string, mixed> */
     public static function snapshot(Feed $feed): array
     {
-        return ['url' => $feed->url, 'default_format' => $feed->default_format?->value, 'is_active' => (bool) $feed->is_active, 'excluded_paths' => $feed->excluded_paths ?? [], 'default_genre' => $feed->default_genre];
+        return ['url' => $feed->url, 'default_format' => $feed->default_format?->value, 'is_active' => (bool) $feed->is_active, 'excluded_paths' => $feed->excluded_paths ?? [], 'default_genre' => $feed->default_genre, 'outside_media_region' => (bool) $feed->outside_media_region];
     }
 
     /** Genre d'un flux de rubrique : une clé de Feed::GENRES, ou null (« aucun », chaîne vide). */

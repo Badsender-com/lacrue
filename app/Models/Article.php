@@ -17,6 +17,7 @@ use Illuminate\Support\Carbon;
  * @property ContentFormat $format
  * @property Carbon|null $published_at
  * @property string|null $declared_genre genre déclaré par un flux de rubrique du média (ADR 029)
+ * @property bool $outside_media_region vu dans un flux de rubrique « Ailleurs » du média : pas de région du média (ADR 032)
  * @property Carbon $first_seen_at
  * @property Paywalled $paywalled
  * @property bool $is_investigation
@@ -40,6 +41,7 @@ class Article extends Model
             'paywalled' => Paywalled::class,
             'is_investigation' => 'boolean',
             'is_sponsored' => 'boolean',
+            'outside_media_region' => 'boolean',
             'in_excluded_category' => 'boolean',
         ];
     }

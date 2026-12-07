@@ -30,6 +30,7 @@ use Illuminate\Support\Carbon;
  * @property Carbon|null $observed_at
  * @property list<string>|null $excluded_paths débuts de chemin non collectés (ADR 028)
  * @property string|null $default_genre genre déclaré par un flux de rubrique (« enquete », ADR 029)
+ * @property bool $outside_media_region flux de rubrique « Ailleurs » : ses articles ne reçoivent pas la région du média (ADR 032)
  */
 class Feed extends Model
 {
@@ -47,6 +48,7 @@ class Feed extends Model
             'default_format' => ContentFormat::class,
             'audit_status' => AuditStatus::class,
             'is_active' => 'boolean',
+            'outside_media_region' => 'boolean',
             'interval_minutes' => 'integer',
             'fetch_pace' => FetchPace::class,
             'slower_reads' => 'integer',

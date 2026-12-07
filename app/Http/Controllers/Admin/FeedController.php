@@ -35,7 +35,7 @@ final class FeedController extends Controller
 
         $excluded = FeedEditor::excludedPaths($data['excluded_paths'] ?? null); // vérifié avant de tester le flux
         $test = $tester->test($data['url']);
-        $feed = $editor->add($media, $data['url'], ContentFormat::tryFrom((string) ($data['default_format'] ?? '')), excludedPaths: $excluded->paths, genre: $data['default_genre'] ?? null);
+        $feed = $editor->add($media, $data['url'], ContentFormat::tryFrom((string) ($data['default_format'] ?? '')), excludedPaths: $excluded->paths, genre: $data['default_genre'] ?? null, outsideMediaRegion: $request->boolean('outside_media_region'));
         $message = $test['ok']
             ? "{$media->name} : flux ajouté ({$test['items']} articles lus)."
             : "{$media->name} : flux ajouté, mais illisible pour l’instant : {$test['error']}";
@@ -58,6 +58,7 @@ final class FeedController extends Controller
             'is_active' => $request->boolean('is_active'),
             'excluded_paths' => $data['excluded_paths'] ?? null,
             'default_genre' => $data['default_genre'] ?? null,
+            'outside_media_region' => $request->boolean('outside_media_region'),
         ]);
 
         return redirect()->to(url()->previous().'#media-'.$feed->media_id)->with('status', 'Flux enregistré.');

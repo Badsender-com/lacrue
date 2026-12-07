@@ -179,6 +179,7 @@ final class FeedCollector
                     'published_at' => $article->publishedAt,
                     'language' => $article->language,
                     'declared_genre' => $feed->default_genre,
+                    'outside_media_region' => (bool) $feed->outside_media_region,
                     'first_seen_at' => $firstRead ? $this->freshness->firstReadSeenAt($article->publishedAt, $now->toDateTimeImmutable(), $dateCounts) : $now,
                 ]);
 
@@ -189,6 +190,7 @@ final class FeedCollector
 
         $enriched = $this->addNewCategories($articles, $known);
         $enriched = [...$enriched, ...$this->declareGenre($feed, $known, $enriched)];
+        $enriched = [...$enriched, ...$this->declareOutsideRegion($feed, $known, $enriched)];
 
         // Classement dans la foulée (T10) : un article collecté est tout de suite rangé, et un article
         // déjà connu qui gagne une catégorie est rangé de nouveau.
@@ -224,6 +226,35 @@ final class FeedCollector
         }
 
         return $declared;
+    }
+
+    /**
+     * Flux de rubrique « Ailleurs » d'un média local (ADR 032) : ses articles, souvent déjà connus par
+     * le flux principal avec le même guid, ne reçoivent plus la région du média, puis sont reclassés.
+     * La marque n'est jamais retirée.
+     *
+     * @param  Collection<string, Article>  $known
+     * @param  list<Article>  $already  articles déjà à reclasser (pas deux fois)
+     * @return list<Article>
+     */
+    private function declareOutsideRegion(Feed $feed, Collection $known, array $already): array
+    {
+        if (! $feed->outside_media_region) {
+            return [];
+        }
+        $skip = array_flip(array_map(static fn (Article $a): int => $a->id, $already));
+        $marked = [];
+        foreach ($known as $article) {
+            if ($article->outside_media_region) {
+                continue;
+            }
+            $article->forceFill(['outside_media_region' => true])->save();
+            if (! isset($skip[$article->id])) {
+                $marked[] = $article;
+            }
+        }
+
+        return $marked;
     }
 
     /**

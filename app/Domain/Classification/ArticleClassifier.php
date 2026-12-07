@@ -65,7 +65,7 @@ final class ArticleClassifier
                     url: $article->url,
                     categories: $article->categories->pluck('value')->all(),
                     mediaThemes: $context['themes'],
-                    mediaRegion: $context['region'],
+                    mediaRegion: $article->outside_media_region ? null : $context['region'], // rubrique « Ailleurs » (ADR 032)
                     mediaPaywall: $context['paywall'],
                     format: $article->format ?? ContentFormat::Article, // modèle juste créé : défaut de la base pas encore relu
                     validatedMappings: $context['validated'],

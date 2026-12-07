@@ -327,6 +327,32 @@ it('donne le genre d’un flux de rubrique à ses articles, même déjà connus 
     expect($gaz->fresh()->is_investigation)->toBeTrue(); // le reclassement garde le genre déclaré
 });
 
+it('ne donne pas la région du média aux articles d’une rubrique « Ailleurs », même déjà connus par le flux principal', function (): void {
+    $main = makeFeed();
+    $main->media->forceFill(['region' => 'bourgogne-franche-comte'])->save();
+    $elsewhere = app(FeedEditor::class)->add($main->media, 'https://courrier-vallees.example/spip.php?page=backend&id_rubrique=12', outsideMediaRegion: true);
+    $item = fn (string $slug, string $title): string => "<item><title>{$title}</title><link>https://courrier-vallees.example/{$slug}/</link><guid>https://courrier-vallees.example/?p={$slug}</guid><pubDate>Sat, 21 Nov 2026 08:00:00 +0000</pubDate><description>Un résumé.</description></item>";
+    $rss = fn (string $items): string => '<?xml version="1.0"?><rss version="2.0"><channel><title>Courrier</title><link>https://courrier-vallees.example/</link>'.$items.'</channel></rss>';
+    Http::fake([
+        WP_URL => Http::response($rss($item('greve', 'Une grève dans un entrepôt').$item('marche', 'Le marché du samedi'))),
+        'https://courrier-vallees.example/spip.php*' => Http::response($rss($item('greve', 'Une grève dans un entrepôt').$item('expulsion', 'Une expulsion dans un squat'))),
+    ]);
+    $regions = fn (string $slug): array => Article::where('guid', "https://courrier-vallees.example/?p={$slug}")->sole()->places()->pluck('region')->all();
+
+    app(FeedCollector::class)->collect($main->refresh());
+    expect($regions('greve'))->toBe(['bourgogne-franche-comte']);
+
+    app(FeedCollector::class)->collect($elsewhere->refresh());
+
+    expect($regions('greve'))->toBe([])
+        ->and(Article::where('guid', 'https://courrier-vallees.example/?p=greve')->sole()->outside_media_region)->toBeTrue()
+        ->and($regions('expulsion'))->toBe([])
+        ->and($regions('marche'))->toBe(['bourgogne-franche-comte']);
+
+    app(ArticleClassifier::class)->classify(Article::all());
+    expect($regions('greve'))->toBe([]); // le reclassement garde la marque
+});
+
 it('refuse un genre de flux inconnu', function (): void {
     $feed = makeFeed();
 

@@ -130,6 +130,9 @@
                                     <label for="feed-excluded-{{ $feed->id }}">Adresses à ne pas collecter (débuts de chemin, séparés par des virgules, par exemple “/en/”)
                                         <input type="text" id="feed-excluded-{{ $feed->id }}" name="excluded_paths" value="{{ implode(', ', $feed->excluded_paths ?? []) }}" placeholder="/en/" autocomplete="off" spellcheck="false" maxlength="1010">
                                     </label>
+                                    @if ($item->region)
+                                        <label class="check"><input type="checkbox" name="outside_media_region" value="1" @checked($feed->outside_media_region)> Rubrique “Ailleurs” : ses articles ne reçoivent pas la région du média</label>
+                                    @endif
                                     <label class="check"><input type="checkbox" name="is_active" value="1" @checked($feed->is_active)> Lu par la collecte</label>
                                     <div><button type="submit">Enregistrer ce flux</button></div>
                                 </form>
@@ -149,6 +152,9 @@
                                         @foreach ($genres as $value => $label)<option value="{{ $value }}">{{ $label }}</option>@endforeach
                                     </select>
                                 </label>
+                                @if ($item->region)
+                                    <label class="check"><input type="checkbox" name="outside_media_region" value="1"> Rubrique “Ailleurs” : ses articles ne reçoivent pas la région du média</label>
+                                @endif
                                 <div><button type="submit">Tester et ajouter</button></div>
                             </form>
                         </details>
