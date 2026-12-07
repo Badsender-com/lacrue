@@ -248,6 +248,8 @@ it('ne prend pas une enquête judiciaire ou citée pour une enquête du média',
     'Bilal est décédé et l’enquête est à la traîne',
     'Manifeste pour la recherche-création, sur Enquête sur le double fantôme',
     'Un documentaire sur les mineurs de Lorraine',
+    'La justice s’obstine à enquêter sur nos sources',
+    'Le gouvernement réclame la censure de l’enquête « Egypt Papers »',
 ]);
 
 it('garde l’enquête quand le média la déclare, et les reportages', function (array $overrides): void {
@@ -284,8 +286,19 @@ it('ne prend pas un sujet pour un format : jeu vidéo, Radio France', function (
     'jeu, puis vidéo' => [['Jeu', 'Vidéo', 'jeu vidéo'], ContentFormat::Article],
     'industrie du jeu vidéo' => [['industrie du jeu video'], ContentFormat::Article],
     'Radio France' => [['France Inter', 'Radio France'], ContentFormat::Article],
+    'DVD recommandé' => [['Sélection', 'DVD - Vidéo'], ContentFormat::Article],
+    'émission de radio des sites Mutu' => [['Sur les ondes', 'Prison'], ContentFormat::Podcast],
     'la radio du média' => [['La radio', 'climat'], ContentFormat::Podcast],
     'vidéos du média' => [['Vidéos', 'Manifestation'], ContentFormat::Video],
+]);
+
+it('lit un marqueur entre crochets dans le titre, et rien d’autre du titre', function (string $title, ContentFormat $expected): void {
+    expect($this->classifier->classify(input(['title' => $title]))->format)->toBe($expected);
+})->with([
+    'podcast' => ['Sociologie des racismes. Entretien avec un chercheur [Podcast]', ContentFormat::Podcast],
+    'vidéo en tête' => ['[Vidéo] La manifestation de samedi', ContentFormat::Video],
+    'mot sans crochets' => ['Le podcast qui raconte la grève', ContentFormat::Article],
+    'émissions de CO2' => ['Les émissions de CO2 repartent', ContentFormat::Article],
 ]);
 
 it('ne lit pas les mots de format dans le titre de l’adresse, seulement dans ses rubriques', function (string $url, ContentFormat $expected): void {

@@ -328,7 +328,9 @@
       "\\bcommissions? d enquete\\b",
       "\\benqueteurs?\\b",
       "\\bl enquete (est|etait|a|avait|avance|avancent|pietine|traine|patine|se poursuit|continue|reste|n a|n est|n avance)\\b",
-      "\\b(sur|de|a propos d|autour d|lecture d) enquete sur\\b"
+      "\\b(sur|de|a propos d|autour d|lecture d) enquete sur\\b",
+      "\\benquet(er|ent|ait|aient)\\b",
+      "\\b(censure|retrait|suppression|attaque contre|plainte contre) (de |d )?l enquete\\b"
     ]
   },
   "bruit": [
@@ -389,7 +391,22 @@
     "post",
     "general",
     "autres",
-    "misc"
+    "misc",
+    "le dossier",
+    "sommaire",
+    "au sommaire",
+    "une principale",
+    "une secondaire",
+    "une secondaire gauche",
+    "une secondaire droite",
+    "sous une",
+    "sous unes",
+    "podcasts",
+    "emissions",
+    "emission radio",
+    "photos",
+    "brochures",
+    "discussions debats"
   ],
   "_note_bruit_motifs": "Motifs (expressions régulières) comparés à la catégorie normalisée (minuscules, sans accents, ponctuation en espaces) : une catégorie qui y répond est ignorée, comme la liste « bruit ». Pour les rubriques qui changent à chaque numéro ou chaque jour : dates d'édition, numéros, codes de mise en page.",
   "bruit_motifs": [

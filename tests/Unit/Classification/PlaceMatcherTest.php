@@ -113,3 +113,13 @@ it('reconnaît les pays proposés au lecteur', function (string $text, array $ex
     ['La Suisse et la Belgique', ['CH', 'BE']],
     ['Le drapeau en berne à Paris', []],
 ]);
+
+it('ne prend pas une réunion pour La Réunion', function (string $text, array $expected): void {
+    expect($this->places->regions($text))->toBe($expected);
+})->with([
+    'réunion d’un collectif' => ['Réunion du collectif Stop DataOne à Grenoble', ['auvergne-rhone-alpes']],
+    'réunion publique' => ['Une réunion publique sur le logement', []],
+    'réunion d’information' => ['Réunion d’information des parents d’élèves', []],
+    'l’île' => ['Cyclone : alerte rouge à La Réunion', ['la-reunion']],
+    'l’île, sans article' => ['Grève générale en Guadeloupe et à la Réunion', ['la-reunion', 'guadeloupe']],
+]);

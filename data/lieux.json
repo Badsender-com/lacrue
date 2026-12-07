@@ -37,7 +37,8 @@
     "Bure",
     "Calvi",
     "Rochefort",
-    "Agde"
+    "Agde",
+    "Réunion"
   ],
   "_note_ignores": "Noms et expressions qui ne désignent pas un lieu français, retirés du texte avant la recherche : noms trop ambigus seuls (Vienne : département, ville de l'Isère et capitale de l'Autriche ; Saint-Denis : Seine-Saint-Denis et préfecture de La Réunion ; Valence : aussi en Espagne ; Loire : le fleuve plus souvent que le département), et expressions où un nom de département n'est pas un lieu (« Nord-Sud », « Corée du Nord »). Les formes longues restent reconnues (Haute-Vienne, Seine-Saint-Denis, Loire-Atlantique).",
   "ignores": [
@@ -61,7 +62,11 @@
     "Dakota du Nord",
     "Nord-Kivu",
     "Sud-Kivu",
-    "Rhénanie-du-Nord-Westphalie"
+    "Rhénanie-du-Nord-Westphalie",
+    "Réunion du",
+    "Réunion de",
+    "Réunion des",
+    "Réunion d'"
   ],
   "_note_composes": "Noms reconnus seulement seuls, pas liés à un autre mot par un trait d'union : « Nord » est le département, mais « Nord-Kivu » (RDC), « Rhénanie-du-Nord » ou « Nord-Ouest » ne sont pas en France. Les noms composés de la liste (« Nord-Pas-de-Calais ») restent reconnus.",
   "hors_noms_composes": [

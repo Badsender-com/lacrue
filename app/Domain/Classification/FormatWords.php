@@ -14,16 +14,20 @@ use App\Enums\ContentFormat;
  */
 final class FormatWords
 {
-    private const PODCAST_WORDS = ['podcast', 'podcasts', 'radio', 'balado', 'baladodiffusion'];
+    /** « Sur les ondes » : le mot-clé des émissions de radio des sites du réseau Mutu. */
+    private const PODCAST_WORDS = ['podcast', 'podcasts', 'radio', 'balado', 'baladodiffusion', 'sur les ondes'];
 
     private const VIDEO_WORDS = ['video', 'videos', 'documentaire video', 'web tv', 'webtv'];
 
     /**
-     * Sujets qui contiennent un mot de format sans en être un : un article sur un jeu vidéo ou sur
-     * Radio France est un article. Retirés du texte avant la comparaison ; « Jeu » puis « Vidéo »
-     * (deux catégories voisines) se lisent aussi « jeu vidéo ».
+     * Sujets qui contiennent un mot de format sans en être un : un article sur un jeu vidéo, sur
+     * Radio France ou la recommandation d'un DVD est un article. Retirés du texte avant la
+     * comparaison ; « Jeu » puis « Vidéo » (deux catégories voisines) se lisent aussi « jeu vidéo ».
      */
-    private const SUBJECTS = '/\\b(jeux? videos?|video games?|radio france)\\b/';
+    private const SUBJECTS = '/\\b(jeux? videos?|video games?|radio france|dvds?( videos?)?)\\b/';
+
+    /** Marqueur entre crochets dans le titre, que certains médias ajoutent à leurs émissions : « … [Podcast] ». */
+    private const TITLE_MARKER = '/\\[\\s*(podcast|balado|vid[ée]o)\\s*\\]/iu';
 
     public function __construct(private readonly Normalizer $normalizer = new Normalizer) {}
 
@@ -43,5 +47,18 @@ final class FormatWords
         }
 
         return null;
+    }
+
+    /**
+     * Format annoncé par un marqueur entre crochets dans le titre (« Entretien avec… [Podcast] »).
+     * Seul le marqueur compte : le reste du titre n'est jamais lu pour le format.
+     */
+    public function titleMarker(string $title): ?ContentFormat
+    {
+        if (preg_match(self::TITLE_MARKER, $title, $m) !== 1) {
+            return null;
+        }
+
+        return in_array(mb_strtolower($m[1]), ['podcast', 'balado'], true) ? ContentFormat::Podcast : ContentFormat::Video;
     }
 }

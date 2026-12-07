@@ -124,7 +124,7 @@ final class Classifier
             isInvestigation: $input->declaredGenre === 'enquete'
                 || $this->matcher->hasGenre('enquete', $input->title.' '.$this->urlSections->slug($input->url), [...$useful, ...$sections]),
             paywalled: $this->paywalled($input->mediaPaywall, implode(' ', [$input->title, ...$input->categories]), $input->categories),
-            format: $this->format($input->format, implode(' ', [...$sections, ...$input->categories])), // « Podcast » est du bruit pour les thèmes, pas pour le format
+            format: $this->format($input->format, implode(' ', [...$sections, ...$input->categories]), $input->title), // « Podcast » est du bruit pour les thèmes, pas pour le format
             proposedMappings: array_values($proposed),
             isSponsored: $this->matcher->hasSponsoredMarker(implode(' ', [$input->title, ...$input->categories]))
                 || $this->matcher->hasSponsoredOpening($input->excerpt),
@@ -225,15 +225,16 @@ final class Classifier
 
     /**
      * Le fichier joint décide (collecte) ; à défaut, les catégories et les rubriques de l'adresse
-     * (« /podcasts/ », « /emissions/ »). Le dernier segment de l'adresse porte le titre : il n'est
-     * pas lu, pour qu'« …-emissions-de-co2 » ne devienne pas un podcast.
+     * (« /podcasts/ », « /emissions/ »), puis un marqueur entre crochets dans le titre (« [Podcast] »).
+     * Le reste du titre et le dernier segment de l'adresse ne sont pas lus, pour qu'« …-emissions-de-co2 »
+     * ne devienne pas un podcast.
      */
-    private function format(ContentFormat $current, string $signals): ContentFormat
+    private function format(ContentFormat $current, string $signals, string $title): ContentFormat
     {
         if ($current !== ContentFormat::Article) {
             return $current;
         }
 
-        return $this->formatWords->format($signals) ?? $current;
+        return $this->formatWords->format($signals) ?? $this->formatWords->titleMarker($title) ?? $current;
     }
 }
