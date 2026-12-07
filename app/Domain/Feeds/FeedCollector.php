@@ -20,6 +20,9 @@ use Illuminate\Support\Facades\DB;
  * Lit un flux, enregistre ses nouveaux articles et planifie la lecture suivante.
  *
  * - Un article déjà connu (même média, même guid) n'est jamais recréé ni modifié.
+ * - Un article republié après correction de son titre (nouveau guid, même date de publication, titre
+ *   presque identique, ancien guid disparu du flux) met à jour l'article connu au lieu d'en créer un
+ *   second (CorrectedArticle).
  * - first_seen_at = moment de la collecte : c'est lui qui sert aux envois, pas la date du flux.
  * - Chaque lecture laisse une ligne dans feed_fetches.
  * - Un article dont l'adresse commence par un chemin exclu du flux n'est pas collecté (ADR 028).
@@ -39,6 +42,7 @@ final class FeedCollector
         private readonly Freshness $freshness,
         private readonly Normalizer $categoryNormalizer = new Normalizer,
         private readonly UrlSections $urlSections = new UrlSections,
+        private readonly CorrectedArticle $corrected = new CorrectedArticle,
     ) {}
 
     /** @param  bool  $force  lecture complète, sans requête conditionnelle (pour observer le flux) */
@@ -138,6 +142,7 @@ final class FeedCollector
             ->keyBy('guid');
 
         $new = array_values(array_filter($articles, static fn (NormalizedArticle $a): bool => ! $known->has($a->guid)));
+        [$new, $corrections] = $firstRead ? [$new, []] : $this->corrections($feed, $new, $articles, $now);
         $created = [];
 
         // Première lecture d'un flux (ADR 008) : ses archives gardent leur date de publication comme
@@ -146,7 +151,19 @@ final class FeedCollector
             static fn (NormalizedArticle $a): ?int => $a->publishedAt?->getTimestamp(), $articles,
         ), static fn (?int $t): bool => $t !== null));
 
-        DB::transaction(function () use ($feed, $new, $now, $firstRead, $dateCounts, &$created): void {
+        DB::transaction(function () use ($feed, $new, $corrections, $now, $firstRead, $dateCounts, &$created): void {
+            foreach ($corrections as [$model, $article]) {
+                // Le média a corrigé son article : on garde la ligne (et les lettres qui la citent),
+                // avec le titre, l'adresse et le guid corrigés.
+                $model->update(array_filter([
+                    'guid' => $article->guid,
+                    'url' => $article->url,
+                    'title' => $article->title,
+                    'excerpt' => $article->excerpt,
+                    'image_url' => $article->imageUrl,
+                ], static fn ($value): bool => $value !== null));
+            }
+
             foreach ($new as $article) {
                 $model = Article::create([
                     'media_id' => $feed->media_id,
@@ -171,9 +188,57 @@ final class FeedCollector
 
         // Classement dans la foulée (T10) : un article collecté est tout de suite rangé, et un article
         // déjà connu qui gagne une catégorie est rangé de nouveau.
-        $this->classifier->classify([...$created, ...$enriched]);
+        $this->classifier->classify([...$created, ...$enriched, ...array_column($corrections, 0)]);
 
         return [count($new), count($articles) - count($new), count($enriched)];
+    }
+
+    /**
+     * Sépare, parmi les nouveaux articles, ceux qui sont la version corrigée d'un article déjà connu
+     * du même flux : même date de publication, titre presque identique, et l'ancien guid n'est plus
+     * dans le flux (sinon ce sont deux articles, comme deux épisodes d'une série publiés ensemble).
+     *
+     * @param  list<NormalizedArticle>  $new
+     * @param  list<NormalizedArticle>  $batch
+     * @return array{0: list<NormalizedArticle>, 1: list<array{0: Article, 1: NormalizedArticle}>}
+     */
+    private function corrections(Feed $feed, array $new, array $batch, CarbonImmutable $now): array
+    {
+        $dates = array_values(array_unique(array_filter(array_map(
+            static fn (NormalizedArticle $a): ?string => $a->publishedAt === null ? null : CarbonImmutable::instance($a->publishedAt)->utc()->toDateTimeString(),
+            $new,
+        ))));
+        if ($dates === []) {
+            return [$new, []];
+        }
+
+        $inFeed = array_map(static fn (NormalizedArticle $a): string => $a->guid, $batch);
+        $candidates = Article::query()
+            ->where('feed_id', $feed->id)
+            ->whereIn('published_at', $dates)
+            ->where('first_seen_at', '>=', $now->subDays(30))
+            ->whereNotIn('guid', $inFeed)
+            ->get();
+        if ($candidates->isEmpty()) {
+            return [$new, []];
+        }
+
+        $kept = [];
+        $corrections = [];
+        foreach ($new as $article) {
+            $date = $article->publishedAt === null ? null : CarbonImmutable::instance($article->publishedAt)->utc()->toDateTimeString();
+            $match = $date === null ? null : $candidates->first(fn (Article $old): bool => $old->published_at?->copy()->utc()->toDateTimeString() === $date
+                && $this->corrected->sameArticle($old->title, $article->title));
+            if ($match === null) {
+                $kept[] = $article;
+
+                continue;
+            }
+            $corrections[] = [$match, $article];
+            $candidates = $candidates->reject(fn (Article $old): bool => $old->id === $match->id);
+        }
+
+        return [$kept, $corrections];
     }
 
     /**

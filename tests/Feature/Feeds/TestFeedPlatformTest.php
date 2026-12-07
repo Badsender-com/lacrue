@@ -65,3 +65,14 @@ it('donne le format des plateformes de vidéo et de son, rien pour les lettres',
         ->and(FeedPlatform::format('https://journal.example/feed'))->toBeNull()
         ->and(FeedPlatform::format(null))->toBeNull();
 });
+
+it('refuse un flux dont aucun élément n’a de lien vers une page du site', function (): void {
+    $url = 'https://api.podcasts.example/rss.xml';
+    Http::fake([$url => Http::response('<?xml version="1.0"?><rss version="2.0"><channel><title>Pagaille</title><item><title>Épisode 1</title><guid isPermaLink="false">ep1</guid><enclosure url="https://cdn.podcasts.example/ep1.mp3" type="audio/mpeg" length="1"/></item></channel></rss>')]);
+
+    $result = app(FeedTester::class)->test($url);
+
+    expect($result['ok'])->toBeFalse()
+        ->and($result['items_without_link'])->toBe(1)
+        ->and($result['error'])->toContain('lien');
+});

@@ -8,12 +8,13 @@ use App\Enums\ContentFormat;
 
 /**
  * Mots qui disent le format d'un article dans ses catégories et les rubriques de son adresse
- * (« Podcast », « /emissions/ », « Vidéos »). Jamais dans le titre : « émissions de CO2 »,
- * « la vidéo qui accuse » parlent d'autre chose.
+ * (« Podcast », « /videos/ »). Jamais dans le titre : « émissions de CO2 », « la vidéo qui
+ * accuse » parlent d'autre chose. « Émission » n'en fait pas partie : chez une radio c'est du son,
+ * chez une web TV de la vidéo (QG, Blast) ; le format vient alors du fichier joint ou du flux.
  */
 final class FormatWords
 {
-    private const PODCAST_WORDS = ['podcast', 'podcasts', 'emission', 'emissions', 'radio', 'balado', 'baladodiffusion'];
+    private const PODCAST_WORDS = ['podcast', 'podcasts', 'radio', 'balado', 'baladodiffusion'];
 
     private const VIDEO_WORDS = ['video', 'videos', 'documentaire video', 'web tv', 'webtv'];
 

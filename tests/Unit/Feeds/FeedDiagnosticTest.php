@@ -117,6 +117,8 @@ it('juge chaque critère observé', function (array $obs, string $key, Diagnosti
 })->with([
     'peu d’articles' => [['items' => 4], 'depth', DiagnosticLevel::Improve, 'few'],
     'extraits vides' => [['emptyExcerpts' => 6], 'excerpt', DiagnosticLevel::Improve, 'empty'],
+    'un extrait vide sur cinq' => [['emptyExcerpts' => 2], 'excerpt', DiagnosticLevel::Improve, 'empty'],
+    'un extrait vide sur dix : bon' => [['emptyExcerpts' => 1], 'excerpt', DiagnosticLevel::Good, 'ok'],
     'texte intégral : à savoir' => [['fullTexts' => 7], 'excerpt', DiagnosticLevel::Info, 'full_text'],
     'aucune catégorie' => [['withCategories' => 0], 'categories', DiagnosticLevel::Improve, 'none'],
     'catégories partielles' => [['withCategories' => 3], 'categories', DiagnosticLevel::Improve, 'partial'],

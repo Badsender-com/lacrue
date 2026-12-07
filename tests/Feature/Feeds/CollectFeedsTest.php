@@ -251,3 +251,40 @@ describe('lacrue:fetch', function (): void {
             ->and($event->onOneServer)->toBeTrue();
     });
 });
+
+function rssWith(array $items): string
+{
+    $xml = '<?xml version="1.0" encoding="UTF-8"?><rss version="2.0"><channel><title>Blast</title><link>https://courrier-vallees.example/</link>';
+    foreach ($items as [$slug, $title]) {
+        $xml .= "<item><title>{$title}</title><link>https://courrier-vallees.example/articles/{$slug}</link><guid>https://courrier-vallees.example/articles/{$slug}</guid><pubDate>Sat, 05 Dec 2026 16:00:00 +0000</pubDate><description>Une lettre ouverte.</description></item>";
+    }
+
+    return $xml.'</channel></rss>';
+}
+
+it('met à jour l’article dont le média a corrigé le titre et l’adresse, au lieu d’en créer un second', function (): void {
+    $feed = makeFeed();
+    Http::fakeSequence(WP_URL)
+        ->push(rssWith([['cher-robert-mesnard-boxing-day-105-v2mw', 'Cher Robert Mesnard – Boxing Day #105']]))
+        ->push(rssWith([['cher-robert-menard-boxing-day-105-v2mw', 'Cher Robert Ménard – Boxing Day #105']]));
+
+    app(FeedCollector::class)->collect($feed);
+    app(FeedCollector::class)->collect($feed->refresh(), force: true);
+
+    $article = Article::sole();
+    expect($article->title)->toBe('Cher Robert Ménard – Boxing Day #105')
+        ->and($article->url)->toBe('https://courrier-vallees.example/articles/cher-robert-menard-boxing-day-105-v2mw')
+        ->and($article->guid)->toBe('https://courrier-vallees.example/articles/cher-robert-menard-boxing-day-105-v2mw');
+});
+
+it('garde deux articles à la même date quand l’ancien est encore dans le flux', function (): void {
+    $feed = makeFeed();
+    Http::fakeSequence(WP_URL)
+        ->push(rssWith([['episode-12', 'Les gens du coin, épisode 12']]))
+        ->push(rssWith([['episode-12', 'Les gens du coin, épisode 12'], ['episode-13', 'Les gens du coin, épisode 13']]));
+
+    app(FeedCollector::class)->collect($feed);
+    app(FeedCollector::class)->collect($feed->refresh(), force: true);
+
+    expect(Article::count())->toBe(2);
+});

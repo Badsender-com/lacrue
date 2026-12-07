@@ -23,6 +23,12 @@ final class FeedDiagnostic
     public const STABLE_CATEGORY_ARTICLES = 3;
 
     /** Critères qui dépendent de l'outil qui fabrique le flux, pas du média, quand c'est une plateforme. */
+    /**
+     * Part d'articles sans résumé à partir de laquelle le résumé est « à améliorer » : un article sur
+     * cinq n'affiche que son titre dans la lettre (Blast, 29 %, passait pour « bon » avec 50 %).
+     */
+    public const EMPTY_EXCERPT_SHARE = 20;
+
     public const PLATFORM_KEYS = ['depth', 'excerpt', 'categories', 'dates', 'guid', 'tracking', 'conditional'];
 
     public function diagnose(DiagnosticInput $in): Diagnostic
@@ -194,7 +200,7 @@ final class FeedDiagnostic
 
         return match (true) {
             $obs->items === 0 => $this->notObserved('excerpt'),
-            $this->share($obs->emptyExcerpts, $obs->items) >= 50 => new Criterion('excerpt', DiagnosticLevel::Improve, 'empty', $params),
+            $this->share($obs->emptyExcerpts, $obs->items) >= self::EMPTY_EXCERPT_SHARE => new Criterion('excerpt', DiagnosticLevel::Improve, 'empty', $params),
             // Le texte intégral dans le flux est un choix du média : nous n'en reprenons que 200 caractères.
             $this->share($obs->fullTexts, $obs->items) >= 50 => new Criterion('excerpt', DiagnosticLevel::Info, 'full_text', $params),
             default => new Criterion('excerpt', DiagnosticLevel::Good, 'ok', $params),

@@ -246,7 +246,7 @@ it('ne lit pas les mots de format dans le titre de l’adresse, seulement dans s
     'adresse en anglais' => ['https://m.example/en/master-of-fire-travel-emissions-scoring', ContentFormat::Article],
     'vidéo dans le titre' => ['https://m.example/2026/11/la-video-qui-accuse/', ContentFormat::Article],
     'rubrique podcasts' => ['https://m.example/podcasts/mon-episode', ContentFormat::Podcast],
-    'rubrique émissions' => ['https://m.example/emissions/le-titre', ContentFormat::Podcast],
+    'rubrique émissions : radio ou web TV, le mot ne tranche pas' => ['https://m.example/emissions/le-titre', ContentFormat::Article],
     'rubrique vidéos' => ['https://m.example/videos/le-debat', ContentFormat::Video],
 ]);
 

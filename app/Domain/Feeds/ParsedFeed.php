@@ -17,5 +17,7 @@ final readonly class ParsedFeed
         public ?string $language = null,
         /** Mots-clés collés dans une seule dc:subject, découpés à la lecture (PackedKeywords). */
         public bool $packedKeywords = false,
+        /** Éléments laissés de côté faute de lien vers une page du site (`<link>`). */
+        public int $itemsWithoutLink = 0,
     ) {}
 }

@@ -27,7 +27,7 @@ final class FeedTester
     ) {}
 
     /**
-     * @return array{ok: bool, error: ?string, http_status: ?int, title: ?string, platform: ?string, suggested_format: ?string, items: int, last_published_at: ?string, formats: array<string, int>, sample_titles: list<string>}
+     * @return array{ok: bool, error: ?string, warning?: ?string, http_status: ?int, title: ?string, platform: ?string, suggested_format: ?string, items: int, items_without_link?: int, last_published_at: ?string, formats: array<string, int>, sample_titles: list<string>}
      */
     public function test(string $url): array
     {
@@ -51,6 +51,10 @@ final class FeedTester
             return ['error' => 'Ce n’est pas un flux RSS ou Atom lisible : '.mb_substr($e->getMessage(), 0, 200), 'http_status' => $result->httpStatus] + $empty;
         }
 
+        if ($feed->items === [] && $feed->itemsWithoutLink > 0) {
+            return ['error' => "Aucun des {$feed->itemsWithoutLink} éléments du flux n’a de lien (<link>) vers une page du site : il n’y a rien à reprendre.", 'http_status' => $result->httpStatus, 'title' => $feed->title, 'items_without_link' => $feed->itemsWithoutLink] + $empty;
+        }
+
         $formats = [];
         $last = null;
         foreach ($feed->items as $item) {
@@ -64,11 +68,13 @@ final class FeedTester
         return [
             'ok' => true,
             'error' => null,
+            'warning' => $feed->itemsWithoutLink > 0 ? "{$feed->itemsWithoutLink} éléments du flux n’ont pas de lien (<link>) vers une page du site : ils ne seront pas repris." : null,
             'http_status' => $result->httpStatus,
             'title' => $feed->title,
             'platform' => $platform,
             'suggested_format' => $this->suggestedFormat($platformFormat, $formats),
             'items' => count($feed->items),
+            'items_without_link' => $feed->itemsWithoutLink,
             'last_published_at' => $last?->format(DATE_ATOM),
             'formats' => $formats,
             'sample_titles' => array_map(static fn (FeedItem $i): string => mb_substr($i->title, 0, 200), array_slice($feed->items, 0, 5)),

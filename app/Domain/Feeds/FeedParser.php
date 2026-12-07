@@ -54,10 +54,13 @@ final class FeedParser
         $pieItems = $pie->get_items();
         $packedSubjects = $this->packsSubjects($pieItems);
         $items = [];
+        $withoutLink = 0;
         foreach ($pieItems as $item) {
             $parsed = $this->item($item, $packedSubjects);
             if ($parsed !== null) {
                 $items[] = $parsed;
+            } else {
+                $withoutLink++;
             }
         }
 
@@ -67,6 +70,7 @@ final class FeedParser
             logoUrl: $this->text($pie->get_image_url()),
             items: $items,
             packedKeywords: $packedSubjects,
+            itemsWithoutLink: $withoutLink,
         );
     }
 
@@ -109,9 +113,11 @@ final class FeedParser
 
     private function item(Item $item, bool $packedSubjects): ?FeedItem
     {
-        $link = $this->webUrl($this->text($item->get_link()) ?? $this->text($item->get_permalink()));
+        // get_link() et pas get_permalink() : sans <link>, SimplePie prend l'adresse du fichier joint
+        // (l'épisode en MP3) ; l'article renverrait alors vers un fichier, pas vers le site du média.
+        $link = $this->webUrl($this->text($item->get_link()));
         if ($link === null) {
-            return null; // sans lien web, pas d'article à envoyer
+            return null; // sans lien vers une page du site, pas d'article à envoyer
         }
 
         $enclosures = $this->enclosures($item);

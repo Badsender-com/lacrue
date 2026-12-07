@@ -28,7 +28,7 @@ it('corrige une fois les formats lus dans le titre de l’adresse ou tirés d’
     $articles = $media->feeds()->create(['url' => 'https://vert.example/feed/']);
     $videos = $media->feeds()->create(['url' => 'https://www.youtube.com/feeds/videos.xml?channel_id=x', 'default_format' => ContentFormat::Video]);
 
-    $co2 = formatArticle($articles, 'a', 'https://vert.example/climat/les-emissions-de-co2-repartent', ContentFormat::Podcast);
+    $co2 = formatArticle($articles, 'a', 'https://vert.example/climat/ce-que-dit-le-podcast-du-giec', ContentFormat::Podcast);
     $campaign = formatArticle($articles, 'b', 'https://vert.example/vert-vous-parle/vert-se-plie-en-quatre', ContentFormat::Video);
     $episode = formatArticle($articles, 'c', 'https://vert.example/podcasts/episode-12', ContentFormat::Podcast);
     $audio = formatArticle($articles, 'd', 'https://vert.example/climat/la-crue-racontee', ContentFormat::Podcast);
