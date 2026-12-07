@@ -37,5 +37,12 @@ final readonly class DiagnosticInput
         public ?string $platform = null,
         /** Articles des 30 derniers jours reconnus comme enquêtes ou reportages. */
         public int $investigationsLast30Days = 0,
+        /**
+         * Formats (video, podcast) que le média ne publie que par une plateforme, avec le nom des
+         * plateformes : aucun flux propre au média n'en donne. Vide pour un flux de plateforme.
+         *
+         * @var array<string, list<string>>
+         */
+        public array $platformOnlyFormats = [],
     ) {}
 }

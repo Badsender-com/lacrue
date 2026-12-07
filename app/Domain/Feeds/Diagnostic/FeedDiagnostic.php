@@ -58,6 +58,7 @@ final class FeedDiagnostic
             ...($obs === null ? [] : $this->keywords($obs)),
             ...($obs === null ? [] : $this->outOfSelection($obs)),
             ...$this->investigation($in),
+            ...$this->platforms($in),
             $obs === null ? $this->notObserved('image') : $this->image($obs),
             $obs === null ? $this->notObserved('dates') : $this->dates($obs),
             $obs === null ? $this->notObserved('guid') : $this->guid($obs),
@@ -257,6 +258,27 @@ final class FeedDiagnostic
         return [$in->investigationsLast30Days > 0
             ? new Criterion('investigation', DiagnosticLevel::Good, 'ok', $params)
             : new Criterion('investigation', DiagnosticLevel::Info, 'none', $params)];
+    }
+
+    /**
+     * Vidéos ou épisodes que le média ne publie que par une plateforme (YouTube, SoundCloud…) : ils
+     * arrivent, mais dépendent de la plateforme. Dit sur le flux du média, sans note : publier de la
+     * vidéo ou du son est un choix du média, pas une qualité du flux.
+     *
+     * @return list<Criterion>
+     */
+    private function platforms(DiagnosticInput $in): array
+    {
+        $formats = $in->platformOnlyFormats;
+        if ($formats === []) {
+            return [];
+        }
+        $value = count($formats) > 1 ? 'both' : (string) array_key_first($formats);
+        $names = array_values(array_unique(array_merge(...array_values($formats))));
+        $last = array_pop($names);
+        $platforms = $names === [] ? $last : implode(', ', $names).' et '.$last;
+
+        return [new Criterion('platforms', DiagnosticLevel::Info, $value, ['platforms' => $platforms])];
     }
 
     /**

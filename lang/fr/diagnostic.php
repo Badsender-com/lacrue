@@ -270,6 +270,22 @@ return [
             ],
         ],
 
+        'platforms' => [
+            'label' => 'Vidéos et podcasts',
+            'video' => [
+                'text' => 'Vos vidéos ne nous arrivent que par :platforms : aucun de vos propres flux n’en contient.',
+                'advice' => 'Joindre vos vidéos à votre propre flux, ou les y ranger dans une rubrique « Vidéos », vous rend indépendant de la plateforme : si elle change ses règles ou ferme votre chaîne, vos vidéos arrivent toujours aux lecteurs.',
+            ],
+            'podcast' => [
+                'text' => 'Vos épisodes ne nous arrivent que par :platforms : aucun de vos propres flux n’en contient.',
+                'advice' => 'Un podcast est un flux RSS : joindre vos épisodes à votre propre flux, ou les y ranger dans une rubrique « Podcast », vous rend indépendant de la plateforme.',
+            ],
+            'both' => [
+                'text' => 'Vos vidéos et vos épisodes ne nous arrivent que par :platforms : aucun de vos propres flux n’en contient.',
+                'advice' => 'Les joindre à votre propre flux, ou les y ranger dans une rubrique « Vidéos » ou « Podcast », vous rend indépendant des plateformes : si l’une change ses règles ou ferme votre compte, vos contenus arrivent toujours aux lecteurs.',
+            ],
+        ],
+
         'investigation' => [
             'label' => 'Enquêtes et reportages',
             'ok' => ['text' => ':count articles sur :items de ces 30 jours sont reconnus comme enquêtes ou reportages : les lecteurs qui ne veulent que des enquêtes les reçoivent.', 'advice' => ''],

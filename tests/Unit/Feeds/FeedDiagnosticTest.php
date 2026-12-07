@@ -252,3 +252,18 @@ describe('ce que la règle de l’instance laisse hors des lettres', function ()
             ->and($out->status)->toBe(DiagnosticStatus::Included);
     });
 });
+
+describe('vidéos et podcasts publiés seulement par une plateforme', function (): void {
+    it('le dit sur le flux du média, avec les plateformes, sans toucher au score', function (): void {
+        $plain = (new FeedDiagnostic)->diagnose(diagnosticInput());
+        $video = (new FeedDiagnostic)->diagnose(diagnosticInput(['platformOnlyFormats' => ['video' => ['YouTube']]]));
+        $both = (new FeedDiagnostic)->diagnose(diagnosticInput(['platformOnlyFormats' => ['podcast' => ['Ausha', 'SoundCloud'], 'video' => ['YouTube']]]));
+
+        $criterion = collect($video->criteria)->firstWhere('key', 'platforms');
+        expect(collect($plain->criteria)->firstWhere('key', 'platforms'))->toBeNull()
+            ->and([$criterion->level, $criterion->outcome, $criterion->params])->toBe([DiagnosticLevel::Info, 'video', ['platforms' => 'YouTube']])
+            ->and(collect($both->criteria)->firstWhere('key', 'platforms')->outcome)->toBe('both')
+            ->and(collect($both->criteria)->firstWhere('key', 'platforms')->params['platforms'])->toBe('Ausha, SoundCloud et YouTube')
+            ->and((new QualityScore)->score($video))->toBe((new QualityScore)->score($plain));
+    });
+});

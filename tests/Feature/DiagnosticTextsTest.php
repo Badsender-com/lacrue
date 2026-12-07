@@ -11,7 +11,7 @@ it('a un texte pour chaque cas du diagnostic', function (string $key, string $ou
     $text = app(DiagnosticPresenter::class)->criterion(new Criterion($key, DiagnosticLevel::Improve, $outcome, [
         'items' => 10, 'errors' => 3, 'status' => 404, 'days' => 200, 'last' => '01/05/2026', 'count' => 4,
         'empty' => 6, 'full' => 7, 'with' => 3, 'share' => 30, 'distinct' => 80, 'classified' => 50, 'stable' => 20,
-        'missing' => 2, 'future' => 1, 'same' => 5, 'unordered' => 2, 'without' => 3, 'paid' => 2, 'free' => 1,
+        'missing' => 2, 'future' => 1, 'same' => 5, 'unordered' => 2, 'without' => 3, 'paid' => 2, 'free' => 1, 'platforms' => 'YouTube',
     ]));
 
     expect($text['label'])->not->toStartWith('diagnostic.')

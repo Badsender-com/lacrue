@@ -52,7 +52,55 @@ final class DiagnosticInputFactory
             categoryReviewedShare: $recent['stable'] === 0 ? null : (int) round(100 * $recent['reviewed'] / $recent['stable']),
             platform: FeedPlatform::name($feed?->url),
             investigationsLast30Days: $recent['investigations'],
+            platformOnlyFormats: $feed === null ? [] : $this->platformOnlyFormats($media, $feed, $now),
         );
+    }
+
+    /**
+     * Formats (vidéo, podcast) qu'un média ne publie que par une plateforme (YouTube, SoundCloud…) :
+     * un flux de plateforme actif en donne, et aucun flux propre au média n'en a, ni par son format
+     * par défaut ni par un article de ce format vu ces 90 derniers jours (fichier joint, rubrique
+     * « Vidéos » ou « Podcast »). Rien pour un flux de plateforme : le conseil vise le flux du média.
+     *
+     * @return array<string, list<string>>
+     */
+    private function platformOnlyFormats(Media $media, Feed $feed, CarbonImmutable $now): array
+    {
+        if (FeedPlatform::format($feed->url) !== null) {
+            return [];
+        }
+        $feeds = $media->relationLoaded('feeds') ? $media->feeds : $media->feeds()->get();
+
+        $byPlatform = [];
+        $ownIds = [];
+        $ownFormats = [];
+        foreach ($feeds as $other) {
+            $format = FeedPlatform::format($other->url);
+            if ($format === null) {
+                $ownIds[] = $other->id;
+                if ($other->default_format !== null) {
+                    $ownFormats[$other->default_format->value] = true;
+                }
+            } elseif ($other->is_active) {
+                $byPlatform[$format->value][] = (string) FeedPlatform::name($other->url);
+            }
+        }
+        $byPlatform = array_diff_key($byPlatform, $ownFormats);
+        if ($byPlatform === []) {
+            return [];
+        }
+
+        $published = DB::table('articles')
+            ->whereIn('feed_id', $ownIds)
+            ->whereIn('format', array_keys($byPlatform))
+            ->where('first_seen_at', '>=', $now->subDays(90))
+            ->distinct()
+            ->pluck('format')
+            ->all();
+        $result = array_diff_key($byPlatform, array_flip(array_map('strval', $published)));
+        ksort($result);
+
+        return array_map(static fn (array $names): array => array_values(array_unique($names)), $result);
     }
 
     /**

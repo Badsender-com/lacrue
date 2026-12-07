@@ -138,3 +138,40 @@ it('prend la chaîne YouTube quand le flux du média n’est pas repris', functi
 
     expect($diagnosis->best($diagnosis->perFeed($this->media->fresh()), $this->media)['feed']->id)->toBe($youtube->id);
 });
+
+describe('vidéos et podcasts publiés seulement par une plateforme', function (): void {
+    beforeEach(function (): void {
+        $this->own = $this->media->feeds()->create(['url' => 'https://multi.example/feed', 'is_active' => true, 'last_fetched_at' => now(), 'last_published_at' => now()->subDay(), 'observation' => healthyObservation()]);
+        $this->youtube = $this->media->feeds()->create(['url' => 'https://www.youtube.com/feeds/videos.xml?channel_id=UC123', 'default_format' => 'video', 'is_active' => true]);
+    });
+
+    function platformsCriterion(Media $media, int $feedId): ?Criterion
+    {
+        $row = collect(app(MediaDiagnostic::class)->perFeed($media->fresh()))->first(fn (array $r): bool => $r['feed']->id === $feedId);
+
+        return collect($row['diagnostic']->criteria)->firstWhere('key', 'platforms');
+    }
+
+    it('le dit sur le flux du média quand ses vidéos ne passent que par YouTube', function (): void {
+        expect(platformsCriterion($this->media, $this->own->id)?->outcome)->toBe('video')
+            ->and(platformsCriterion($this->media, $this->youtube->id))->toBeNull();
+
+        $this->get('/medias/multi')->assertOk()->assertSee('Vos vidéos ne nous arrivent que par YouTube');
+    });
+
+    it('ne le dit pas quand le flux du média contient aussi des vidéos', function (): void {
+        Article::create(['media_id' => $this->media->id, 'feed_id' => $this->own->id, 'guid' => 'v1', 'url' => 'https://multi.example/video-1', 'title' => 'Une vidéo', 'format' => 'video', 'published_at' => now()->subDays(10), 'first_seen_at' => now()->subDays(10)]);
+
+        expect(platformsCriterion($this->media, $this->own->id))->toBeNull();
+    });
+
+    it('ne le dit pas quand le média a son propre flux de vidéos, ni pour une plateforme désactivée', function (): void {
+        $this->media->feeds()->create(['url' => 'https://multi.example/videos', 'default_format' => 'video', 'is_active' => true]);
+        expect(platformsCriterion($this->media, $this->own->id))->toBeNull();
+    });
+
+    it('ne compte pas une chaîne désactivée', function (): void {
+        $this->youtube->update(['is_active' => false]);
+        expect(platformsCriterion($this->media, $this->own->id))->toBeNull();
+    });
+});
