@@ -250,6 +250,11 @@ final class FeedCollector
      */
     private function listen(Feed $feed, array $episodes): int
     {
+        // Une chaîne vidéo (PeerTube, flux vidéo du média) est montrée sur la fiche sans rien donner aux
+        // articles : certains flux vidéo déclarent leurs MP4 comme du son (« audio/mpeg »).
+        if ($feed->default_format === ContentFormat::Video) {
+            return 0;
+        }
         $audio = [];
         $variants = [];
         foreach ($episodes as $episode) {

@@ -8,10 +8,11 @@ namespace App\Enums;
  * Rôle d'un flux (ADR 033).
  *
  * - Letters : ses articles sont collectés et peuvent entrer dans les lettres (le cas général).
- * - Listen : flux de podcast qui double le site du média. Il est montré sur la fiche publique pour
- *   l'écoute, et lu par la collecte, mais n'y crée aucun article : un épisode dont la page est déjà
- *   un article connu du média donne à cet article son fichier son et le format podcast. La lettre
- *   renvoie toujours vers la page.
+ * - Listen : podcast ou chaîne vidéo à écouter ou regarder ailleurs que sur le site (hébergeur de
+ *   podcast, PeerTube…), ou qui double le site. Il est montré sur la fiche publique, et lu par la
+ *   collecte, mais n'y crée aucun article : un épisode de podcast dont la page est déjà un article
+ *   connu du média donne à cet article son fichier son et le format podcast. La lettre renvoie
+ *   toujours vers une page du média.
  */
 enum FeedRole: string
 {
@@ -22,7 +23,7 @@ enum FeedRole: string
     {
         return match ($this) {
             self::Letters => 'Lettres : ses articles sont collectés',
-            self::Listen => 'Écoute : podcast qui double le site, montré sur la fiche, sans article créé',
+            self::Listen => 'Écoute : podcast ou chaîne vidéo montrés sur la fiche, sans article créé',
         };
     }
 }

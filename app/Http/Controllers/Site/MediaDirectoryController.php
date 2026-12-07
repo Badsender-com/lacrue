@@ -162,7 +162,7 @@ final class MediaDirectoryController extends Controller
             'blockingCap' => QualityScore::BLOCKING_CAP,
             'feeds' => MediaDirectory::publicFeeds($media)->map(fn ($f): array => [
                 'url' => $f->url,
-                'label' => self::feedLabel($f->role === FeedRole::Listen ? ContentFormat::Podcast : $f->default_format, $f->url),
+                'label' => self::feedLabel($f->default_format ?? ($f->role === FeedRole::Listen ? ContentFormat::Podcast : null), $f->url),
             ])->all(),
             'feedBlocks' => $feedBlocks,
             'diagnostic' => $diagnostic,
