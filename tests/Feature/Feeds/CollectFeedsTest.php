@@ -7,6 +7,7 @@ use App\Domain\Feeds\FeedCollector;
 use App\Domain\Feeds\FeedEditor;
 use App\Domain\Feeds\FetchStatus;
 use App\Enums\FetchPace;
+use App\Enums\FollowStatus;
 use App\Models\Article;
 use App\Models\CategoryMapping;
 use App\Models\Feed;
@@ -210,6 +211,14 @@ describe('lacrue:fetch', function (): void {
 
         expect(Article::count())->toBe(5);
         Http::assertSentCount(2);
+    });
+
+    it('ne lit plus les flux d’un média écarté, sauf sur demande', function (): void {
+        $feed = makeFeed('https://dauphin.example/feed.xml');
+        $feed->media->update(['follow_status' => FollowStatus::Excluded, 'excluded_reason' => 'Média arrêté']);
+
+        $this->artisan('lacrue:fetch')->assertSuccessful()->expectsOutputToContain('0 flux lus');
+        $this->artisan('lacrue:fetch', ['--feed' => [$feed->id]])->assertSuccessful()->expectsOutputToContain('1 flux lus');
     });
 
     it('recompte les correspondances quand un article connu reçoit une catégorie, sans nouvel article', function (): void {

@@ -8,6 +8,7 @@ use App\Domain\Classification\CategoryMappingCounter;
 use App\Domain\Feeds\FeedCollector;
 use App\Domain\Feeds\FetchStatus;
 use App\Domain\Media\FollowUp;
+use App\Enums\FollowStatus;
 use App\Models\Feed;
 use Illuminate\Console\Command;
 use Illuminate\Database\Eloquent\Builder;
@@ -79,6 +80,12 @@ final class FetchFeeds extends Command
 
         if ($ids !== []) {
             return $query->whereIn('id', $ids);
+        }
+
+        // Un média écarté n'entre dans aucune lettre : ses flux ne sont plus lus que sur demande
+        // (--feed, ou --inactive pour mettre à jour leur diagnostic).
+        if (! $this->option('inactive')) {
+            $query->whereHas('media', fn (Builder $q) => $q->where(fn (Builder $q) => $q->whereNull('follow_status')->orWhere('follow_status', '!=', FollowStatus::Excluded->value)));
         }
 
         if (! $this->option('all')) {
