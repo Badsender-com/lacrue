@@ -432,3 +432,11 @@ it('refuse un genre de flux inconnu', function (): void {
     app(FeedEditor::class)->update($feed, ['default_genre' => 'enquete']);
     expect($feed->fresh()->default_genre)->toBe('enquete');
 });
+
+it('lit un flux tout juste ajouté, sans le recharger depuis la base', function (): void {
+    $main = makeFeed();
+    $feed = app(FeedEditor::class)->add($main->media, 'https://podcast.courrier-vallees.example/emissions.xml', role: FeedRole::Listen);
+    Http::fake(['https://podcast.courrier-vallees.example/*' => Http::response('<?xml version="1.0"?><rss version="2.0"><channel><title>Courrier</title><item><title>La matinale</title><link>https://courrier-vallees.example/emissions/matinale-1</link><guid>e1</guid></item></channel></rss>')]);
+
+    expect(app(FeedCollector::class)->collect($feed, force: true)->status)->toBe(FetchStatus::Ok);
+});

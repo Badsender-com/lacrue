@@ -42,7 +42,7 @@ class Feed extends Model
     protected $guarded = ['id'];
 
     /** @var array<string, mixed> */
-    protected $attributes = ['role' => 'letters'];
+    protected $attributes = ['role' => 'letters', 'slower_reads' => 0];
 
     /**
      * @return array<string, string>
