@@ -26,7 +26,8 @@ use App\Enums\ThemeSource;
  * Lieux, à part (rubriques locales) : la région d'un média local, et les régions citées.
  * Puis : genre enquête, format, contenu payant.
  * Enfin, ce qui tient un article hors des lettres (ADR 027) : un marqueur de contenu sponsorisé
- * dans le titre ou les catégories (liste « sponsorise » du dictionnaire), ou une catégorie que
+ * dans le titre ou les catégories (liste « sponsorise » du dictionnaire) ou au tout début de l'extrait
+ * (liste « sponsorise_debut_extrait »), ou une catégorie que
  * l'équipe a mise hors sélection (les appels aux dons d'un média, par exemple).
  *
  * C'est la composition qui place l'article dans une seule rubrique.
@@ -125,7 +126,8 @@ final class Classifier
             paywalled: $this->paywalled($input->mediaPaywall, implode(' ', [$input->title, ...$input->categories]), $input->categories),
             format: $this->format($input->format, implode(' ', [...$sections, ...$input->categories])), // « Podcast » est du bruit pour les thèmes, pas pour le format
             proposedMappings: array_values($proposed),
-            isSponsored: $this->matcher->hasSponsoredMarker(implode(' ', [$input->title, ...$input->categories])),
+            isSponsored: $this->matcher->hasSponsoredMarker(implode(' ', [$input->title, ...$input->categories]))
+                || $this->matcher->hasSponsoredOpening($input->excerpt),
             inExcludedCategory: $inExcludedCategory,
         );
     }

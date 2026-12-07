@@ -48,6 +48,7 @@ final class RuleFacts
             // Règles de l'instance, avant les réglages du lecteur (ADR 026 et 027).
             'languages' => array_map(ArticleLanguage::label(...), InstanceRules::fromConfig()->languages),
             'sponsoredMarkers' => $this->dictionary->sponsoredMarkers,
+            'sponsoredOpenings' => $this->dictionary->sponsoredOpenings,
             'excludedCategories' => CategoryMapping::query()->where('status', MappingStatus::Excluded)->count(),
             // Images servies par l'instance (T39, ADR 019).
             'imageWidth' => (int) config('lacrue.images.max_width'),

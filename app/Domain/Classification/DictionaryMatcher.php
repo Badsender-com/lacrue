@@ -38,6 +38,9 @@ final class DictionaryMatcher
     /** @var list<list<string>> marqueurs de contenu sponsorisé (ADR 027) */
     private array $sponsoredRoots = [];
 
+    /** @var list<list<string>> mentions de contenu sponsorisé lues au début de l'extrait (ADR 027) */
+    private array $sponsoredOpenings = [];
+
     /** @var array<string, true> marqueurs d'accès libre, normalisés, comparés à la catégorie entière */
     private array $freeMarkers = [];
 
@@ -66,6 +69,7 @@ final class DictionaryMatcher
         }
         $this->paywallRoots = $this->split($dictionary->paywallMarkers);
         $this->sponsoredRoots = $this->split($dictionary->sponsoredMarkers);
+        $this->sponsoredOpenings = $this->split($dictionary->sponsoredOpenings);
         foreach ($dictionary->freeMarkers as $marker) {
             $this->freeMarkers[$this->normalizer->normalize($marker)] = true;
         }
@@ -171,6 +175,23 @@ final class DictionaryMatcher
     public function hasSponsoredMarker(string $text): bool
     {
         return $this->matchingRoots($this->sponsoredRoots, $this->words($text)) !== [];
+    }
+
+    /**
+     * L'extrait commence-t-il par une mention de contenu sponsorisé (« Article publié dans le cadre d'un
+     * partenariat… ») ? Seul le tout début compte : un article qui parle de publireportages plus loin
+     * dans son extrait reste un article (ADR 027).
+     */
+    public function hasSponsoredOpening(string $excerpt): bool
+    {
+        $words = $this->words($excerpt);
+        foreach ($this->sponsoredOpenings as $root) {
+            if (count($words) >= count($root) && $this->containsSequence(array_slice($words, 0, count($root)), $root)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**

@@ -23,3 +23,7 @@ Les deux drapeaux sont posés par le classement (`Classifier`, pur ; écrits par
 - « en partenariat avec » n'est pas dans la liste : il attraperait les partenariats entre rédactions (« Une enquête en partenariat avec Disclose »), qui sont des articles comme les autres. La liste est à relire après l'essai sur la base de production.
 - Après le déploiement : `lacrue:classify --all --dry-run`, puis `lacrue:classify --all`, pour marquer les articles déjà collectés.
 - Aucune donnée personnelle en jeu.
+
+## Révision du 7 décembre 2026 : le début de l'extrait
+
+La revue du Café pédagogique a trouvé 2 à 4 articles par mois « publiés dans le cadre d'un partenariat », signalés seulement par cette phrase en tête du texte, sans catégorie ni mention dans le titre ; l'un était déjà paru dans une lettre. Une seconde liste, `sponsorise_debut_extrait`, est lue au **tout début** de l'extrait seulement (la mention doit en être les premiers mots) : « article publié dans le cadre d'un partenariat », « publi-communiqué », « contenu sponsorisé »… Le reste de l'extrait n'est toujours pas lu, pour qu'un article qui parle de publicité reste un article. « publi communique » rejoint aussi la liste `sponsorise` (titre et catégories). Après le déploiement : `lacrue:classify --all --dry-run`, puis `lacrue:classify --all`.

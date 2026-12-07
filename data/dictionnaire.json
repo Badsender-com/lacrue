@@ -429,6 +429,26 @@
     "publiredactionnel",
     "contenu partenaire",
     "brand content",
-    "sponsored"
+    "sponsored",
+    "publi communique",
+    "publicommunique"
+  ],
+  "_note_sponsorise_debut_extrait": "Mentions de contenu sponsorisé cherchées au tout début de l'extrait seulement (ADR 027, révisé le 7 décembre 2026) : certains médias n'écrivent la mention qu'en tête du texte (« Article publié dans le cadre d'un partenariat »). L'extrait n'est jamais lu ailleurs pour cela : un article qui parle de publicité ne doit pas être écarté. Mêmes règles que les mots des thèmes.",
+  "sponsorise_debut_extrait": [
+    "article publie dans le cadre d un partenariat",
+    "publie dans le cadre d un partenariat",
+    "cet article est sponsorise",
+    "article sponsorise",
+    "contenu sponsorise",
+    "contenu partenaire",
+    "contenu de marque",
+    "partenariat remunere",
+    "publireportage",
+    "publi reportage",
+    "publi communique",
+    "publicommunique",
+    "publi redactionnel",
+    "publiredactionnel",
+    "sponsorise par"
   ]
 }

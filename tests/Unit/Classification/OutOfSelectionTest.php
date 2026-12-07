@@ -48,6 +48,27 @@ describe('Contenus sponsorisés', function (): void {
         'partenariat rémunéré' => [['title' => 'Partenariat rémunéré : un voyage avec une agence']],
     ]);
 
+    it('repère une mention au tout début de l’extrait', function (string $excerpt): void {
+        expect($this->classifier->classify(outOfSelectionInput(['excerpt' => $excerpt]))->isSponsored)->toBeTrue();
+    })->with([
+        'partenariat' => ['Article publié dans le cadre d’un partenariat. Découvrez les ressources ludo-pédagogiques sur les 3R.'],
+        'partenariat, sans « article »' => ['Publié dans le cadre d\'un partenariat avec une fondation : un concours pour les écoles.'],
+        'publi-communiqué' => ['[Publi-communiqué] Un nouvel ordinateur pour les enseignants.'],
+        'contenu sponsorisé' => ['Contenu sponsorisé – Une semaine pour la mobilité douce.'],
+    ]);
+
+    it('repère un publi-communiqué dans le titre', function (): void {
+        expect($this->classifier->classify(outOfSelectionInput(['title' => '[Publi-communiqué] MacBook pour les enseignants']))->isSponsored)->toBeTrue();
+    });
+
+    it('ne lit l’extrait qu’à son tout début', function (string $excerpt): void {
+        expect($this->classifier->classify(outOfSelectionInput(['excerpt' => $excerpt]))->isSponsored)->toBeFalse();
+    })->with([
+        'mention plus loin' => ['Le gouvernement a publié dans le cadre d’un partenariat avec l’Ademe un rapport sur l’eau.'],
+        'sujet de l’article' => ['Les publireportages envahissent la presse régionale.'],
+        'partenariat entre rédactions' => ['En partenariat avec Disclose, notre enquête sur les pesticides.'],
+    ]);
+
     it('ne lit pas l’extrait, et laisse les autres articles', function (): void {
         $result = $this->classifier->classify(outOfSelectionInput(['excerpt' => 'Cet article n’est pas un publireportage.']));
 
