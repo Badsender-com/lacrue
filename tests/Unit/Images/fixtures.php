@@ -10,6 +10,21 @@ if (! function_exists('imageFixture')) {
         return (string) file_get_contents(__DIR__.'/../../Fixtures/images/'.$name);
     }
 
+    /** Assemble un ICO : chaque image [largeur, hauteur, octets], rangées après l'en-tête. */
+    function icoOf(array $images): string
+    {
+        $header = "\x00\x00\x01\x00".pack('v', count($images));
+        $offset = 6 + 16 * count($images);
+        $entries = $data = '';
+        foreach ($images as [$width, $height, $bytes]) {
+            $entries .= pack('CCCCvvVV', $width % 256, $height % 256, 0, 0, 1, 32, strlen($bytes), $offset);
+            $data .= $bytes;
+            $offset += strlen($bytes);
+        }
+
+        return $header.$entries.$data;
+    }
+
     /** Change les dimensions annoncées dans l'en-tête (SOF0) d'un JPEG, sans toucher aux données. */
     function jpegClaiming(int $width, int $height): string
     {

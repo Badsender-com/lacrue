@@ -115,7 +115,8 @@ final class Classifier
         return new Classification(
             themes: $this->deduplicate($themes),
             regions: array_values(array_unique($regions)),
-            isInvestigation: $this->matcher->hasGenre('enquete', $input->title.' '.$this->urlSections->slug($input->url), [...$useful, ...$sections]),
+            isInvestigation: $input->declaredGenre === 'enquete'
+                || $this->matcher->hasGenre('enquete', $input->title.' '.$this->urlSections->slug($input->url), [...$useful, ...$sections]),
             paywalled: $this->paywalled($input->mediaPaywall, implode(' ', [$input->title, ...$input->categories]), $input->categories),
             format: $this->format($input->format, implode(' ', [...$sections, ...$input->categories])), // « Podcast » est du bruit pour les thèmes, pas pour le format
             proposedMappings: array_values($proposed),

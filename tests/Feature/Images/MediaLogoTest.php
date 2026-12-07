@@ -129,6 +129,15 @@ it('copie le logo et le favicon dès qu’ils sont enregistrés, sans attendre l
         ->and(ImageCopy::find(ImageUrls::hash('https://basta.example/icon.png', ImagePurpose::Icon))?->isCopied())->toBeTrue();
 });
 
+it('copie le PNG contenu dans un favicon.ico', function (): void {
+    Http::fake(['https://basta.example/favicon.ico' => Http::response(icoOf([[16, 16, logoPng(16, 16, 0)], [180, 180, logoPng(180, 180, 20)]]), 200, ['Content-Type' => 'image/x-icon'])]);
+
+    app(MediaEditor::class)->update($this->media, ['favicon_url' => 'https://basta.example/favicon.ico']);
+
+    $copy = ImageCopy::find(ImageUrls::hash('https://basta.example/favicon.ico', ImagePurpose::Icon));
+    expect($copy?->isCopied())->toBeTrue()->and($copy->mime_type)->toBe('image/png')->and($copy->width)->toBe(180);
+});
+
 it('ne relance pas de copie quand le logo ne change pas', function (): void {
     Queue::fake();
     $this->media->update(['logo_url' => 'https://basta.example/logo.png']);

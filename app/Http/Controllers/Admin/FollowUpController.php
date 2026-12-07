@@ -12,6 +12,7 @@ use App\Domain\Media\MediaEditor;
 use App\Enums\FollowStatus;
 use App\Enums\IndependenceStatus;
 use App\Http\Controllers\Controller;
+use App\Models\Feed;
 use App\Models\Media;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
@@ -53,6 +54,7 @@ final class FollowUpController extends Controller
             'independenceLabels' => collect(IndependenceStatus::cases())->mapWithKeys(fn (IndependenceStatus $s): array => [$s->value => $s->label()])->all(),
             'independenceCounts' => Media::query()->whereNotNull('independence_status')->selectRaw('independence_status, count(*) as n')->groupBy('independence_status')->pluck('n', 'independence_status'),
             'formats' => ['' => 'Selon les articles'] + MediaDirectory::FORMAT_LABELS,
+            'genres' => ['' => 'Aucun : d’après chaque article'] + Feed::GENRES,
             'counts' => Media::query()->selectRaw('follow_status, count(*) as n')->groupBy('follow_status')->pluck('n', 'follow_status'),
         ]);
     }

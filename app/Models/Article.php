@@ -16,6 +16,7 @@ use Illuminate\Support\Carbon;
  *
  * @property ContentFormat $format
  * @property Carbon|null $published_at
+ * @property string|null $declared_genre genre déclaré par un flux de rubrique du média (ADR 029)
  * @property Carbon $first_seen_at
  * @property Paywalled $paywalled
  * @property bool $is_investigation

@@ -26,6 +26,8 @@ use Illuminate\Support\Facades\DB;
  * - first_seen_at = moment de la collecte : c'est lui qui sert aux envois, pas la date du flux.
  * - Chaque lecture laisse une ligne dans feed_fetches.
  * - Un article dont l'adresse commence par un chemin exclu du flux n'est pas collecté (ADR 028).
+ * - Un flux de rubrique qui déclare un genre (« enquete ») le donne à ses articles, nouveaux ou
+ *   déjà connus par un autre flux du média (ADR 029).
  */
 final class FeedCollector
 {
@@ -176,6 +178,7 @@ final class FeedCollector
                     'format' => $article->format,
                     'published_at' => $article->publishedAt,
                     'language' => $article->language,
+                    'declared_genre' => $feed->default_genre,
                     'first_seen_at' => $firstRead ? $this->freshness->firstReadSeenAt($article->publishedAt, $now->toDateTimeImmutable(), $dateCounts) : $now,
                 ]);
 
@@ -185,12 +188,42 @@ final class FeedCollector
         });
 
         $enriched = $this->addNewCategories($articles, $known);
+        $enriched = [...$enriched, ...$this->declareGenre($feed, $known, $enriched)];
 
         // Classement dans la foulée (T10) : un article collecté est tout de suite rangé, et un article
         // déjà connu qui gagne une catégorie est rangé de nouveau.
         $this->classifier->classify([...$created, ...$enriched, ...array_column($corrections, 0)]);
 
         return [count($new), count($articles) - count($new), count($enriched)];
+    }
+
+    /**
+     * Flux de rubrique qui déclare un genre (« Enquêtes », ADR 029) : ses articles sont souvent déjà
+     * connus par le flux principal, avec le même guid. Ils reçoivent le genre déclaré, puis sont
+     * reclassés. Un genre déjà posé n'est jamais retiré.
+     *
+     * @param  Collection<string, Article>  $known
+     * @param  list<Article>  $already  articles déjà à reclasser (pas deux fois)
+     * @return list<Article>
+     */
+    private function declareGenre(Feed $feed, Collection $known, array $already): array
+    {
+        if ($feed->default_genre === null) {
+            return [];
+        }
+        $skip = array_flip(array_map(static fn (Article $a): int => $a->id, $already));
+        $declared = [];
+        foreach ($known as $article) {
+            if ($article->declared_genre !== null) {
+                continue;
+            }
+            $article->forceFill(['declared_genre' => $feed->default_genre])->save();
+            if (! isset($skip[$article->id])) {
+                $declared[] = $article;
+            }
+        }
+
+        return $declared;
     }
 
     /**

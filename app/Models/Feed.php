@@ -29,9 +29,13 @@ use Illuminate\Support\Carbon;
  * @property array<string, int|bool>|null $observation
  * @property Carbon|null $observed_at
  * @property list<string>|null $excluded_paths débuts de chemin non collectés (ADR 028)
+ * @property string|null $default_genre genre déclaré par un flux de rubrique (« enquete », ADR 029)
  */
 class Feed extends Model
 {
+    /** Genres qu'un flux de rubrique peut déclarer (ADR 029), avec leur libellé. */
+    public const GENRES = ['enquete' => 'Enquêtes et reportages'];
+
     protected $guarded = ['id'];
 
     /**

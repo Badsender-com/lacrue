@@ -72,6 +72,7 @@ final class ArticleClassifier
                     knownMappings: $context['known'],
                     excerpt: (string) $article->excerpt,
                     excludedMappings: $context['excluded'],
+                    declaredGenre: $article->declared_genre,
                 ));
 
                 foreach ($result->themes as $assignment) {

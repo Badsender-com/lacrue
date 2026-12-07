@@ -106,6 +106,9 @@
                             <p class="reason"><strong>{{ $reason['level_label'] }} · {{ $reason['label'] }}</strong> {{ $reason['text'] }}</p>
                             @if ($reason['advice'] !== '')<p class="advice">{{ $reason['advice'] }}</p>@endif
                         @endif
+                        @foreach (App\Domain\Media\UnfollowedChannels::of($item->social_links, $item->feeds->pluck('url')) as $channel)
+                            <p class="advice">Chaîne {{ $channel['platform'] }} dans les réseaux, pas suivie comme flux : <a href="{{ $channel['url'] }}">{{ $channel['url'] }}</a></p>
+                        @endforeach
                         <details class="feeds" @if ($item->feeds->isEmpty()) open @endif>
                             <summary>Flux ({{ $item->feeds->count() }})</summary>
                             @foreach ($item->feeds as $feed)
@@ -117,6 +120,11 @@
                                     <label for="feed-format-{{ $feed->id }}">Format par défaut
                                         <select id="feed-format-{{ $feed->id }}" name="default_format">
                                             @foreach ($formats as $value => $label)<option value="{{ $value }}" @selected(($feed->default_format?->value ?? '') === $value)>{{ $label }}</option>@endforeach
+                                        </select>
+                                    </label>
+                                    <label for="feed-genre-{{ $feed->id }}">Genre déclaré par ce flux (flux de rubrique “Enquêtes”)
+                                        <select id="feed-genre-{{ $feed->id }}" name="default_genre">
+                                            @foreach ($genres as $value => $label)<option value="{{ $value }}" @selected(($feed->default_genre ?? '') === $value)>{{ $label }}</option>@endforeach
                                         </select>
                                     </label>
                                     <label for="feed-excluded-{{ $feed->id }}">Adresses à ne pas collecter (débuts de chemin, séparés par des virgules, par exemple “/en/”)
@@ -134,6 +142,11 @@
                                 <label for="new-format-{{ $item->id }}">Format par défaut
                                     <select id="new-format-{{ $item->id }}" name="default_format">
                                         @foreach ($formats as $value => $label)<option value="{{ $value }}">{{ $label }}</option>@endforeach
+                                    </select>
+                                </label>
+                                <label for="new-genre-{{ $item->id }}">Genre déclaré par ce flux
+                                    <select id="new-genre-{{ $item->id }}" name="default_genre">
+                                        @foreach ($genres as $value => $label)<option value="{{ $value }}">{{ $label }}</option>@endforeach
                                     </select>
                                 </label>
                                 <div><button type="submit">Tester et ajouter</button></div>
@@ -165,7 +178,7 @@
                             <small id="logo-hint-{{ $item->id }}">Copié, recadré et entouré d’une marge par l’instance dans les minutes qui suivent, puis affiché sur la fiche publique depuis l’instance : le site du média ne voit pas les visiteurs.</small>
                             <input type="url" id="logo-{{ $item->id }}" name="logo_url" value="{{ $item->logo_url }}" inputmode="url" aria-describedby="logo-hint-{{ $item->id }}">
                         </label>
-                        <label for="favicon-{{ $item->id }}">Favicon (adresse d’une image PNG, JPEG, WebP ou GIF, pas d’ICO ni de SVG)
+                        <label for="favicon-{{ $item->id }}">Favicon (adresse d’une image PNG, JPEG, WebP ou GIF, ou d’un ICO qui contient un PNG ; pas de SVG)
                             <small id="favicon-hint-{{ $item->id }}">De préférence l’icône « apple-touch-icon » du site (180 px). Copiée par l’instance, pas encore affichée.</small>
                             <input type="url" id="favicon-{{ $item->id }}" name="favicon_url" value="{{ $item->favicon_url }}" inputmode="url" aria-describedby="favicon-hint-{{ $item->id }}">
                         </label>

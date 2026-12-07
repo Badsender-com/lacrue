@@ -29,10 +29,14 @@ final class FeedEditor
         private readonly FollowUp $followUp,
     ) {}
 
-    /** @param  string|list<string>|null  $excludedPaths  débuts de chemin à ne pas collecter (ADR 028) */
-    public function add(Media $media, string $url, ?ContentFormat $format = null, bool $active = true, string|array|null $excludedPaths = null): Feed
+    /**
+     * @param  string|list<string>|null  $excludedPaths  débuts de chemin à ne pas collecter (ADR 028)
+     * @param  ?string  $genre  genre déclaré par un flux de rubrique (Feed::GENRES, ADR 029)
+     */
+    public function add(Media $media, string $url, ?ContentFormat $format = null, bool $active = true, string|array|null $excludedPaths = null, ?string $genre = null): Feed
     {
         $url = $this->checkUrl($url);
+        $genre = self::genre($genre);
         $excluded = self::excludedPaths($excludedPaths);
         if ($media->feeds()->where('url', $url)->exists()) {
             throw ValidationException::withMessages(['url' => 'Ce média a déjà ce flux.']);
@@ -43,6 +47,7 @@ final class FeedEditor
             'default_format' => $format,
             'is_active' => $active,
             'excluded_paths' => $excluded->toStored(),
+            'default_genre' => $genre,
             'interval_minutes' => FetchPolicy::fromConfig()->initialMinutes, // la collecte l'ajuste ensuite au rythme du flux (T40)
         ]);
         $this->journal->record('feed.create', 'feed', $feed->id, "{$media->name} · {$url}", [], self::snapshot($feed));
@@ -51,7 +56,7 @@ final class FeedEditor
         return $feed;
     }
 
-    /** @param  array{url?: string, default_format?: ?ContentFormat, is_active?: bool, excluded_paths?: string|list<string>|null}  $changes */
+    /** @param  array{url?: string, default_format?: ?ContentFormat, is_active?: bool, excluded_paths?: string|list<string>|null, default_genre?: ?string}  $changes */
     public function update(Feed $feed, array $changes): Feed
     {
         $before = self::snapshot($feed);
@@ -70,6 +75,9 @@ final class FeedEditor
         }
         if (array_key_exists('is_active', $changes)) {
             $feed->is_active = $changes['is_active'];
+        }
+        if (array_key_exists('default_genre', $changes)) {
+            $feed->default_genre = self::genre($changes['default_genre']);
         }
         if (array_key_exists('excluded_paths', $changes)) {
             $feed->excluded_paths = self::excludedPaths($changes['excluded_paths'])->toStored();
@@ -135,7 +143,21 @@ final class FeedEditor
     /** @return array<string, mixed> */
     public static function snapshot(Feed $feed): array
     {
-        return ['url' => $feed->url, 'default_format' => $feed->default_format?->value, 'is_active' => (bool) $feed->is_active, 'excluded_paths' => $feed->excluded_paths ?? []];
+        return ['url' => $feed->url, 'default_format' => $feed->default_format?->value, 'is_active' => (bool) $feed->is_active, 'excluded_paths' => $feed->excluded_paths ?? [], 'default_genre' => $feed->default_genre];
+    }
+
+    /** Genre d'un flux de rubrique : une clé de Feed::GENRES, ou null (« aucun », chaîne vide). */
+    public static function genre(?string $genre): ?string
+    {
+        $genre = trim((string) $genre);
+        if ($genre === '' || $genre === 'none') {
+            return null;
+        }
+        if (! array_key_exists($genre, Feed::GENRES)) {
+            throw ValidationException::withMessages(['default_genre' => 'Genre inconnu : '.implode(', ', array_keys(Feed::GENRES)).'.']);
+        }
+
+        return $genre;
     }
 
     private function checkUrl(string $url): string

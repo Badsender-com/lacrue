@@ -2,7 +2,9 @@
 
 declare(strict_types=1);
 
+use App\Domain\Classification\ArticleClassifier;
 use App\Domain\Feeds\FeedCollector;
+use App\Domain\Feeds\FeedEditor;
 use App\Domain\Feeds\FetchStatus;
 use App\Enums\FetchPace;
 use App\Models\Article;
@@ -14,6 +16,7 @@ use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Validation\ValidationException;
 
 uses(RefreshDatabase::class);
 
@@ -287,4 +290,39 @@ it('garde deux articles à la même date quand l’ancien est encore dans le flu
     app(FeedCollector::class)->collect($feed->refresh(), force: true);
 
     expect(Article::count())->toBe(2);
+});
+
+it('donne le genre d’un flux de rubrique à ses articles, même déjà connus par le flux principal', function (): void {
+    $main = makeFeed();
+    $investigations = $main->media->feeds()->create(['url' => 'https://courrier-vallees.example/format/enquetes/feed/', 'default_genre' => 'enquete'])->refresh();
+    $item = fn (string $slug, string $title): string => "<item><title>{$title}</title><link>https://courrier-vallees.example/{$slug}/</link><guid>https://courrier-vallees.example/?p={$slug}</guid><pubDate>Sat, 21 Nov 2026 08:00:00 +0000</pubDate><description>Un résumé.</description></item>";
+    $rss = fn (string $items): string => '<?xml version="1.0"?><rss version="2.0"><channel><title>Courrier</title><link>https://courrier-vallees.example/</link>'.$items.'</channel></rss>';
+    Http::fake([
+        WP_URL => Http::response($rss($item('gaz', 'Ce que contiennent les gaz lacrymogènes').$item('edito', 'Un édito sur la semaine'))),
+        'https://courrier-vallees.example/format/enquetes/feed/' => Http::response($rss($item('gaz', 'Ce que contiennent les gaz lacrymogènes').$item('total', 'Les cadres d’une major pétrolière au Yémen'))),
+    ]);
+
+    app(FeedCollector::class)->collect($main);
+    expect(Article::where('guid', 'https://courrier-vallees.example/?p=gaz')->sole()->is_investigation)->toBeFalse();
+
+    app(FeedCollector::class)->collect($investigations);
+
+    $gaz = Article::where('guid', 'https://courrier-vallees.example/?p=gaz')->sole();
+    expect($gaz->feed_id)->toBe($main->id)
+        ->and($gaz->declared_genre)->toBe('enquete')
+        ->and($gaz->is_investigation)->toBeTrue()
+        ->and(Article::where('guid', 'https://courrier-vallees.example/?p=total')->sole()->is_investigation)->toBeTrue()
+        ->and(Article::where('guid', 'https://courrier-vallees.example/?p=edito')->sole()->is_investigation)->toBeFalse();
+
+    app(ArticleClassifier::class)->classify(Article::all());
+    expect($gaz->fresh()->is_investigation)->toBeTrue(); // le reclassement garde le genre déclaré
+});
+
+it('refuse un genre de flux inconnu', function (): void {
+    $feed = makeFeed();
+
+    expect(fn () => app(FeedEditor::class)->update($feed, ['default_genre' => 'humour']))
+        ->toThrow(ValidationException::class);
+    app(FeedEditor::class)->update($feed, ['default_genre' => 'enquete']);
+    expect($feed->fresh()->default_genre)->toBe('enquete');
 });

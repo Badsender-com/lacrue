@@ -9,6 +9,7 @@ use App\Domain\Feeds\Diagnostic\MediaDiagnostic;
 use App\Domain\Images\ImagePurpose;
 use App\Domain\Images\ImageUrls;
 use App\Domain\Media\SocialLinks;
+use App\Domain\Media\UnfollowedChannels;
 use App\Models\Article;
 use App\Models\CategoryMapping;
 use App\Models\Feed;
@@ -54,6 +55,8 @@ final class GetMediaTool extends AdminTool
             'donation_url' => $media->donation_url,
             'subscription_url' => $media->subscription_url,
             'social_links' => array_map(static fn (string $url): array => ['network' => SocialLinks::label($url), 'url' => $url], SocialLinks::clean($media->social_links ?? [])),
+            // Chaînes vidéo ou audio des réseaux qu'aucun flux ne lit (suivi interne, UnfollowedChannels).
+            'unfollowed_channels' => UnfollowedChannels::of($media->social_links, $media->feeds->pluck('url')),
             'logo_url' => $media->logo_url,
             'logo_copy' => $this->imageCopy($media->logo_url, ImagePurpose::Logo),
             'favicon_url' => $media->favicon_url,
@@ -74,6 +77,7 @@ final class GetMediaTool extends AdminTool
                 'id' => $f->id,
                 'url' => $f->url,
                 'default_format' => $f->default_format?->value,
+                'default_genre' => $f->default_genre,
                 'is_active' => (bool) $f->is_active,
                 'last_fetched_at' => $f->last_fetched_at?->toAtomString(),
                 'last_published_at' => $f->last_published_at?->toAtomString(),

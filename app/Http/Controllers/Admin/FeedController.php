@@ -30,11 +30,12 @@ final class FeedController extends Controller
             'url' => ['required', 'string', 'max:2048'],
             'default_format' => ['nullable', Rule::enum(ContentFormat::class)],
             'excluded_paths' => ['nullable', 'string', 'max:'.self::EXCLUDED_PATHS_MAX],
+            'default_genre' => ['nullable', Rule::in(array_keys(Feed::GENRES))],
         ]);
 
         $excluded = FeedEditor::excludedPaths($data['excluded_paths'] ?? null); // vérifié avant de tester le flux
         $test = $tester->test($data['url']);
-        $feed = $editor->add($media, $data['url'], ContentFormat::tryFrom((string) ($data['default_format'] ?? '')), excludedPaths: $excluded->paths);
+        $feed = $editor->add($media, $data['url'], ContentFormat::tryFrom((string) ($data['default_format'] ?? '')), excludedPaths: $excluded->paths, genre: $data['default_genre'] ?? null);
         $message = $test['ok']
             ? "{$media->name} : flux ajouté ({$test['items']} articles lus)."
             : "{$media->name} : flux ajouté, mais illisible pour l’instant : {$test['error']}";
@@ -48,6 +49,7 @@ final class FeedController extends Controller
             'url' => ['required', 'string', 'max:2048'],
             'default_format' => ['nullable', Rule::enum(ContentFormat::class)],
             'excluded_paths' => ['nullable', 'string', 'max:'.self::EXCLUDED_PATHS_MAX],
+            'default_genre' => ['nullable', Rule::in(array_keys(Feed::GENRES))],
         ]);
 
         $editor->update($feed, [
@@ -55,6 +57,7 @@ final class FeedController extends Controller
             'default_format' => ContentFormat::tryFrom((string) ($data['default_format'] ?? '')),
             'is_active' => $request->boolean('is_active'),
             'excluded_paths' => $data['excluded_paths'] ?? null,
+            'default_genre' => $data['default_genre'] ?? null,
         ]);
 
         return redirect()->to(url()->previous().'#media-'.$feed->media_id)->with('status', 'Flux enregistré.');

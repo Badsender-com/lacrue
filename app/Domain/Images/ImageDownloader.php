@@ -24,7 +24,7 @@ use Throwable;
  */
 final class ImageDownloader
 {
-    private const ACCEPT = 'image/jpeg, image/png, image/webp, image/gif;q=0.8';
+    private const ACCEPT = 'image/jpeg, image/png, image/webp, image/gif;q=0.8, image/x-icon;q=0.5';
 
     public function __construct(
         private readonly Http $http,

@@ -130,6 +130,7 @@ final class ImageCopier
                 throw new ImageCopyFailed('Adresse trop longue.');
             }
             $bytes = $this->downloader->download($sourceUrl);
+            $bytes = IcoImage::largestPng($bytes) ?? $bytes; // favicon.ico qui contient un PNG
             $slim = $this->slimmer->slim($bytes, $this->inspector->inspect($bytes), $purpose);
             // La copie est revérifiée : on ne sert jamais que ce qu'on sait être une image.
             $check = $this->inspector->inspect($slim->bytes);

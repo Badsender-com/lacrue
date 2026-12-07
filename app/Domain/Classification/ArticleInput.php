@@ -30,5 +30,7 @@ final readonly class ArticleInput
         public array $knownMappings = [],
         public string $excerpt = '',
         public array $excludedMappings = [],
+        /** Genre déclaré par un flux de rubrique du média (« enquete », ADR 029) : toujours retenu. */
+        public ?string $declaredGenre = null,
     ) {}
 }

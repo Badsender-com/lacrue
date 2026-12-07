@@ -47,7 +47,7 @@ final class UpdateMediaTool extends AdminTool
             'subscription_url' => $schema->string()->nullable()->description('Page d’abonnement payant (numérique ou papier).'),
             'social_links' => $schema->array()->items($schema->string())->nullable()->description('Comptes sur les autres réseaux (Bluesky, YouTube, Instagram, Facebook…), adresses https ; la liste remplace la précédente. Le réseau se déduit de l’adresse.'),
             'logo_url' => $schema->string()->nullable()->description('Adresse http(s) d’une image JPEG, PNG, WebP ou GIF ; copiée par l’instance (jamais de SVG).'),
-            'favicon_url' => $schema->string()->nullable()->description('Adresse http(s) de l’icône du site en PNG, JPEG, WebP ou GIF (de préférence apple-touch-icon, 180 px) ; ni ICO ni SVG.'),
+            'favicon_url' => $schema->string()->nullable()->description('Adresse http(s) de l’icône du site en PNG, JPEG, WebP ou GIF (de préférence apple-touch-icon, 180 px), ou un ICO qui contient un PNG (le plus grand est repris) ; jamais de SVG.'),
             'description' => $schema->string()->nullable()->description('300 caractères au plus.'),
             'team_note' => $schema->string()->nullable()->description('Interne ; ne nommez personne.'),
             'last_contacted_at' => $schema->string()->nullable()->description('AAAA-MM-JJ.'),

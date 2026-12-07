@@ -113,3 +113,14 @@ it('reprend les comptes Mastodon du relevé à l’import', function (): void {
     expect(Media::where('slug', 'basta')->value('mastodon_url'))->toBe('https://mastodon.social/@bastamedia')
         ->and(Media::whereNotNull('mastodon_url')->count())->toBe(39);
 });
+
+it('signale à l’équipe une chaîne YouTube des réseaux qui n’est pas suivie, pas sur la fiche publique', function (): void {
+    $media = Media::where('slug', 'climax')->sole();
+    $media->update(['social_links' => ['https://www.youtube.com/@climax']]);
+
+    $this->get('/admin/suivi')->assertSee('Chaîne YouTube dans les réseaux, pas suivie comme flux');
+    $this->get(route('media.show', $media))->assertDontSee('pas suivie comme flux');
+
+    $media->feeds()->create(['url' => 'https://www.youtube.com/feeds/videos.xml?channel_id=UC1', 'is_active' => false]);
+    $this->get('/admin/suivi')->assertDontSee('Chaîne YouTube dans les réseaux');
+});
