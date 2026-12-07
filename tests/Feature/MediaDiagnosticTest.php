@@ -117,3 +117,24 @@ it('ne compte pas comme relu un article dont une rubrique précise attend encore
 
     expect(collect(app(MediaDiagnostic::class)->diagnose($this->media->fresh())->criteria)->firstWhere('key', 'categories')->outcome)->toBe('pending_review');
 });
+
+it('prend la note du flux du média plutôt que celle de sa chaîne YouTube, tant qu’il est repris', function (): void {
+    // Flux du média : repris, mais sans catégories ni images. Chaîne YouTube : toujours bien notée.
+    $own = $this->media->feeds()->create(['url' => 'https://multi.example/feed', 'is_active' => true, 'last_fetched_at' => now(), 'last_published_at' => now()->subDay(), 'observation' => ['items' => 10, 'withGuid' => 10, 'withCategories' => 0, 'distinctCategories' => 0, 'withImage' => 0, 'hasEtag' => false, 'largestSameDate' => 1]]);
+    $this->media->feeds()->create(['url' => 'https://www.youtube.com/feeds/videos.xml?channel_id=UC123', 'default_format' => 'video', 'is_active' => true, 'last_fetched_at' => now(), 'last_published_at' => now()->subDay(), 'observation' => healthyObservation()]);
+
+    $diagnosis = app(MediaDiagnostic::class);
+    $best = $diagnosis->best($diagnosis->perFeed($this->media->fresh()), $this->media);
+
+    expect($best['feed']->id)->toBe($own->id)
+        ->and($best['diagnostic']->status)->not->toBe(DiagnosticStatus::NotIncluded);
+});
+
+it('prend la chaîne YouTube quand le flux du média n’est pas repris', function (): void {
+    $this->media->feeds()->create(['url' => 'https://multi.example/panne', 'is_active' => true, 'consecutive_errors' => 5, 'last_http_status' => 500, 'last_fetched_at' => now()]);
+    $youtube = $this->media->feeds()->create(['url' => 'https://www.youtube.com/feeds/videos.xml?channel_id=UC123', 'default_format' => 'video', 'is_active' => true, 'last_fetched_at' => now(), 'last_published_at' => now()->subDay(), 'observation' => healthyObservation()]);
+
+    $diagnosis = app(MediaDiagnostic::class);
+
+    expect($diagnosis->best($diagnosis->perFeed($this->media->fresh()), $this->media)['feed']->id)->toBe($youtube->id);
+});

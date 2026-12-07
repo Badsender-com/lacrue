@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Domain\Feeds\Diagnostic;
 
+use App\Domain\Feeds\FeedPlatform;
 use App\Models\Feed;
 use App\Models\Media;
 use Carbon\CarbonImmutable;
@@ -49,8 +50,11 @@ final class MediaDiagnostic
     }
 
     /**
-     * Le flux qui représente le média : le mieux noté parmi les actifs (statut, puis score),
-     * ou parmi les désactivés s'il n'a aucun flux actif.
+     * Le flux qui représente le média : le mieux noté parmi les actifs, ou parmi les désactivés
+     * s'il n'a aucun flux actif. Un flux repris passe avant un flux qui ne l'est pas ; puis un flux
+     * du média passe avant un flux de plateforme audio ou vidéo (YouTube, SoundCloud…), toujours
+     * bien noté puisque le diagnostic ne lui reproche pas ce que le média ne peut pas changer :
+     * la note du média est celle du flux qu'il peut améliorer.
      *
      * @param  list<array{feed: Feed, diagnostic: Diagnostic}>  $perFeed
      * @return array{feed: ?Feed, diagnostic: Diagnostic}
@@ -66,7 +70,7 @@ final class MediaDiagnostic
 
         $best = $pool[0];
         foreach (array_slice($pool, 1) as $candidate) {
-            if ($this->rank($candidate['diagnostic']) > $this->rank($best['diagnostic'])) {
+            if ($this->rank($candidate) > $this->rank($best)) {
                 $best = $candidate;
             }
         }
@@ -74,15 +78,24 @@ final class MediaDiagnostic
         return $best;
     }
 
-    /** @return array{int, int} statut d'abord (repris > à améliorer > pas repris), puis score */
-    private function rank(Diagnostic $diagnostic): array
+    /**
+     * Repris ou non, puis flux du média avant flux de plateforme, puis statut (repris > à
+     * améliorer), puis score.
+     *
+     * @param  array{feed: Feed, diagnostic: Diagnostic}  $row
+     * @return array{int, int, int, int}
+     */
+    private function rank(array $row): array
     {
+        $diagnostic = $row['diagnostic'];
         $status = match ($diagnostic->status) {
             DiagnosticStatus::Included => 2,
             DiagnosticStatus::IncludedWithIssues => 1,
             DiagnosticStatus::NotIncluded => 0,
         };
 
-        return [$status, $this->quality->score($diagnostic)];
+        $own = FeedPlatform::format($row['feed']->url) === null ? 1 : 0;
+
+        return [$status > 0 ? 1 : 0, $own, $status, $this->quality->score($diagnostic)];
     }
 }
