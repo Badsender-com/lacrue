@@ -7,8 +7,11 @@ namespace App\Http\Forms;
 use App\Domain\Subscriptions\DisposableDomains;
 use App\Domain\Subscriptions\MailDomainChecker;
 use App\Domain\Subscriptions\Timezones;
+use App\Enums\ContentFormat;
 use App\Enums\FollowStatus;
 use App\Enums\Frequency;
+use App\Models\Article;
+use App\Models\Feed;
 use App\Models\Media;
 use Closure;
 use Illuminate\Http\Request;
@@ -34,6 +37,22 @@ final class SubscriptionForm
     /** @var Collection<int, Media>|null */
     private ?Collection $media = null;
 
+    /**
+     * Formats proposés au lecteur : « Revues » seulement quand un flux actif en donne ou qu'un article
+     * de ce format est arrivé ces 90 derniers jours. Cocher un format qu'aucun média ne publie
+     * donnerait une lettre vide.
+     *
+     * @return array<string, string>
+     */
+    private function offeredFormats(): array
+    {
+        $magazine = ContentFormat::Magazine->value;
+        $published = Feed::query()->where('is_active', true)->where('default_format', $magazine)->exists()
+            || Article::query()->where('format', $magazine)->where('first_seen_at', '>=', now()->subDays(90))->exists();
+
+        return $published ? self::FORMATS : array_diff_key(self::FORMATS, [$magazine => true]);
+    }
+
     /** @return array<string, mixed> valeurs communes aux deux vues */
     public function options(): array
     {
@@ -44,7 +63,7 @@ final class SubscriptionForm
             'themes' => (array) config('lacrue.themes'),
             'regions' => (array) config('lacrue.regions'),
             'countries' => array_map(static fn (array $c): string => (string) $c['label'], (array) config('lacrue.countries')),
-            'formats' => self::FORMATS,
+            'formats' => $this->offeredFormats(),
             'volumes' => (array) config('lacrue.volumes'),
             'hours' => array_combine($hours, array_map(self::hourLabel(...), $hours)),
             'days' => self::DAYS,

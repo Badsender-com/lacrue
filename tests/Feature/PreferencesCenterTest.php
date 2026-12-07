@@ -63,6 +63,14 @@ describe('la page', function (): void {
             ->and($response->headers->get('Cache-Control'))->toContain('no-store');
     });
 
+    it('ne propose « Revues » que si un média en publie', function (): void {
+        $this->get($this->url)->assertSee('Podcasts et radio')->assertDontSee('value="magazine"', false);
+
+        $this->reporterre->feeds()->first()->update(['default_format' => 'magazine']);
+
+        $this->get($this->url)->assertSee('value="magazine"', false);
+    });
+
     it('répond clairement à une clé inconnue', function (): void {
         $this->get('/preferences/'.str_repeat('cd', 32))->assertNotFound()->assertSee('Ce lien n’est plus valable');
         $this->get('/preferences/pas-une-cle')->assertNotFound();

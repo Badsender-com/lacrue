@@ -139,7 +139,7 @@ it('explique sur sa fiche la panne d’un flux cassé', function (): void {
 it('affiche la raison d’un média écarté', function (): void {
     Media::where('slug', 'chabe')->update(['follow_status' => FollowStatus::Excluded, 'excluded_reason' => 'Boutique en ligne, pas un média d’information.']);
 
-    $this->get('/medias/chabe')->assertOk()->assertSee('Écarté')->assertSee('Boutique en ligne');
+    $this->get('/medias/chabe')->assertOk()->assertSee('Écarté')->assertSee('Boutique en ligne')->assertDontSee('/100</small>', false)->assertDontSee('Comment ce score est calculé');
     $this->get('/medias')->assertDontSee('Chabe!');
 });
 

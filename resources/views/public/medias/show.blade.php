@@ -136,20 +136,24 @@
         <h2 id="diagnostic">Diagnostic du flux RSS {{ $nameOf }}</h2>
         <p>Ce diagnostic se fait automatiquement, à partir de la lecture régulière du flux. Il dit ce qui marche, ce qui nous empêche de reprendre le média, et ce qui rendrait ses articles plus faciles à lire et à ranger. Il ne joue pas sur la sélection.</p>
 
+        @if ($media->follow_status === App\Enums\FollowStatus::Excluded)
+            {{-- Média écarté (arrêté, hors critères) : pas de score, qui laisserait croire à une reprise possible. --}}
+            <div class="score-carte">
+                <div class="score-texte"><span class="lc-etiquette statut statut-bloque">Écarté</span></div>
+                <p class="raison">{{ $media->excluded_reason }}</p>
+            </div>
+        @else
         <div class="score-carte score-{{ $score >= 65 ? 'haut' : ($score >= 40 ? 'moyen' : 'bas') }}">
             <p class="score">{{ $score }}<small>/100</small></p>
             <div class="score-jauge" aria-hidden="true"><span style="width: {{ max(0, min(100, $score)) }}%"></span></div>
             <div class="score-texte">
                 <p class="score-label">Qualité pour la reprise : {{ mb_strtolower($scoreLabel) }}</p>
-                @if ($media->follow_status === App\Enums\FollowStatus::Excluded)
-                    <span class="lc-etiquette statut statut-bloque">Écarté</span>
-                @else
-                    <span class="lc-etiquette statut {{ $statusClass($diagnostic->status->value) }}">{{ $status }}</span>
-                @endif
+                <span class="lc-etiquette statut {{ $statusClass($diagnostic->status->value) }}">{{ $status }}</span>
             </div>
-            @if ($media->follow_status === App\Enums\FollowStatus::Excluded)<p class="raison">{{ $media->excluded_reason }}</p>@endif
         </div>
+        @endif
 
+        @if ($media->follow_status !== App\Enums\FollowStatus::Excluded)
         <details>
             <summary>Comment ce score est calculé @include('public.partials.icon', ['name' => 'chevron', 'small' => true])</summary>
             <p>Chaque critère pèse un nombre de points, 100 en tout. Un critère bon rapporte tous ses points, un critère à améliorer {{ $improveShare }} %, un critère bloquant aucun. Un critère pas encore observé ne compte pas, ni les rubriques que nous n’avons pas encore relues (ce retard est de notre côté), ni, pour un flux fabriqué par une plateforme comme YouTube ou SoundCloud, ce qui dépend de la plateforme et pas du média. Un seul critère bloquant limite le score à {{ $blockingCap }}. L’image et l’infolettre relèvent du choix du média : elles sont expliquées, pas notées.</p>
@@ -159,6 +163,7 @@
                 </tbody>
             </table>
         </details>
+        @endif
 
         @if ($feedBlocks === [])
             @include('public.medias._criteria', ['criteria' => $criteria, 'h' => 3])
