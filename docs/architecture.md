@@ -167,6 +167,13 @@ Le dictionnaire est un fichier de données, pas du code. L'enrichissement par un
 
 `FeedObserver` mesure chaque lecture complète d'un flux (articles sans résumé, texte intégral, catégories, images, dates, identifiants, liens avec paramètres de suivi, marqueurs payants et d'accès libre, en-têtes ETag et Last-Modified) et l'enregistre dans `feeds.observation`. `FeedDiagnostic` (pur) en tire une liste de critères « bon », « à améliorer », « bloquant » ou « à savoir », et un statut : repris, repris avec des points à améliorer, pas encore repris. Les textes (constat et conseil) sont dans `lang/fr/diagnostic.php`, pour être relus et adaptés par chaque instance. Sert à la fiche publique de chaque média (T31) et à la campagne de contact.
 
+Trois critères tiennent compte de ce que le flux ne dit pas seul (décembre 2026) :
+- « Nombre d'articles » est à améliorer quand le flux perd des articles : tous ceux lus étaient nouveaux (`fetch_pace = loss`) alors que la lecture est déjà au plus rapproché (`interval_minutes` au minimum de la configuration).
+- « Dates de publication » ne parle d'import en lot que si le plus grand groupe d'articles à la même seconde fait au moins la moitié du flux (et au moins 3) : trois textes programmés à 17 h ne sont pas un import.
+- « Lectures économes » est à améliorer quand, sans ETag, la date `Last-Modified` vaut l'heure de la lecture à deux minutes près (`FeedObservation::volatileLastModified`) : le serveur ne répond alors jamais 304.
+
+Un conseil peut avoir une variante par outil de publication (`advice_wordpress` dans `lang/fr/diagnostic.php`) : `DiagnosticPresenter` la prend quand `feeds.cms` y correspond, sinon le conseil général. Un site SPIP ne reçoit plus de conseil WordPress.
+
 Le critère « Résumé » est à améliorer dès qu'un article sur cinq n'a pas de résumé exploitable (`FeedDiagnostic::EMPTY_EXCERPT_SHARE`, 20 %) : il n'affiche alors que son titre dans la lettre.
 
 Le critère « Rubriques et catégories » juge l'usage réel, pas la seule présence : sur les articles des 30 derniers jours du flux, il faut qu'au moins la moitié de ceux qui portent une catégorie en aient une stable (vue sur au moins trois articles du média, `FeedDiagnostic::STABLE_CATEGORY_ARTICLES`), sinon les mots-clés sont « éparpillés » ; il est « bon » quand au moins la moitié des articles sont rangés grâce à une catégorie validée. Des catégories stables que l'équipe n'a pas encore relues ne comptent pas dans le score (`QualityScore::UNSCORED_OUTCOMES`) : ce retard est le nôtre, pas un défaut du média.

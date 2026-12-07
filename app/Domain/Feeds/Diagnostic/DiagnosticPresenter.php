@@ -28,8 +28,16 @@ final class DiagnosticPresenter
             'level_label' => (string) __("diagnostic.levels.{$criterion->level->value}"),
             'label' => (string) __("diagnostic.criteria.{$criterion->key}.label"),
             'text' => (string) __("{$base}.text", $params),
-            'advice' => (string) __("{$base}.advice", $params),
+            'advice' => (string) __($this->adviceKey($base, $criterion->params['cms'] ?? null), $params),
         ];
+    }
+
+    /** Conseil propre à l'outil de publication du média (« advice_wordpress ») quand il existe. */
+    private function adviceKey(string $base, mixed $cms): string
+    {
+        $specific = is_string($cms) && preg_match('/^[a-z]+$/', $cms) === 1 ? "{$base}.advice_{$cms}" : null;
+
+        return $specific !== null && __($specific) !== $specific ? $specific : "{$base}.advice";
     }
 
     public function status(Diagnostic $diagnostic): string

@@ -58,8 +58,8 @@ final class FeedDiagnostic
             $this->readable($in),
             ...$this->inactive($in),
             $this->alive($in),
-            $obs === null ? $this->notObserved('depth') : $this->depth($obs),
-            $obs === null ? $this->notObserved('excerpt') : $this->excerpt($obs),
+            $obs === null ? $this->notObserved('depth') : $this->depth($obs, $in),
+            $obs === null ? $this->notObserved('excerpt') : $this->excerpt($obs, $in),
             $obs === null ? $this->notObserved('categories') : $this->categories($obs, $in),
             ...($obs === null ? [] : $this->keywords($obs)),
             ...($obs === null ? [] : $this->outOfSelection($obs)),
@@ -185,18 +185,22 @@ final class FeedDiagnostic
         };
     }
 
-    private function depth(FeedObservation $obs): Criterion
+    private function depth(FeedObservation $obs, DiagnosticInput $in): Criterion
     {
+        $params = ['items' => $obs->items, 'cms' => $in->cms];
+
         return match (true) {
             $obs->items === 0 => new Criterion('depth', DiagnosticLevel::Blocking, 'none'),
-            $obs->items <= self::FEW_ITEMS => new Criterion('depth', DiagnosticLevel::Improve, 'few', ['items' => $obs->items]),
-            default => new Criterion('depth', DiagnosticLevel::Good, 'ok', ['items' => $obs->items]),
+            $obs->items <= self::FEW_ITEMS => new Criterion('depth', DiagnosticLevel::Improve, 'few', $params),
+            // Tous les articles lus étaient nouveaux, même à la lecture la plus rapprochée : le flux est trop court pour le rythme du média.
+            $in->losingItems => new Criterion('depth', DiagnosticLevel::Improve, 'losing', $params),
+            default => new Criterion('depth', DiagnosticLevel::Good, 'ok', $params),
         };
     }
 
-    private function excerpt(FeedObservation $obs): Criterion
+    private function excerpt(FeedObservation $obs, DiagnosticInput $in): Criterion
     {
-        $params = ['items' => $obs->items, 'empty' => $obs->emptyExcerpts, 'full' => $obs->fullTexts];
+        $params = ['items' => $obs->items, 'empty' => $obs->emptyExcerpts, 'full' => $obs->fullTexts, 'cms' => $in->cms];
 
         return match (true) {
             $obs->items === 0 => $this->notObserved('excerpt'),
@@ -329,7 +333,8 @@ final class FeedDiagnostic
             $obs->items === 0 => $this->notObserved('dates'),
             $obs->missingDates > 0 => new Criterion('dates', DiagnosticLevel::Improve, 'missing', $params),
             $obs->futureDates > 0 => new Criterion('dates', DiagnosticLevel::Improve, 'future', $params),
-            $obs->largestSameDate >= 3 => new Criterion('dates', DiagnosticLevel::Improve, 'grouped', $params),
+            // Trois articles programmés à la même heure ne sont pas un import en lot : il faut que le groupe fasse au moins la moitié du flux.
+            $obs->largestSameDate >= max(3, (int) ceil($obs->items / 2)) => new Criterion('dates', DiagnosticLevel::Improve, 'grouped', $params),
             $obs->outOfOrder > 0 => new Criterion('dates', DiagnosticLevel::Improve, 'unordered', $params),
             default => new Criterion('dates', DiagnosticLevel::Good, 'ok', $params),
         };
@@ -376,9 +381,12 @@ final class FeedDiagnostic
 
     private function conditional(FeedObservation $obs): Criterion
     {
-        return $obs->hasEtag || $obs->hasLastModified
-            ? new Criterion('conditional', DiagnosticLevel::Good, 'ok')
-            : new Criterion('conditional', DiagnosticLevel::Improve, 'none');
+        return match (true) {
+            // Une date de modification recalculée à chaque requête ne permet jamais de répondre 304.
+            ! $obs->hasEtag && $obs->hasLastModified && $obs->volatileLastModified => new Criterion('conditional', DiagnosticLevel::Improve, 'volatile'),
+            $obs->hasEtag || $obs->hasLastModified => new Criterion('conditional', DiagnosticLevel::Good, 'ok'),
+            default => new Criterion('conditional', DiagnosticLevel::Improve, 'none'),
+        };
     }
 
     private function notObserved(string $key): Criterion

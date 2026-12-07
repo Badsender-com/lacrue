@@ -44,5 +44,9 @@ final readonly class DiagnosticInput
          * @var array<string, list<string>>
          */
         public array $platformOnlyFormats = [],
+        /** Outil de publication reconnu (wordpress, spip…), pour donner le bon conseil. */
+        public ?string $cms = null,
+        /** Le flux perd des articles : tous ceux lus étaient nouveaux, même à la lecture la plus rapprochée. */
+        public bool $losingItems = false,
     ) {}
 }

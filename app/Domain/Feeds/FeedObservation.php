@@ -36,6 +36,8 @@ final readonly class FeedObservation
         public int $otherLanguage = 0,
         /** Articles signalés comme sponsorisés dans leur titre ou leurs catégories (ADR 027). */
         public int $sponsored = 0,
+        /** « Last-Modified » à l'heure de la requête : le serveur ne peut jamais répondre 304. */
+        public bool $volatileLastModified = false,
     ) {}
 
     /** @return array<string, int|bool> */
@@ -55,6 +57,7 @@ final readonly class FeedObservation
             $int('withImage'), $int('withGuid'), $int('trackingLinks'), $int('missingDates'), $int('futureDates'),
             $int('outOfOrder'), $int('largestSameDate'), $int('paywallMarked'), $int('freeMarked'), $int('audio'), $int('video'),
             $bool('hasEtag'), $bool('hasLastModified'), $bool('hasLogo'), $bool('packedKeywords'), $int('otherLanguage'), $int('sponsored'),
+            $bool('volatileLastModified'),
         );
     }
 }

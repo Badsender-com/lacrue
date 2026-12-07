@@ -114,7 +114,13 @@ return [
             'ok' => ['text' => 'Votre flux contient vos :items derniers articles.', 'advice' => ''],
             'few' => [
                 'text' => 'Votre flux ne contient que :items articles. Si vous en publiez plusieurs entre deux de nos lectures, certains peuvent nous échapper.',
-                'advice' => 'Réglez votre flux pour qu’il liste au moins vos 10 à 20 derniers articles (WordPress : Réglages, Lecture).',
+                'advice' => 'Réglez votre flux pour qu’il liste au moins vos 10 à 20 derniers articles.',
+                'advice_wordpress' => 'Réglez votre flux pour qu’il liste au moins vos 10 à 20 derniers articles (WordPress : Réglages, Lecture).',
+            ],
+            'losing' => [
+                'text' => 'Votre flux contient :items articles, mais vous en publiez parfois davantage entre deux de nos lectures, même rapprochées : certains nous échappent.',
+                'advice' => 'Réglez votre flux pour qu’il liste au moins vos 20 à 30 derniers articles.',
+                'advice_wordpress' => 'Réglez votre flux pour qu’il liste au moins vos 20 à 30 derniers articles (WordPress : Réglages, Lecture).',
             ],
             'none' => [
                 'text' => 'Votre flux ne contient aucun article.',
@@ -131,7 +137,8 @@ return [
             ],
             'full_text' => [
                 'text' => ':full articles sur :items transmettent leur texte intégral dans le flux. Nous n’en affichons jamais plus de 200 caractères et renvoyons toujours vers votre site, mais votre texte complet circule dans le flux.',
-                'advice' => 'Si vous préférez, réglez votre flux pour n’envoyer qu’un résumé (WordPress : Réglages, Lecture, « Extrait »).',
+                'advice' => 'Si vous préférez, réglez votre flux pour n’envoyer qu’un résumé.',
+                'advice_wordpress' => 'Si vous préférez, réglez votre flux pour n’envoyer qu’un résumé (WordPress : Réglages, Lecture, « Extrait »).',
             ],
         ],
 
@@ -243,6 +250,10 @@ return [
             'none' => [
                 'text' => 'Votre serveur ne signale pas quand le flux n’a pas changé : nous le téléchargeons en entier à chaque lecture.',
                 'advice' => 'Pour les personnes qui gèrent votre site : activez les en-têtes « ETag » ou « Last-Modified » sur le flux (souvent fournis par une extension de cache). Votre serveur fait moins de travail, et nous aussi.',
+            ],
+            'volatile' => [
+                'text' => 'Votre serveur donne au flux une date de modification égale à l’heure de chaque lecture : il ne peut jamais nous dire que rien n’a changé, et nous le téléchargeons en entier à chaque fois.',
+                'advice' => 'Pour les personnes qui gèrent votre site : faites porter à l’en-tête « Last-Modified » la date du dernier article publié, ou ajoutez un en-tête « ETag » qui ne change qu’avec le contenu du flux.',
             ],
         ],
 

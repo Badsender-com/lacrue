@@ -131,7 +131,15 @@ it('juge chaque critère observé', function (array $obs, string $key, Diagnosti
     'sans guid' => [['withGuid' => 7], 'guid', DiagnosticLevel::Improve, 'missing'],
     'paramètres de suivi' => [['trackingLinks' => 10], 'tracking', DiagnosticLevel::Improve, 'present'],
     'sans lecture économe' => [['hasEtag' => false, 'hasLastModified' => false], 'conditional', DiagnosticLevel::Improve, 'none'],
+    'date de modification recalculée à chaque lecture' => [['hasEtag' => false, 'volatileLastModified' => true], 'conditional', DiagnosticLevel::Improve, 'volatile'],
+    'date recalculée mais ETag' => [['volatileLastModified' => true], 'conditional', DiagnosticLevel::Good, 'ok'],
+    'trois articles programmés à la même heure : bon' => [['largestSameDate' => 3], 'dates', DiagnosticLevel::Good, 'ok'],
 ]);
+
+it('signale un flux qui perd des articles même lu au plus près', function (): void {
+    expect(outcome(['losingItems' => true], 'depth'))->toBe([DiagnosticLevel::Improve, 'losing'])
+        ->and(outcome(['losingItems' => true, 'observation' => observation(['items' => 4])], 'depth'))->toBe([DiagnosticLevel::Improve, 'few']);
+});
 
 it('juge le marquage des articles payants selon le statut du média', function (?PaywallStatus $status, array $obs, DiagnosticLevel $level, string $case): void {
     expect(outcome(['mediaPaywall' => $status, 'observation' => observation($obs)], 'paywall'))->toBe([$level, $case]);

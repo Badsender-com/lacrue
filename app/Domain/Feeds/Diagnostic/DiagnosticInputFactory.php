@@ -6,6 +6,7 @@ namespace App\Domain\Feeds\Diagnostic;
 
 use App\Domain\Feeds\FeedObservation;
 use App\Domain\Feeds\FeedPlatform;
+use App\Enums\FetchPace;
 use App\Enums\MappingStatus;
 use App\Enums\ThemeSource;
 use App\Models\ArticleCategory;
@@ -53,6 +54,9 @@ final class DiagnosticInputFactory
             platform: FeedPlatform::name($feed?->url),
             investigationsLast30Days: $recent['investigations'],
             platformOnlyFormats: $feed === null ? [] : $this->platformOnlyFormats($media, $feed, $now),
+            cms: $feed?->cms,
+            losingItems: $feed !== null && $feed->fetch_pace === FetchPace::Loss
+                && (int) $feed->interval_minutes <= (int) config('lacrue.fetch.interval.min_minutes'),
         );
     }
 

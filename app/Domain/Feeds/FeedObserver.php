@@ -93,6 +93,18 @@ final class FeedObserver
             packedKeywords: $feed->packedKeywords,
             otherLanguage: $stats['otherLanguage'],
             sponsored: $stats['sponsored'],
+            volatileLastModified: $this->volatile($fetch?->lastModified, $now),
         );
+    }
+
+    /**
+     * Date de modification égale (à deux minutes près) à l'heure de la lecture : le serveur la
+     * recalcule à chaque requête, et ne répondra jamais « rien de nouveau » (304).
+     */
+    private function volatile(?string $lastModified, DateTimeImmutable $now): bool
+    {
+        $time = $lastModified === null ? false : strtotime($lastModified);
+
+        return $time !== false && abs($time - $now->getTimestamp()) <= 120;
     }
 }

@@ -34,6 +34,15 @@ it('mesure un flux WordPress', function (): void {
         ->and($obs->hasLogo)->toBeTrue();
 });
 
+it('repère une date de modification recalculée à chaque lecture', function (string $lastModified, bool $volatile): void {
+    $fetch = new FetchResult(FetchStatus::Ok, 200, 10, lastModified: $lastModified);
+
+    expect($this->observer->observe((new FeedParser)->parse(feedFixture('wordpress.xml')), $fetch, $this->now)->volatileLastModified)->toBe($volatile);
+})->with([
+    'heure de la lecture' => ['Sat, 21 Nov 2026 11:59:30 GMT', true],
+    'date du dernier article' => ['Fri, 20 Nov 2026 08:00:00 GMT', false],
+]);
+
 it('repère dates absentes, futures et hors d’ordre', function (): void {
     $obs = $this->observer->observe((new FeedParser)->parse(feedFixture('dates-desordonnees.xml')), null, $this->now);
 
