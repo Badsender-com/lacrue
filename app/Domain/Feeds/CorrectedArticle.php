@@ -12,7 +12,8 @@ use App\Domain\Classification\Normalizer;
  * article arrive deux fois chez les lecteurs.
  *
  * Même média, même flux, même date de publication à la seconde, et des titres presque identiques
- * une fois normalisés (accents, casse, ponctuation). Calcul pur.
+ * une fois normalisés (accents, casse, ponctuation), qui portent les mêmes nombres : « épisode 2 »
+ * et « épisode 3 » d'une série publiés ensemble sont deux articles. Calcul pur.
  */
 final class CorrectedArticle
 {
@@ -31,11 +32,22 @@ final class CorrectedArticle
     {
         $old = mb_substr($this->normalizer->normalize($oldTitle), 0, self::MAX_LENGTH);
         $new = mb_substr($this->normalizer->normalize($newTitle), 0, self::MAX_LENGTH);
+        if ($this->numbers($old) !== $this->numbers($new)) {
+            return false;
+        }
         if (mb_strlen($old) < self::MIN_LENGTH || mb_strlen($new) < self::MIN_LENGTH) {
             return $old === $new && $old !== '';
         }
         similar_text($old, $new, $percent);
 
         return $percent >= self::MIN_SIMILARITY;
+    }
+
+    /** @return list<string> */
+    private function numbers(string $text): array
+    {
+        preg_match_all('/\d+/', $text, $matches);
+
+        return $matches[0];
     }
 }
