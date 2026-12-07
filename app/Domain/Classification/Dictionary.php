@@ -10,7 +10,7 @@ use InvalidArgumentException;
  * Dictionnaire des thèmes : thèmes, genres et leurs exclusions, valeurs à ignorer, marqueurs de contenu payant et de contenu
  * sponsorisé (ADR 027) viennent
  * de data/dictionnaire.json ; les racines de mots des thèmes viennent de la base (table theme_words,
- * ADR 016), amorcée depuis le fichier.
+ * ADR 016), amorcée depuis le fichier, comme leurs mots exclus (table theme_word_exclusions, ADR 031).
  */
 final class Dictionary
 {
@@ -21,7 +21,7 @@ final class Dictionary
     private array $slugsByLabel = [];
 
     /**
-     * @param  list<array{slug: string, label: string, mots: list<string>}>  $themes
+     * @param  list<array{slug: string, label: string, mots: list<string>, exclus?: list<string>}>  $themes
      * @param  array<string, list<string>>  $genres
      * @param  list<string>  $noise
      * @param  list<string>  $paywallMarkers
@@ -58,15 +58,17 @@ final class Dictionary
     /**
      * @param  array<string, list<string>>|null  $words  racines par thème, lues en base (ADR 016) ; un thème
      *                                                   absent garde les racines du fichier
+     * @param  array<string, list<string>>|null  $exclusions  mots exclus par thème, lus en base (ADR 031) ;
+     *                                                        null : ceux du fichier
      */
-    public static function fromFile(string $path, ?array $words = null): self
+    public static function fromFile(string $path, ?array $words = null, ?array $exclusions = null): self
     {
         $json = is_file($path) ? file_get_contents($path) : false;
         if ($json === false) {
             throw new InvalidArgumentException("Dictionnaire introuvable : {$path}");
         }
 
-        /** @var array{themes: list<array{slug: string, label: string, mots: list<string>}>, genres?: array<string, list<string>>, genres_exclusions?: array<string, list<string>>, bruit?: list<string>, bruit_motifs?: list<string>, payant?: list<string>, libre?: list<string>, sponsorise?: list<string>} $data */
+        /** @var array{themes: list<array{slug: string, label: string, mots: list<string>, exclus?: list<string>}>, genres?: array<string, list<string>>, genres_exclusions?: array<string, list<string>>, bruit?: list<string>, bruit_motifs?: list<string>, payant?: list<string>, libre?: list<string>, sponsorise?: list<string>} $data */
         $data = json_decode($json, true, flags: JSON_THROW_ON_ERROR);
 
         $themes = $data['themes'];
@@ -75,6 +77,12 @@ final class Dictionary
                 if (($words[$theme['slug']] ?? []) !== []) {
                     $themes[$i]['mots'] = $words[$theme['slug']];
                 }
+            }
+        }
+        if ($exclusions !== null) {
+            // La base fait foi pour tous les thèmes : un thème sans ligne n'a pas de mot exclu.
+            foreach ($themes as $i => $theme) {
+                $themes[$i]['exclus'] = $exclusions[$theme['slug']] ?? [];
             }
         }
 
@@ -116,6 +124,17 @@ final class Dictionary
         }
 
         return $words;
+    }
+
+    /** @return array<string, list<string>> slug => mots exclus (ADR 031), pour chaque thème */
+    public function themeExclusions(): array
+    {
+        $exclusions = [];
+        foreach ($this->themes as $theme) {
+            $exclusions[$theme['slug']] = $theme['exclus'] ?? [];
+        }
+
+        return $exclusions;
     }
 
     public function hasTheme(string $slug): bool

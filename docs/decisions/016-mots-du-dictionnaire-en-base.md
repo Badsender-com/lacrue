@@ -20,3 +20,7 @@ Les racines de mots qui rangent les articles (`data/dictionnaire.json`) sont la 
 - `data/dictionnaire.json` n'est plus la référence des mots une fois la base amorcée ; pour remettre le dépôt à jour, recopier les mots depuis la page publique ou la base.
 - La page « La règle » renvoie vers `/la-regle/mots`.
 - Aucun appel à un modèle d'IA : le serveur MCP propose des outils, la décision reste humaine (ADR 003).
+
+## Révision
+
+7 décembre 2026 : chaque thème peut aussi avoir des mots exclus, en base comme les racines et modifiables par les mêmes outils (ADR 031).

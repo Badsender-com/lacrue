@@ -54,7 +54,7 @@ class AppServiceProvider extends ServiceProvider
         $this->app->scoped(AdminJournal::class);
         // Dictionnaire : relu à chaque requête ou tâche (scoped), pour qu'un mot ajouté dans
         // l'administration ou par le serveur MCP serve aussitôt, même dans le worker (ADR 016).
-        $this->app->scoped(Dictionary::class, fn (): Dictionary => Dictionary::fromFile((string) config('lacrue.data.dictionary'), DictionaryWords::fromDatabase()));
+        $this->app->scoped(Dictionary::class, fn (): Dictionary => Dictionary::fromFile((string) config('lacrue.data.dictionary'), DictionaryWords::fromDatabase(), DictionaryWords::exclusionsFromDatabase()));
         $this->app->scoped(DictionaryMatcher::class, fn ($app): DictionaryMatcher => new DictionaryMatcher($app->make(Dictionary::class)));
         $this->app->singleton(RegionDirectory::class, fn (): RegionDirectory => RegionDirectory::fromFile((string) config('lacrue.data.places')));
 

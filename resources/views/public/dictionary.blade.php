@@ -1,7 +1,7 @@
 @extends('public.layout')
 
 @section('title', 'Les mots du classement')
-@section('description', 'Les racines de mots qui rangent les articles dans les thèmes, et l’historique de leurs changements.')
+@section('description', 'Les racines de mots qui rangent les articles dans les thèmes, les mots exclus, et l’historique de leurs changements.')
 @section('canonical', rtrim((string) config('app.url'), '/').'/la-regle/mots')
 
 @push('styles')
@@ -10,6 +10,7 @@
     .mots-retour a { display: inline-flex; align-items: center; min-height: var(--zone-clic); }
     .mots-racines { font-family: var(--font-code); overflow-wrap: anywhere; }
     .lc-table tbody th.mots-theme { width: 14rem; }
+    .mots-changement { display: block; }
     @media (max-width: 599px) {
         .mots-table thead { display: none; }
         .mots-table tr { display: block; border-top: 1px solid var(--filet); padding: var(--espace-1) 0; }
@@ -29,17 +30,19 @@
     <div class="lc-texte lc-section">
         <p>Les catégories que lui donne son média comptent aussi, mais seulement celles que nous avons validées et rattachées à un thème. Un article garde {{ \App\Domain\Classification\Classifier::MAX_THEMES }} thèmes au plus : d’abord ceux que donnent à la fois une catégorie et ces mots, puis ceux des mots, puis ceux des catégories.</p>
         <p>Une racine de quatre lettres ou plus reconnaît les mots qui commencent par elle : «&nbsp;ecolog&nbsp;» reconnaît «&nbsp;écologie&nbsp;» et «&nbsp;écologiques&nbsp;». Une racine de trois lettres ou moins doit être le mot entier : «&nbsp;art&nbsp;» ne reconnaît pas «&nbsp;article&nbsp;».</p>
+        <p>Un mot exclu ne compte pour aucune racine de son thème, avec la même règle : exclure «&nbsp;livreur&nbsp;» de Culture et idées empêche la racine «&nbsp;livre&nbsp;» de reconnaître «&nbsp;livreurs&nbsp;», sans l’empêcher de reconnaître «&nbsp;livres&nbsp;».</p>
     </div>
 
     <section class="lc-section" aria-labelledby="racines">
         <h2 id="racines">Les racines, thème par thème</h2>
         <table class="lc-table mots-table">
-            <thead><tr><th scope="col">Thème</th><th scope="col">Racines</th></tr></thead>
+            <thead><tr><th scope="col">Thème</th><th scope="col">Racines</th><th scope="col">Mots exclus</th></tr></thead>
             <tbody>
                 @foreach ($themes as $slug => $label)
                     <tr>
                         <th scope="row" class="mots-theme">{{ $label }}</th>
                         <td class="mots-racines">{{ implode(', ', $words[$slug] ?? []) }}</td>
+                        <td class="mots-racines">{{ implode(', ', $exclusions[$slug] ?? []) }}</td>
                     </tr>
                 @endforeach
             </tbody>
@@ -52,14 +55,19 @@
             <div class="lc-texte"><p>Aucun changement depuis la liste de départ, fournie avec le logiciel (fichier <code>data/dictionnaire.json</code>).</p></div>
         @else
             <table class="lc-table">
-                <thead><tr><th scope="col">Date</th><th scope="col">Thème</th><th scope="col">Racines ajoutées</th><th scope="col">Racines retirées</th></tr></thead>
+                <thead><tr><th scope="col">Date</th><th scope="col">Thème</th><th scope="col">Changement</th></tr></thead>
                 <tbody>
                     @foreach ($history as $row)
                         <tr>
                             <td class="lc-date">{{ $row['date']->locale('fr')->isoFormat('D MMM YYYY') }}</td>
                             <td>{{ $row['theme'] }}</td>
-                            <td class="mots-racines">{{ implode(', ', $row['added']) }}</td>
-                            <td class="mots-racines">{{ implode(', ', $row['removed']) }}</td>
+                            <td>
+                                @foreach (['added' => 'Racines ajoutées', 'removed' => 'Racines retirées', 'excluded' => 'Mots exclus', 'unexcluded' => 'Exclusions levées'] as $key => $caption)
+                                    @if ($row[$key] !== [])
+                                        <span class="mots-changement">{{ $caption }} : <span class="mots-racines">{{ implode(', ', $row[$key]) }}</span></span>
+                                    @endif
+                                @endforeach
+                            </td>
                         </tr>
                     @endforeach
                 </tbody>

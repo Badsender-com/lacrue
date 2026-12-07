@@ -77,6 +77,40 @@ describe('bruit', function (): void {
     ]);
 });
 
+describe('mots exclus (ADR 031)', function (): void {
+    beforeEach(function (): void {
+        $this->excluding = new DictionaryMatcher(new Dictionary(
+            themes: [
+                ['slug' => 'culture', 'label' => 'Culture', 'mots' => ['livre', 'bd', 'livre audio'], 'exclus' => ['livreur', 'bd']],
+                ['slug' => 'social', 'label' => 'Social', 'mots' => ['livreur']],
+            ],
+            genres: [],
+            noise: [],
+            paywallMarkers: [],
+        ));
+    });
+
+    it('écarte un mot exclu de toutes les racines de son thème', function (): void {
+        expect($this->excluding->themes('Les livreurs en grève'))->toBe(['social' => ['livreur']])
+            ->and($this->excluding->themes('Un livreur'))->toBe(['social' => ['livreur']]);
+    });
+
+    it('garde les autres mots qui commencent par la racine', function (): void {
+        expect($this->excluding->themes('Un livre'))->toBe(['culture' => ['livre']])
+            ->and($this->excluding->themes('Les livres de la rentrée'))->toBe(['culture' => ['livre']]);
+    });
+
+    it('applique au mot exclu court la règle du mot entier', function (): void {
+        expect($this->excluding->themes('Une BD'))->toBe([])
+            ->and($this->excluding->themes('Livres et bdx'))->toBe(['culture' => ['livre']]);
+    });
+
+    it('ne laisse pas une racine de plusieurs mots enjamber un mot exclu', function (): void {
+        expect($this->excluding->themes('Livreur audio'))->toBe(['social' => ['livreur']])
+            ->and($this->excluding->themes('Un livre audio'))->toBe(['culture' => ['livre', 'livre audio']]);
+    });
+});
+
 describe('genres et payant', function (): void {
     it('reconnaît le genre enquête', function (): void {
         expect($this->matcher->hasGenre('enquete', 'Notre enquête sur l’eau'))->toBeTrue()

@@ -113,6 +113,11 @@ describe('les outils', function (): void {
         AdminServer::actingAs($this->admin)->tool(Tools\ChangeDictionaryWordsTool::class, ['theme' => 'ecologie-et-climat', 'add' => ['semenci']])
             ->assertOk()->assertSee('"articles_changed"');
         expect(ThemeWord::where('word', 'semenci')->exists())->toBeFalse();
+
+        AdminServer::actingAs($this->admin)->tool(Tools\ChangeDictionaryWordsTool::class, ['theme' => 'culture-et-idees', 'exclude' => ['livreur'], 'apply' => true])
+            ->assertOk()->assertSee('"excluded"');
+        AdminServer::actingAs($this->admin)->tool(Tools\DictionaryTool::class, ['theme' => 'culture-et-idees', 'text' => 'Les livreurs et leurs livres'])
+            ->assertOk()->assertSee('"exclusions"')->assertSee('livreur');
     });
 
     it('liste les catégories d’un seul média, en attente par défaut, et les compte dans sa fiche', function (): void {

@@ -12,7 +12,9 @@ namespace App\Domain\Classification;
  *   (« ecolog » : « écologie », « écologiques ») ;
  * - une racine de 3 lettres ou moins doit être le mot entier (« art » ne reconnaît pas « article ») ;
  * - une racine de plusieurs mots se reconnaît dans cet ordre, chaque mot suivant les deux règles
- *   (« mega bassine » : « méga-bassines »).
+ *   (« mega bassine » : « méga-bassines ») ;
+ * - un mot exclu d'un thème (ADR 031) ne compte pour aucune racine de ce thème, avec la même règle
+ *   de début de mot (« livreur » écarte « livreurs » de la racine « livre » de Culture et idées).
  */
 final class DictionaryMatcher
 {
@@ -20,6 +22,9 @@ final class DictionaryMatcher
 
     /** @var array<string, list<list<string>>> slug => racines découpées en mots */
     private array $themeRoots = [];
+
+    /** @var array<string, list<string>> slug => mots exclus du thème, normalisés (ADR 031) */
+    private array $themeExclusions = [];
 
     /** @var array<string, list<list<string>>> genre => racines découpées en mots */
     private array $genreRoots = [];
@@ -46,6 +51,12 @@ final class DictionaryMatcher
     {
         foreach ($dictionary->themeWords() as $slug => $roots) {
             $this->themeRoots[$slug] = $this->split($roots);
+        }
+        foreach ($dictionary->themeExclusions() as $slug => $excluded) {
+            $excluded = array_values(array_filter(array_map($this->normalizer->normalize(...), $excluded), static fn (string $w): bool => $w !== ''));
+            if ($excluded !== []) {
+                $this->themeExclusions[$slug] = $excluded;
+            }
         }
         foreach ($dictionary->genres as $genre => $roots) {
             $this->genreRoots[$genre] = $this->split($roots);
@@ -97,7 +108,7 @@ final class DictionaryMatcher
 
         $found = [];
         foreach ($this->themeRoots as $slug => $roots) {
-            $matched = $this->matchingRoots($roots, $words);
+            $matched = $this->matchingRoots($roots, $this->withoutExcluded($words, $this->themeExclusions[$slug] ?? []));
             if ($matched !== []) {
                 $found[$slug] = $matched;
             }
@@ -209,6 +220,31 @@ final class DictionaryMatcher
         }
 
         return false;
+    }
+
+    /**
+     * Le mot exclu est remplacé par un vide, qui ne répond à aucune racine : une racine de plusieurs
+     * mots ne peut pas non plus l'enjamber.
+     *
+     * @param  list<string>  $words
+     * @param  list<string>  $excluded
+     * @return list<string>
+     */
+    private function withoutExcluded(array $words, array $excluded): array
+    {
+        if ($excluded === []) {
+            return $words;
+        }
+
+        return array_map(function (string $word) use ($excluded): string {
+            foreach ($excluded as $exclusion) {
+                if ($this->wordMatches($word, $exclusion)) {
+                    return '';
+                }
+            }
+
+            return $word;
+        }, $words);
     }
 
     private function wordMatches(string $word, string $root): bool

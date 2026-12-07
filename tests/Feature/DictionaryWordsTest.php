@@ -13,6 +13,7 @@ use App\Models\AdminChange;
 use App\Models\Article;
 use App\Models\Media;
 use App\Models\ThemeWord;
+use App\Models\ThemeWordExclusion;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Validation\ValidationException;
@@ -66,7 +67,7 @@ it('refuse une racine mal formée, déjà dans un autre thème, ou de vider un t
 
 it('publie les mots et l’historique daté, sans le nom de la personne', function (): void {
     $this->actingAs($this->admin)->post('/admin/dictionnaire', ['theme' => 'ecologie-et-climat', 'add' => 'semenci', 'mode' => 'apply'])
-        ->assertRedirect()->assertSessionHas('status', fn (string $s): bool => str_contains($s, '1 ajoutée(s)'));
+        ->assertRedirect()->assertSessionHas('status', fn (string $s): bool => str_contains($s, '1 racine(s) ajoutée(s)'));
     auth()->logout();
 
     $this->get('/la-regle/mots')->assertOk()
@@ -92,6 +93,42 @@ it('ne prête pas au changement ce qui vient d’un classement déjà périmé',
         ->and($run['result']['examples'][0]['before'])->not->toContain('sport-et-grand-air')
         ->and($run['result']['already_out_of_date'])->toBe(1)
         ->and($run['result']['out_of_date_examples'][0]['before'])->toContain('sport-et-grand-air');
+});
+
+it('exclut un mot d’un thème, reclasse, et le publie avec la date (ADR 031)', function (): void {
+    $this->article->update(['title' => 'Les livreurs à vélo en grève']);
+    $book = Article::create(['media_id' => $this->article->media_id, 'feed_id' => $this->article->feed_id, 'guid' => 'b', 'url' => 'https://basta.example/b', 'title' => 'Un livre sur la Commune', 'first_seen_at' => now()->subDay()]);
+    $editor = app(DictionaryEditor::class);
+    $operation = app(AdminOperation::class);
+
+    $try = $operation->run(fn () => $editor->change('culture-et-idees', exclude: ['Livreur']), apply: false);
+    expect($try['result']['excluded'])->toBe(['livreur'])
+        ->and($try['result']['articles_changed'])->toBe(1)
+        ->and($try['result']['examples'][0]['before'])->toContain('culture-et-idees')
+        ->and($try['result']['examples'][0]['after'])->not->toContain('culture-et-idees')
+        ->and(ThemeWordExclusion::count())->toBe(0);
+
+    $this->actingAs($this->admin)->post('/admin/dictionnaire', ['theme' => 'culture-et-idees', 'exclude' => 'livreur', 'mode' => 'apply'])
+        ->assertRedirect()->assertSessionHas('status', fn (string $s): bool => str_contains($s, '1 mot(s) exclu(s)'));
+    expect($this->article->themes()->where('theme', 'culture-et-idees')->exists())->toBeFalse()
+        ->and($book->themes()->where('theme', 'culture-et-idees')->exists())->toBeTrue()
+        ->and(AdminChange::where('action', 'dictionary.words')->sole()->after['exclusions'])->toBe(['livreur']);
+
+    $this->get('/admin/dictionnaire')->assertOk()->assertSee('name="unexclude[]" value="livreur"', false);
+    auth()->logout();
+    $this->get('/la-regle/mots')->assertOk()->assertSee('Mots exclus')->assertSee('livreur');
+
+    $editor->change('culture-et-idees', unexclude: ['livreur']);
+    expect(ThemeWordExclusion::count())->toBe(0)
+        ->and($this->article->themes()->where('theme', 'culture-et-idees')->exists())->toBeTrue();
+});
+
+it('refuse un mot exclu qu’aucune racine ne reconnaît, une racine, ou plusieurs mots', function (): void {
+    $editor = app(DictionaryEditor::class);
+
+    expect(fn () => $editor->change('culture-et-idees', exclude: ['tracteur']))->toThrow(ValidationException::class, 'Aucune racine')
+        ->and(fn () => $editor->change('culture-et-idees', exclude: ['livre']))->toThrow(ValidationException::class, 'retirez-la')
+        ->and(fn () => $editor->change('culture-et-idees', exclude: ['livreur vélo']))->toThrow(ValidationException::class, 'Un seul mot');
 });
 
 it('dit en français ce qui manque', function (): void {

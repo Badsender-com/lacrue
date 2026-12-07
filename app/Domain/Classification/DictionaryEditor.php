@@ -7,11 +7,13 @@ namespace App\Domain\Classification;
 use App\Domain\Admin\AdminJournal;
 use App\Models\Article;
 use App\Models\ThemeWord;
+use App\Models\ThemeWordExclusion;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 /**
- * Ajoute ou retire des racines de mots à un thème (ADR 016), puis reclasse les articles récents.
+ * Ajoute ou retire des racines de mots à un thème (ADR 016), et des mots exclus (ADR 031) : un mot exclu
+ * ne compte pour aucune racine du thème (« livreur » pour « livre »). Puis reclasse les articles récents.
  * Dans un essai à blanc (AdminOperation), le même code dit combien d'articles changeraient de thème.
  * Créer, renommer ou supprimer un thème reste une modification du fichier, relue et versionnée :
  * les réglages des abonnés en dépendent.
@@ -30,9 +32,11 @@ final class DictionaryEditor
     /**
      * @param  list<string>  $add
      * @param  list<string>  $remove
-     * @return array{theme: string, added: list<string>, removed: list<string>, articles_checked: int, articles_changed: int, examples: list<array{title: string, before: list<string>, after: list<string>}>, already_out_of_date: int, out_of_date_examples: list<array{title: string, before: list<string>, after: list<string>}>}
+     * @param  list<string>  $exclude  mots à exclure du thème
+     * @param  list<string>  $unexclude  mots qui ne sont plus exclus
+     * @return array{theme: string, added: list<string>, removed: list<string>, excluded: list<string>, unexcluded: list<string>, articles_checked: int, articles_changed: int, examples: list<array{title: string, before: list<string>, after: list<string>}>, already_out_of_date: int, out_of_date_examples: list<array{title: string, before: list<string>, after: list<string>}>}
      */
-    public function change(string $theme, array $add = [], array $remove = []): array
+    public function change(string $theme, array $add = [], array $remove = [], array $exclude = [], array $unexclude = []): array
     {
         $dictionary = app(Dictionary::class);
         if (! $dictionary->hasTheme($theme)) {
@@ -47,8 +51,13 @@ final class DictionaryEditor
         }
         $this->warnIfUsedElsewhere($dictionary, $theme, $add);
 
-        if ($add === [] && $remove === []) {
-            return ['theme' => $theme, 'added' => [], 'removed' => [], 'articles_checked' => 0, 'articles_changed' => 0, 'examples' => [], 'already_out_of_date' => 0, 'out_of_date_examples' => []];
+        $currentExclusions = ThemeWordExclusion::where('theme', $theme)->orderBy('id')->pluck('word')->all();
+        $roots = array_values(array_diff([...$current, ...$add], $remove));
+        $exclude = array_values(array_diff(array_unique(array_map(fn (string $w): string => $this->exclusion($w, $roots), $exclude)), $currentExclusions));
+        $unexclude = array_values(array_intersect($currentExclusions, array_map(fn (string $w): string => $this->normalizer->normalize($w), $unexclude)));
+
+        if ($add === [] && $remove === [] && $exclude === [] && $unexclude === []) {
+            return ['theme' => $theme, 'added' => [], 'removed' => [], 'excluded' => [], 'unexcluded' => [], 'articles_checked' => 0, 'articles_changed' => 0, 'examples' => [], 'already_out_of_date' => 0, 'out_of_date_examples' => []];
         }
 
         // Point de départ : les articles récents reclassés avec le dictionnaire actuel. Un article
@@ -62,8 +71,15 @@ final class DictionaryEditor
             ThemeWord::create(['theme' => $theme, 'word' => $word]);
         }
         ThemeWord::where('theme', $theme)->whereIn('word', $remove)->delete();
+        foreach ($exclude as $word) {
+            ThemeWordExclusion::create(['theme' => $theme, 'word' => $word]);
+        }
+        ThemeWordExclusion::where('theme', $theme)->whereIn('word', $unexclude)->delete();
         $after = ThemeWord::where('theme', $theme)->orderBy('id')->pluck('word')->all();
-        $this->journal->record('dictionary.words', 'theme', null, $theme, ['words' => $current], ['words' => $after]);
+        $afterExclusions = ThemeWordExclusion::where('theme', $theme)->orderBy('id')->pluck('word')->all();
+        $this->journal->record('dictionary.words', 'theme', null, $theme,
+            ['words' => $current, 'exclusions' => $currentExclusions],
+            ['words' => $after, 'exclusions' => $afterExclusions]);
 
         $after = $this->reclassify($ids);
         $changed = $this->differences($ids, $baseline, $after);
@@ -73,6 +89,8 @@ final class DictionaryEditor
             'theme' => $theme,
             'added' => $add,
             'removed' => $remove,
+            'excluded' => $exclude,
+            'unexcluded' => $unexclude,
             'articles_checked' => count($ids),
             'articles_changed' => count($changed),
             'examples' => $this->examples($changed, $baseline, $after),
@@ -146,6 +164,32 @@ final class DictionaryEditor
         }
 
         return $normalized;
+    }
+
+    /**
+     * Un mot exclu est un seul mot, qu'une racine du thème reconnaîtrait : sinon l'exclure ne
+     * changerait rien. Exclure une racine elle-même, c'est la retirer.
+     *
+     * @param  list<string>  $roots  racines du thème après le changement
+     */
+    private function exclusion(string $word, array $roots): string
+    {
+        $normalized = $this->normalizer->normalize($word);
+        if (preg_match('/^[a-z0-9]+$/', $normalized) !== 1 || mb_strlen($normalized) < 2 || mb_strlen($normalized) > 40) {
+            throw ValidationException::withMessages(['exclude' => "Mot exclu refusé : « {$word} ». Un seul mot, lettres et chiffres, de 2 à 40 caractères."]);
+        }
+        if (in_array($normalized, $roots, true)) {
+            throw ValidationException::withMessages(['exclude' => "« {$normalized} » est une racine du thème : retirez-la plutôt que de l’exclure."]);
+        }
+        foreach ($roots as $root) {
+            foreach (explode(' ', $root) as $part) {
+                if (strlen($part) <= DictionaryMatcher::SHORT_ROOT_MAX ? $normalized === $part : str_starts_with($normalized, $part)) {
+                    return $normalized;
+                }
+            }
+        }
+
+        throw ValidationException::withMessages(['exclude' => "Aucune racine du thème ne reconnaît « {$normalized} » : l’exclure ne changerait rien."]);
     }
 
     /** @param  list<string>  $add */

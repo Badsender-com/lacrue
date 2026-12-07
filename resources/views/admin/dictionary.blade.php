@@ -18,7 +18,7 @@
 @section('content')
     <h1>Dictionnaire</h1>
     <p class="muted">
-        Les racines de mots qui rangent les articles (ADR 016). Un changement reclasse les articles des {{ $days }} derniers jours ; « Essayer » montre combien changeraient de thème, sans rien enregistrer.
+        Les racines de mots qui rangent les articles (ADR 016). Un mot exclu ne compte pour aucune racine de son thème : « livreur » empêche la racine « livre » de reconnaître « livreurs » (ADR 031). Un changement reclasse les articles des {{ $days }} derniers jours ; « Essayer » montre combien changeraient de thème, sans rien enregistrer.
         Les mots sont publics (<a href="{{ route('rule.words') }}">les mots du classement</a>), avec la date de chaque changement.
         Créer, renommer ou supprimer un thème se fait dans <code>data/dictionnaire.json</code>, par un commit : les réglages des abonnés en dépendent.
     </p>
@@ -54,8 +54,21 @@
                             @endforeach
                         </ul>
                     </fieldset>
+                    @if (($exclusions[$slug] ?? []) !== [])
+                        <fieldset style="border:0;padding:0;margin:0">
+                            <legend class="muted">Mots exclus : cochez-en un pour qu’il compte à nouveau</legend>
+                            <ul class="roots">
+                                @foreach ($exclusions[$slug] as $word)
+                                    <li><label><input type="checkbox" name="unexclude[]" value="{{ $word }}" @checked(old('theme') === $slug && in_array($word, (array) old('unexclude', []), true))> {{ $word }}</label></li>
+                                @endforeach
+                            </ul>
+                        </fieldset>
+                    @endif
                     <label class="add" for="add-{{ $slug }}">Ajouter des racines (séparées par des virgules)
                         <input id="add-{{ $slug }}" name="add" maxlength="500" value="{{ old('theme') === $slug ? old('add') : '' }}" placeholder="exemple : agricult, paysan">
+                    </label>
+                    <label class="add" for="exclude-{{ $slug }}">Exclure des mots (un mot chacun, séparés par des virgules)
+                        <input id="exclude-{{ $slug }}" name="exclude" maxlength="500" value="{{ old('theme') === $slug ? old('exclude') : '' }}" placeholder="exemple : livreur">
                     </label>
                     <div class="buttons">
                         <button type="submit" name="mode" value="try">Essayer</button>
