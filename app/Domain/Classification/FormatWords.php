@@ -18,12 +18,19 @@ final class FormatWords
 
     private const VIDEO_WORDS = ['video', 'videos', 'documentaire video', 'web tv', 'webtv'];
 
+    /**
+     * Sujets qui contiennent un mot de format sans en être un : un article sur un jeu vidéo ou sur
+     * Radio France est un article. Retirés du texte avant la comparaison ; « Jeu » puis « Vidéo »
+     * (deux catégories voisines) se lisent aussi « jeu vidéo ».
+     */
+    private const SUBJECTS = '/\\b(jeux? videos?|video games?|radio france)\\b/';
+
     public function __construct(private readonly Normalizer $normalizer = new Normalizer) {}
 
     /** Podcast ou vidéo si un mot (entier) de la liste est dans le texte, podcast d'abord ; sinon null. */
     public function format(string $text): ?ContentFormat
     {
-        $words = ' '.$this->normalizer->normalize($text).' ';
+        $words = ' '.preg_replace(self::SUBJECTS, ' ', $this->normalizer->normalize($text)).' ';
         foreach (self::PODCAST_WORDS as $word) {
             if (str_contains($words, " {$word} ")) {
                 return ContentFormat::Podcast;

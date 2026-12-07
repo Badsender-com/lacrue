@@ -67,6 +67,16 @@ it('propose une correspondance pour une catégorie inconnue, avec la suggestion 
         ->and(sources($result))->not->toContain('justice-police-et-libertes / category');
 });
 
+it('ignore une catégorie en forme de nom d’auteur, pas une liste de lieux ni une catégorie à virgule', function (string $category, bool $proposed): void {
+    expect(count($this->classifier->classify(input(['categories' => [$category]]))->proposedMappings))->toBe($proposed ? 1 : 0);
+})->with([
+    'Nom, Prénom' => ['Marcoux, Julie', false],
+    'prénom composé' => ['McGinn, Carrie Anna', false],
+    'nom composé' => ['Emmanuel, Sendy-Loo', false],
+    'lieux' => ['Marseille, Lyon', true],
+    'sujet' => ['Technologies, informatique et internet', true],
+]);
+
 it('ne repropose pas une catégorie déjà en attente de relecture', function (): void {
     $result = $this->classifier->classify(input(['categories' => ['Social'], 'knownMappings' => ['social' => true]]));
 
@@ -110,10 +120,24 @@ it('lit le titre même quand une catégorie est validée (ADR 024)', function ()
         'knownMappings' => ['monde' => true],
     ]));
 
-    expect(sources($result))->toBe(['social-et-travail / keywords', 'international / category']);
+    expect(sources($result))->toBe(['international / category', 'social-et-travail / keywords']);
 });
 
-it('garde deux thèmes au plus : d’abord ceux que donnent à la fois une catégorie et le titre, puis le titre, puis les catégories', function (): void {
+it('garde la catégorie du média quand les mots donnent deux autres thèmes (ADR 030)', function (): void {
+    $mappings = ['fiction' => 'culture-et-idees', 'nouvelle' => 'culture-et-idees'];
+    $result = $this->classifier->classify(input([
+        'title' => 'Grève des enseignants pour le climat',
+        'url' => 'https://m.example/a/12345',
+        'categories' => ['Fiction', 'Nouvelle'],
+        'validatedMappings' => $mappings,
+        'knownMappings' => array_fill_keys(array_keys($mappings), true),
+    ]));
+
+    expect(sources($result)[0])->toBe('culture-et-idees / category')
+        ->and(count($result->themes))->toBe(Classifier::MAX_THEMES);
+});
+
+it('garde deux thèmes au plus : d’abord ceux que donnent à la fois une catégorie et le titre, puis le titre, puis les autres catégories', function (): void {
     $mappings = ['monde' => 'international', 'climat' => 'ecologie-et-climat', 'travail' => 'social-et-travail'];
     $result = $this->classifier->classify(input([
         'title' => 'Grève des enseignants pour le climat',
@@ -175,12 +199,23 @@ it('ne compte qu’une fois un même thème par une même source', function (): 
 
 it('rattache la région d’un média local et les régions citées', function (): void {
     $result = $this->classifier->classify(input([
-        'title' => 'Manifestation à Rennes et à Saint-Étienne',
+        'title' => 'Manifestation à Rouen et à Saint-Étienne',
         'mediaRegion' => 'normandie',
     ]));
 
-    expect($result->regions)->toEqualCanonicalizing(['normandie', 'bretagne', 'auvergne-rhone-alpes'])
-        ->and($result->regions[0])->toBe('normandie');
+    expect($result->regions)->toEqualCanonicalizing(['normandie', 'auvergne-rhone-alpes'])
+        ->and($result->regions[0])->toBe('normandie')
+        ->and($this->classifier->classify(input(['title' => 'Grève à la papeterie', 'mediaRegion' => 'normandie']))->regions)->toBe(['normandie']);
+});
+
+it('ne donne pas la région du média à un article qui ne cite que d’autres régions', function (): void {
+    $result = $this->classifier->classify(input([
+        'title' => 'Marseille : les dockers en grève',
+        'categories' => ['Région Sud Paca'],
+        'mediaRegion' => 'occitanie',
+    ]));
+
+    expect($result->regions)->toBe(['provence-alpes-cote-d-azur']);
 });
 
 it('ne prend pas « des tours » pour la ville de Tours', function (): void {
@@ -210,6 +245,9 @@ it('ne prend pas une enquête judiciaire ou citée pour une enquête du média',
     'Les enquêteurs ont retrouvé le véhicule',
     'Le maire visé par une enquête du PNF',
     'Ouverture d’une enquête publique sur le contournement',
+    'Bilal est décédé et l’enquête est à la traîne',
+    'Manifeste pour la recherche-création, sur Enquête sur le double fantôme',
+    'Un documentaire sur les mineurs de Lorraine',
 ]);
 
 it('garde l’enquête quand le média la déclare, et les reportages', function (array $overrides): void {
@@ -219,7 +257,7 @@ it('garde l’enquête quand le média la déclare, et les reportages', function
     'rubrique de l’adresse malgré un titre judiciaire' => [['title' => 'Un magistrat sous enquête', 'url' => 'https://m.example/enquetes/un-magistrat-sous-enquete']],
     'enquête du média' => [['title' => 'Notre enquête sur les pesticides dans l’Aisne']],
     'reportage' => [['title' => 'Reportage : à Bure, la vie sous surveillance']],
-    'documentaire' => [['title' => 'Un documentaire sur les mineurs de Lorraine']],
+    'enquête du média sur un sujet' => [['title' => 'Enquête sur les mégabassines du Poitou']],
 ]);
 
 it('déduit le statut payant du média, puis des marqueurs', function (?PaywallStatus $status, array $categories, Paywalled $expected): void {
@@ -238,6 +276,17 @@ it('déduit le format des catégories et de l’adresse, sans écraser celui du 
         ->and($this->classifier->classify(input(['format' => ContentFormat::Video, 'categories' => ['Podcast']]))->format)->toBe(ContentFormat::Video)
         ->and($this->classifier->classify(input())->format)->toBe(ContentFormat::Article);
 });
+
+it('ne prend pas un sujet pour un format : jeu vidéo, Radio France', function (array $categories, ContentFormat $expected): void {
+    expect($this->classifier->classify(input(['categories' => $categories]))->format)->toBe($expected);
+})->with([
+    'jeux vidéo' => [['Culture', 'Jeux vidéos', 'GTA VI'], ContentFormat::Article],
+    'jeu, puis vidéo' => [['Jeu', 'Vidéo', 'jeu vidéo'], ContentFormat::Article],
+    'industrie du jeu vidéo' => [['industrie du jeu video'], ContentFormat::Article],
+    'Radio France' => [['France Inter', 'Radio France'], ContentFormat::Article],
+    'la radio du média' => [['La radio', 'climat'], ContentFormat::Podcast],
+    'vidéos du média' => [['Vidéos', 'Manifestation'], ContentFormat::Video],
+]);
 
 it('ne lit pas les mots de format dans le titre de l’adresse, seulement dans ses rubriques', function (string $url, ContentFormat $expected): void {
     expect($this->classifier->classify(input(['url' => $url]))->format)->toBe($expected);

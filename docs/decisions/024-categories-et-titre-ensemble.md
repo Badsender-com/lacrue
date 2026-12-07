@@ -1,5 +1,7 @@
 # 024 · Catégories et titre ensemble, deux thèmes au plus
 
+> Ordre des thèmes révisé par l'ADR 030 : sans thème commun, la catégorie la plus citée passe en premier.
+
 Statut : décidé (27 novembre 2026). Révise l'ADR 017 sur un point : une catégorie validée ne décide plus seule. Complété par l'ADR 025 : l'extrait est lu avec le titre.
 
 ## Contexte

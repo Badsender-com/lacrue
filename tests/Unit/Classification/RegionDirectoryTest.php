@@ -17,6 +17,8 @@ it('rattache villes et territoires du relevé à leur région', function (string
     ['ile de france', 'ile-de-france'],
     ['Alsace', 'grand-est'],
     ['Alpes du Sud', 'provence-alpes-cote-d-azur'],
+    ['PACA', 'provence-alpes-cote-d-azur'],
+    ['Région Sud', 'provence-alpes-cote-d-azur'],
 ]);
 
 it('connaît les 18 régions, 6 pays, et ne devine pas un lieu inconnu', function (): void {

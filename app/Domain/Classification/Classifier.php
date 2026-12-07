@@ -62,7 +62,7 @@ final class Classifier
             if (isset($input->excludedMappings[$this->normalizer->normalize($value)])) {
                 $inExcludedCategory = true;
             }
-            if ($this->matcher->isNoise($value)) {
+            if ($this->matcher->isNoise($value) || $this->isAuthorName($value)) {
                 continue;
             }
             $useful[] = $value;
@@ -103,11 +103,16 @@ final class Classifier
             );
         }
 
-        $regions = $input->mediaRegion === null ? [] : [$input->mediaRegion];
+        $regions = [];
         foreach ([$input->title, ...$useful] as $text) {
             foreach ($this->places->regions($text) as $region) {
                 $regions[] = $region;
             }
+        }
+        // La région du média, sauf quand l'article ne cite que des lieux d'autres régions : un média
+        // d'Occitanie qui parle de Marseille parle de Provence-Alpes-Côte d'Azur.
+        if ($input->mediaRegion !== null && ($regions === [] || in_array($input->mediaRegion, $regions, true))) {
+            array_unshift($regions, $input->mediaRegion);
         }
 
         $sections = $this->urlSections->sections($input->url);
@@ -127,7 +132,8 @@ final class Classifier
 
     /**
      * Catégories et mots ensemble, MAX_THEMES thèmes au plus : d'abord ceux que donnent les deux
-     * sources, puis ceux des mots (le plus de racines d'abord), puis ceux des catégories.
+     * sources ; s'il n'y en a pas, le thème de catégorie le plus cité (ADR 030) ; puis ceux des mots
+     * (le plus de racines d'abord), puis les autres thèmes de catégorie.
      * Un thème gardé est enregistré une fois par source qui le donne.
      *
      * @param  list<ThemeAssignment>  $byCategory
@@ -138,16 +144,25 @@ final class Classifier
     private function rank(array $byCategory, array $roots, array $score): array
     {
         $categories = [];
+        $categoryCount = [];
         foreach ($byCategory as $assignment) {
             $categories[$assignment->theme] ??= $assignment;
+            $categoryCount[$assignment->theme] = ($categoryCount[$assignment->theme] ?? 0) + 1;
         }
 
-        $themes = array_keys($categories + $roots);
-        usort($themes, static fn (string $a, string $b): int => [
-            isset($categories[$b], $roots[$b]), $score[$b] ?? 0, $a,
-        ] <=> [
-            isset($categories[$a], $roots[$a]), $score[$a] ?? 0, $b,
-        ]);
+        $both = array_keys(array_intersect_key($categories, $roots));
+        $wordsOnly = array_keys(array_diff_key($roots, $categories));
+        $categoriesOnly = array_keys(array_diff_key($categories, $roots));
+        $byScore = static fn (string $a, string $b): int => [$score[$b] ?? 0, $a] <=> [$score[$a] ?? 0, $b];
+        usort($both, $byScore);
+        usort($wordsOnly, $byScore);
+        usort($categoriesOnly, static fn (string $a, string $b): int => [$categoryCount[$b], $a] <=> [$categoryCount[$a], $b]);
+
+        // Sans thème commun, la catégorie du média la plus citée prend la première place (ADR 030) :
+        // des racines trop larges ne doivent pas évincer ce que le média et l'équipe ont dit de l'article.
+        $themes = $both === [] && $categoriesOnly !== []
+            ? [array_shift($categoriesOnly), ...$wordsOnly, ...$categoriesOnly]
+            : [...$both, ...$wordsOnly, ...$categoriesOnly];
 
         $kept = [];
         foreach (array_slice($themes, 0, self::MAX_THEMES) as $theme) {
@@ -160,6 +175,22 @@ final class Classifier
         }
 
         return $kept;
+    }
+
+    /**
+     * Catégorie qui a la forme d'un nom d'auteur, « Nom, Prénom » (« Marcoux, Julie », « McGinn,
+     * Carrie Anna ») : elle ne dit rien du sujet et n'est jamais proposée à la relecture. Un lieu
+     * connu de part et d'autre de la virgule (« Gaza, Cisjordanie ») reste une catégorie.
+     */
+    private function isAuthorName(string $value): bool
+    {
+        $name = "\\p{Lu}[\\p{L}'’]*(?:-\\p{Lu}?[\\p{L}'’]+)*";
+        if (preg_match("/^({$name}(?: {$name})?), ({$name}(?: {$name}){0,2})$/u", trim($value), $parts) !== 1) {
+            return false;
+        }
+
+        return $this->places->regions($parts[1]) === [] && $this->places->regions($parts[2]) === []
+            && $this->places->countries($parts[1]) === [] && $this->places->countries($parts[2]) === [];
     }
 
     /**
