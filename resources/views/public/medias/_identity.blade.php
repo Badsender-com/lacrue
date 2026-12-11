@@ -16,6 +16,10 @@
                 <dt class="lc-libelle">Pays</dt>
                 <dd>{{ config('lacrue.country_labels')[$media->country] ?? $media->country }}{{ $region ? ' · '.$region : '' }}</dd>
             @endif
+            @if ($zones ?? [])
+                <dt class="lc-libelle">Média local</dt>
+                <dd>{{ implode(', ', $zones) }}</dd>
+            @endif
             @if ($themes)
                 <dt class="lc-libelle">{{ count($themes) > 1 ? 'Thèmes' : 'Thème' }}</dt>
                 <dd>{{ implode(', ', $themes) }}</dd>

@@ -193,6 +193,10 @@
                             <small id="favicon-hint-{{ $item->id }}">De préférence l’icône « apple-touch-icon » du site (180 px). Copiée par l’instance, pas encore affichée.</small>
                             <input type="url" id="favicon-{{ $item->id }}" name="favicon_url" value="{{ $item->favicon_url }}" inputmode="url" aria-describedby="favicon-hint-{{ $item->id }}">
                         </label>
+                        <label for="zones-{{ $item->id }}">Zones d’un média local (publiées sur la fiche)
+                            <small id="zones-hint-{{ $item->id }}">Codes ISO 3166-2 séparés par des virgules : FR-38 (Isère), BE-WLG (Liège), CH-GE (Genève), QC-06 (Montréal). Vide pour un média national. Un pays absent s’ajoute d’abord dans data/lieux.json.@if ($item->subdivisions) Actuellement : {{ implode(', ', app(App\Domain\Media\Subdivisions::class)->labels($item->subdivisions)) }}.@endif</small>
+                            <input type="text" id="zones-{{ $item->id }}" name="subdivisions" value="{{ old('subdivisions', implode(', ', $item->subdivisions ?? [])) }}" aria-describedby="zones-hint-{{ $item->id }}">
+                        </label>
                         <label for="note-{{ $item->id }}">Note de l’équipe (non publiée)
                             <small id="note-hint-{{ $item->id }}">Ne nommez personne : écrivez « la rédaction », « la personne chargée des partenariats »… (registre vie privée).</small>
                             <textarea id="note-{{ $item->id }}" name="team_note" aria-describedby="note-hint-{{ $item->id }}">{{ old('team_note', $item->team_note) }}</textarea>

@@ -9,6 +9,7 @@ use App\Domain\Feeds\Diagnostic\MediaDiagnostic;
 use App\Domain\Images\ImagePurpose;
 use App\Domain\Images\ImageUrls;
 use App\Domain\Media\SocialLinks;
+use App\Domain\Media\Subdivisions;
 use App\Domain\Media\UnfollowedChannels;
 use App\Models\Article;
 use App\Models\CategoryMapping;
@@ -46,6 +47,7 @@ final class GetMediaTool extends AdminTool
             'public_page' => route('media.show', $media),
             'country' => $media->country,
             'region' => $media->region,
+            'subdivisions' => array_map(static fn (string $code): array => ['code' => $code, 'label' => app(Subdivisions::class)->labels([$code])[0]], $media->subdivisions ?? []),
             'network' => $media->network,
             'themes' => $media->themes->pluck('theme')->all(),
             'paywall_status' => $media->paywall_status?->value,

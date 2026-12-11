@@ -57,6 +57,7 @@ final class MediaImporter
             'network' => $row->network,
             'has_newsletter' => $row->hasNewsletter,
             'region' => $row->region,
+            'subdivisions' => $row->subdivisions === [] ? null : $row->subdivisions,
             'newsletter_url' => $row->newsletterUrl,
             'mastodon_url' => $row->mastodonUrl,
             'social_links' => $row->socialLinks === [] ? null : $row->socialLinks,
@@ -94,6 +95,9 @@ final class MediaImporter
             $this->warnIfDifferent($media, $attribute, $label, $value, $report);
         }
         $this->fillIfEmpty($media, 'region', 'région', $row->region, $report);
+        if (($media->subdivisions ?? []) === [] && $row->subdivisions !== []) {
+            $media->subdivisions = $row->subdivisions;
+        }
         $this->fillIfEmpty($media, 'newsletter_url', 'adresse de l’infolettre', $row->newsletterUrl, $report);
         $this->fillIfEmpty($media, 'mastodon_url', 'compte Mastodon', $row->mastodonUrl, $report);
         $this->fillIfEmpty($media, 'donation_url', 'page de don', $row->donationUrl, $report);

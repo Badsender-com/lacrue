@@ -998,5 +998,242 @@
         "Kabylie"
       ]
     }
+  ],
+  "_note_subdivisions": "Zones des médias locaux (ADR 037), codes ISO 3166-2 : les départements français se lisent dans « regions » (code « FR- » suivi du numéro du département) ; les autres pays sont ci-dessous. Le Québec n'a pas de code ISO pour ses régions administratives : « QC- » suivi de leur numéro officiel. Un pays s'ajoute ici quand on ajoute un média local de ce pays (Luxembourg, Maghreb, Afrique…), avec tous ses découpages, pas seulement celui du média. Ces noms ne servent pas (encore) à reconnaître les lieux dans les articles.",
+  "subdivisions": [
+    {
+      "pays": "BE",
+      "type": "province",
+      "items": [
+        {
+          "code": "BE-BRU",
+          "nom": "Bruxelles-Capitale"
+        },
+        {
+          "code": "BE-VAN",
+          "nom": "Anvers"
+        },
+        {
+          "code": "BE-VBR",
+          "nom": "Brabant flamand"
+        },
+        {
+          "code": "BE-WBR",
+          "nom": "Brabant wallon"
+        },
+        {
+          "code": "BE-VWV",
+          "nom": "Flandre-Occidentale"
+        },
+        {
+          "code": "BE-VOV",
+          "nom": "Flandre-Orientale"
+        },
+        {
+          "code": "BE-WHT",
+          "nom": "Hainaut"
+        },
+        {
+          "code": "BE-WLG",
+          "nom": "Liège"
+        },
+        {
+          "code": "BE-VLI",
+          "nom": "Limbourg"
+        },
+        {
+          "code": "BE-WLX",
+          "nom": "Luxembourg (province)"
+        },
+        {
+          "code": "BE-WNA",
+          "nom": "Namur"
+        }
+      ]
+    },
+    {
+      "pays": "CH",
+      "type": "canton",
+      "items": [
+        {
+          "code": "CH-AG",
+          "nom": "Argovie"
+        },
+        {
+          "code": "CH-AI",
+          "nom": "Appenzell Rhodes-Intérieures"
+        },
+        {
+          "code": "CH-AR",
+          "nom": "Appenzell Rhodes-Extérieures"
+        },
+        {
+          "code": "CH-BE",
+          "nom": "Berne"
+        },
+        {
+          "code": "CH-BL",
+          "nom": "Bâle-Campagne"
+        },
+        {
+          "code": "CH-BS",
+          "nom": "Bâle-Ville"
+        },
+        {
+          "code": "CH-FR",
+          "nom": "Fribourg"
+        },
+        {
+          "code": "CH-GE",
+          "nom": "Genève"
+        },
+        {
+          "code": "CH-GL",
+          "nom": "Glaris"
+        },
+        {
+          "code": "CH-GR",
+          "nom": "Grisons"
+        },
+        {
+          "code": "CH-JU",
+          "nom": "Jura (canton)"
+        },
+        {
+          "code": "CH-LU",
+          "nom": "Lucerne"
+        },
+        {
+          "code": "CH-NE",
+          "nom": "Neuchâtel"
+        },
+        {
+          "code": "CH-NW",
+          "nom": "Nidwald"
+        },
+        {
+          "code": "CH-OW",
+          "nom": "Obwald"
+        },
+        {
+          "code": "CH-SG",
+          "nom": "Saint-Gall"
+        },
+        {
+          "code": "CH-SH",
+          "nom": "Schaffhouse"
+        },
+        {
+          "code": "CH-SO",
+          "nom": "Soleure"
+        },
+        {
+          "code": "CH-SZ",
+          "nom": "Schwytz"
+        },
+        {
+          "code": "CH-TG",
+          "nom": "Thurgovie"
+        },
+        {
+          "code": "CH-TI",
+          "nom": "Tessin"
+        },
+        {
+          "code": "CH-UR",
+          "nom": "Uri"
+        },
+        {
+          "code": "CH-VD",
+          "nom": "Vaud"
+        },
+        {
+          "code": "CH-VS",
+          "nom": "Valais"
+        },
+        {
+          "code": "CH-ZG",
+          "nom": "Zoug"
+        },
+        {
+          "code": "CH-ZH",
+          "nom": "Zurich"
+        }
+      ]
+    },
+    {
+      "pays": "QC",
+      "type": "région administrative",
+      "items": [
+        {
+          "code": "QC-01",
+          "nom": "Bas-Saint-Laurent"
+        },
+        {
+          "code": "QC-02",
+          "nom": "Saguenay–Lac-Saint-Jean"
+        },
+        {
+          "code": "QC-03",
+          "nom": "Capitale-Nationale"
+        },
+        {
+          "code": "QC-04",
+          "nom": "Mauricie"
+        },
+        {
+          "code": "QC-05",
+          "nom": "Estrie"
+        },
+        {
+          "code": "QC-06",
+          "nom": "Montréal"
+        },
+        {
+          "code": "QC-07",
+          "nom": "Outaouais"
+        },
+        {
+          "code": "QC-08",
+          "nom": "Abitibi-Témiscamingue"
+        },
+        {
+          "code": "QC-09",
+          "nom": "Côte-Nord"
+        },
+        {
+          "code": "QC-10",
+          "nom": "Nord-du-Québec"
+        },
+        {
+          "code": "QC-11",
+          "nom": "Gaspésie–Îles-de-la-Madeleine"
+        },
+        {
+          "code": "QC-12",
+          "nom": "Chaudière-Appalaches"
+        },
+        {
+          "code": "QC-13",
+          "nom": "Laval"
+        },
+        {
+          "code": "QC-14",
+          "nom": "Lanaudière"
+        },
+        {
+          "code": "QC-15",
+          "nom": "Laurentides"
+        },
+        {
+          "code": "QC-16",
+          "nom": "Montérégie"
+        },
+        {
+          "code": "QC-17",
+          "nom": "Centre-du-Québec"
+        }
+      ]
+    }
   ]
 }

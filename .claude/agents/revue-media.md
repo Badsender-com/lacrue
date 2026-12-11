@@ -51,6 +51,8 @@ Vous ne pouvez pas poser de question en cours de route : ce qui demande un choix
    - Mastodon : `https://<instance>/api/v1/accounts/lookup?acct=<pseudo>` sur mastodon.social, piaille.fr, mamot.fr et les instances proches du média ; si l'instance du média est en panne (certificat, 5xx), la copie fédérée se lit par `https://mastodon.social/api/v1/accounts/lookup?acct=<pseudo>@<instance>`, mais ne proposer le compte que quand son adresse s'ouvre ; un compte sans aucune publication (réservé) ne se propose pas ;
    - ne proposer un compte que s'il est bien celui du média (nom affiché, bio, lien vers le site, publications récentes). Un homonyme se signale comme écarté.
    - `mastodon_url` reçoit le compte Mastodon ; `social_links` reçoit les autres, et la liste remplace la précédente : la redonner en entier.
+5 bis. **Zones d'un média local** (`subdivisions`, ADR 037) : les départements (France), provinces (Belgique), cantons (Suisse) ou régions administratives (Québec) où le média publie, en codes ISO 3166-2 donnés par `reference-data` (`FR-38`, `BE-WLG`, `CH-GE`, `QC-06`). Sources : mentions légales (adresse du siège), page « À propos » (territoire revendiqué), rubriques géographiques du site, lieux des articles récents (`media-articles`). Donner les zones couvertes, pas seulement celle du siège ; rien pour un média national ou thématique, même s'il a un siège en région. Dire d'où vient chaque zone. La liste remplace la précédente : la redonner en entier.
+   Un média local d'un pays absent de `reference-data` (Luxembourg, Maghreb, Afrique…) : le signaler dans « Améliorations de l'instance », avec les codes ISO 3166-2 de **tous** les découpages du pays (pas seulement celui du média), à ajouter d'abord à `data/lieux.json` (clé `subdivisions`).
 6. **Statut payant** (`paywall_status`) : ouvrir trois articles récents de la fiche, sans compte (une dizaine ou plus quand le site expose un indicateur d'accès dans la page, comme `free_access`). Tout se lit en entier : `free`. Une partie est réservée aux abonnés : `mixed`. Tout est réservé : `paid`. Dire sur quoi repose le jugement (taille du texte, mention « réservé aux abonnés », classes de l'extension d'abonnement). Indices dans la page : `isAccessibleForFree` du JSON-LD, scripts Poool, classes `premium-article` ou `paywall`. Un quota annoncé (« 5 articles par mois ») qui ne bloque rien sans compte : `free`, en le disant.
 7. **Flux** :
    - le flux principal répond-il, publie-t-il encore (date du dernier article) ? Pour un média qui publie par numéro, ouvrir aussi la page 2 du flux (`?paged=2` sous WordPress) et comparer avec le sommaire du dernier numéro : des articles publiés d'un coup peuvent sortir d'un flux trop court avant d'être lus.
@@ -110,6 +112,7 @@ Vous ne pouvez pas poser de question en cours de route : ce qui demande un choix
 - Mastodon / réseaux : …
 - Infolettre / dons / abonnement : …
 - Statut : <free|mixed|paid>, parce que …
+- Zones : <codes et noms (FR-38 Isère, FR-26 Drôme), source de chacune | média national>
 - Flux : <ajout ou format>, test : <n> éléments, dernier le <date>
 
 **Déjà bon** : …

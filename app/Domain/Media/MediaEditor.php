@@ -27,7 +27,7 @@ use Illuminate\Validation\ValidationException;
 final class MediaEditor
 {
     /** Champs modifiables directement ; le reste a son chemin (thèmes, flux, suivi). */
-    public const FIELDS = ['name', 'website_url', 'country', 'network', 'has_newsletter', 'newsletter_url', 'mastodon_url', 'social_links', 'donation_url', 'subscription_url', 'logo_url', 'favicon_url', 'description', 'team_note', 'last_contacted_at', 'independence_status', 'independence_checked_at', 'reviewed_at'];
+    public const FIELDS = ['name', 'website_url', 'country', 'network', 'has_newsletter', 'newsletter_url', 'mastodon_url', 'social_links', 'donation_url', 'subscription_url', 'logo_url', 'favicon_url', 'description', 'team_note', 'last_contacted_at', 'independence_status', 'independence_checked_at', 'reviewed_at', 'subdivisions'];
 
     /** Suivi interne de l'équipe, jamais publié : aucune page publique ni aucun export ne les montre. */
     public const INTERNAL_FIELDS = ['team_note', 'last_contacted_at', 'independence_status', 'independence_checked_at', 'reviewed_at'];
@@ -100,6 +100,9 @@ final class MediaEditor
         foreach ($valid as $field => $value) {
             if ($field === 'social_links') {
                 $value = SocialLinks::clean(is_array($value) ? $value : []) ?: null;
+            }
+            if ($field === 'subdivisions') {
+                $value = Subdivisions::clean(is_array($value) ? $value : null);
             }
             $media->setAttribute($field, is_string($value) ? (trim($value) === '' ? null : trim($value)) : $value);
         }
@@ -215,6 +218,13 @@ final class MediaEditor
             'independence_status' => ['nullable', Rule::enum(IndependenceStatus::class)],
             'independence_checked_at' => ['nullable', 'date_format:Y-m-d', 'before_or_equal:today'],
             'reviewed_at' => ['nullable', 'date_format:Y-m-d', 'before_or_equal:today'],
+            // Zones d'un média local (ADR 037) : codes de data/lieux.json ; un pays manquant s'y ajoute d'abord.
+            'subdivisions' => ['nullable', 'array', 'max:'.Subdivisions::MAX],
+            'subdivisions.*' => ['string', static function (string $attribute, mixed $value, \Closure $fail): void {
+                if (! app(Subdivisions::class)->has(strtoupper(trim((string) $value)))) {
+                    $fail('Zone inconnue : « '.$value.' ». Codes ISO 3166-2 de data/lieux.json (FR-38, BE-WLG, CH-GE, QC-06) ; un pays absent s’ajoute d’abord au fichier.');
+                }
+            }],
         ];
     }
 
@@ -232,6 +242,7 @@ final class MediaEditor
             'mastodon_url.url' => 'Le compte Mastodon doit être une adresse https://…',
             'social_links.*.url' => 'Chaque compte de réseau social doit être une adresse https://…',
             'social_links.max' => 'Dix comptes de réseaux sociaux au plus.',
+            'subdivisions.max' => 'Douze zones au plus pour un média local.',
             'donation_url.url' => 'La page de don doit être une adresse http:// ou https://.',
             'subscription_url.url' => 'La page d’abonnement doit être une adresse http:// ou https://.',
             'logo_url.url' => 'Le logo doit être une adresse d’image http:// ou https://.',

@@ -120,6 +120,7 @@ final class FollowUpController extends Controller
             'independence_status' => ['nullable', Rule::enum(IndependenceStatus::class)],
             'independence_checked_at' => ['nullable', 'date_format:Y-m-d', 'before_or_equal:today'],
             'reviewed_at' => ['nullable', 'date_format:Y-m-d', 'before_or_equal:today'],
+            'subdivisions' => ['nullable', 'string', 'max:500'],
             'exclude' => ['nullable', 'boolean'],
             'excluded_reason' => ['nullable', 'required_if:exclude,1', 'string', 'max:1000'],
         ], [
@@ -153,6 +154,8 @@ final class FollowUpController extends Controller
             'independence_status' => $data['independence_status'] ?? null,
             'independence_checked_at' => $data['independence_checked_at'] ?? null,
             'reviewed_at' => $data['reviewed_at'] ?? null,
+            // Codes séparés par des virgules, des espaces ou des retours à la ligne ; MediaEditor vérifie chacun (ADR 037).
+            'subdivisions' => preg_split('/[\s,;]+/u', (string) ($data['subdivisions'] ?? ''), -1, PREG_SPLIT_NO_EMPTY) ?: [],
         ]);
         if ($request->boolean('exclude')) {
             $editor->exclude($media, (string) $data['excluded_reason']);

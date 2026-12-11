@@ -13,7 +13,7 @@ use Laravel\Mcp\Server\Attributes\Description;
 use Laravel\Mcp\Server\Attributes\Name;
 
 #[Name('update-media')]
-#[Description('Modifie l’identité ou les liens d’un média : nom, site, pays, réseau, infolettre, Mastodon, logo (adresse d’une image, copiée, recadrée et entourée d’une marge par l’instance, puis affichée sur la fiche publique), favicon (icône du site, copiée pour la lettre), description publique, note de l’équipe (jamais publiée, ne nommez personne), date du dernier contact, et le suivi interne des revues (jamais publié) : résultat de la vérification d’indépendance et sa date, date de la dernière revue de fiche. Seuls les champs donnés changent. Sans apply=true, essai seulement.')]
+#[Description('Modifie l’identité ou les liens d’un média : nom, site, pays, réseau, infolettre, Mastodon, logo (adresse d’une image, copiée, recadrée et entourée d’une marge par l’instance, puis affichée sur la fiche publique), favicon (icône du site, copiée pour la lettre), description publique, note de l’équipe (jamais publiée, ne nommez personne), date du dernier contact, et le suivi interne des revues (jamais publié) : résultat de la vérification d’indépendance et sa date, date de la dernière revue de fiche, zones d’un média local (départements, provinces, cantons). Seuls les champs donnés changent. Sans apply=true, essai seulement.')]
 final class UpdateMediaTool extends AdminTool
 {
     public function handle(Request $request, MediaEditor $editor): Response
@@ -54,6 +54,7 @@ final class UpdateMediaTool extends AdminTool
             'independence_status' => $schema->string()->enum(['ok', 'watch', 'alert'])->nullable()->description('Interne, jamais publié. Résultat de la vérification d’indépendance : ok (rien à signaler), watch (à surveiller), alert (alerte) ; null : pas encore vérifiée. Seulement après accord de l’équipe ; le détail (propriétaires, financement, sources) va dans team_note.'),
             'independence_checked_at' => $schema->string()->nullable()->description('Interne. Date de la vérification d’indépendance, AAAA-MM-JJ.'),
             'reviewed_at' => $schema->string()->nullable()->description('Interne. Date de la dernière revue de la fiche, AAAA-MM-JJ.'),
+            'subdivisions' => $schema->array()->items($schema->string())->nullable()->description('Zones d’un média local, publiées sur sa fiche : codes ISO 3166-2 donnés par reference-data (FR-38 pour l’Isère, BE-WLG, CH-GE, QC-06) ; la liste remplace la précédente, vide ou null pour un média national. Un pays absent de reference-data s’ajoute d’abord à data/lieux.json (demandez à l’équipe).'),
             'apply' => $schema->boolean()->default(false),
         ];
     }

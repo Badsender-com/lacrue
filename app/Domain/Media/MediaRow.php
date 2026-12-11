@@ -41,6 +41,8 @@ final readonly class MediaRow
         public array $socialLinks = [],
         public ?string $donationUrl = null,
         public ?string $subscriptionUrl = null,
+        /** @var list<string> zones d'un média local, codes ISO 3166-2 (colonne « zones », ADR 037) */
+        public array $subdivisions = [],
     ) {}
 
     public function hasFeed(): bool

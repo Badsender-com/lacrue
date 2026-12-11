@@ -19,7 +19,7 @@ use App\Models\Media;
 final class MediaCsvExporter
 {
     public const COLUMNS = [
-        'slug', 'nom', 'site', 'pays', 'region', 'reseau', 'infolettre', 'inscription_infolettre', 'mastodon', 'reseaux_sociaux', 'don', 'abonnement',
+        'slug', 'nom', 'site', 'pays', 'region', 'zones', 'reseau', 'infolettre', 'inscription_infolettre', 'mastodon', 'reseaux_sociaux', 'don', 'abonnement',
         'flux', 'format', 'format_contenu', 'cms', 'etat_audit', 'intervalle_releve_min', 'autres_flux',
         'themes', 'theme_defaut_propose', 'statut_payant', 'description', 'raison_ecart',
     ];
@@ -68,6 +68,7 @@ final class MediaCsvExporter
             'site' => $media->website_url,
             'pays' => self::COUNTRIES[$media->country] ?? (string) $media->country,
             'region' => (string) $media->region,
+            'zones' => implode(' ', $media->subdivisions ?? []),
             'reseau' => (string) $media->network,
             'infolettre' => $media->has_newsletter ? 'oui' : 'non',
             'inscription_infolettre' => (string) $media->newsletter_url,

@@ -24,6 +24,7 @@ use Illuminate\Support\Carbon;
  * @property Carbon|null $independence_checked_at
  * @property Carbon|null $reviewed_at
  * @property list<string>|null $social_links
+ * @property list<string>|null $subdivisions zones d'un média local, codes ISO 3166-2 (ADR 037)
  */
 class Media extends Model
 {
@@ -47,6 +48,7 @@ class Media extends Model
             'independence_checked_at' => 'date',
             'reviewed_at' => 'date',
             'social_links' => 'array',
+            'subdivisions' => 'array',
         ];
     }
 

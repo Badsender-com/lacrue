@@ -29,6 +29,7 @@ final class MediaCsvReader
     public function __construct(
         private readonly Dictionary $dictionary,
         private readonly RegionDirectory $regions,
+        private readonly Subdivisions $subdivisions = new Subdivisions,
     ) {}
 
     /** @return list<MediaRow> */
@@ -112,6 +113,8 @@ final class MediaCsvReader
             donationUrl: ($row['don'] ?? '') === '' ? null : $row['don'],
             subscriptionUrl: ($row['abonnement'] ?? '') === '' ? null : $row['abonnement'],
             socialLinks: SocialLinks::clean(preg_split('/\s+/u', trim($row['reseaux_sociaux'] ?? '')) ?: []),
+            // Codes inconnus de data/lieux.json écartés : ils seraient refusés à l'édition (ADR 037).
+            subdivisions: array_values(array_filter(Subdivisions::clean(preg_split('/[\s,;]+/u', $row['zones'] ?? '', -1, PREG_SPLIT_NO_EMPTY) ?: []) ?? [], fn (string $c): bool => $this->subdivisions->has($c))),
         );
     }
 

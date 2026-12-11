@@ -20,6 +20,7 @@ use App\Domain\Media\MediaDirectory;
 use App\Domain\Media\MediaName;
 use App\Domain\Media\MediaStructuredData;
 use App\Domain\Media\SocialLinks;
+use App\Domain\Media\Subdivisions;
 use App\Domain\Reports\MediaReports;
 use App\Enums\ContentFormat;
 use App\Enums\FollowStatus;
@@ -171,6 +172,7 @@ final class MediaDirectoryController extends Controller
             'levels' => [DiagnosticLevel::Blocking, DiagnosticLevel::Improve, DiagnosticLevel::Info, DiagnosticLevel::Good],
             'themes' => $media->themes->map(fn ($t) => $themeLabels[$t->theme] ?? $t->theme)->all(),
             'region' => $media->region === null ? null : ((array) config('lacrue.regions'))[$media->region] ?? null,
+            'zones' => app(Subdivisions::class)->labels($media->subdivisions),
             'recentCount' => $media->articles()->where('first_seen_at', '>=', now()->subDays(30))->count(),
             'mappings' => $this->mappings($media, $themeLabels),
             'contact' => (string) config('lacrue.contact_email'),
