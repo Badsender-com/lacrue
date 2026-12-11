@@ -8,6 +8,7 @@ use App\Domain\Classification\Dictionary;
 use App\Domain\Network\OutboundUrlGuard;
 use App\Enums\FollowStatus;
 use App\Models\Article;
+use App\Models\Feed;
 use App\Models\Media;
 use Carbon\CarbonImmutable;
 
@@ -73,7 +74,7 @@ final class EditionBuilder
      * Articles de la fenêtre de fraîcheur : collectés depuis $from, et dont la date effective
      * (publication, à défaut collecte) est elle aussi dans la fenêtre (ADR 008). Sans ceux que les
      * règles de l'instance tiennent hors des lettres : autre langue, contenu sponsorisé, catégorie
-     * hors sélection (InstanceRules, ADR 026 et 027).
+     * hors sélection (InstanceRules, ADR 026 et 027), flux hors lettres (ADR 035).
      *
      * @return list<ArticleCard>
      */
@@ -86,6 +87,8 @@ final class EditionBuilder
             ->where('first_seen_at', '>=', $from)
             ->where('first_seen_at', '<', $to)
             ->whereHas('media', fn ($q) => $q->where('follow_status', '!=', FollowStatus::Excluded->value)->orWhereNull('follow_status'))
+            // Un flux passé hors lettres (ADR 035) n'y envoie plus rien, même ses articles déjà collectés.
+            ->whereNotIn('feed_id', Feed::query()->select('id')->where('outside_letters', true))
             ->get()
             // Articles collectés avant le contrôle des liens (FeedParser) : un lien vers 127.0.0.1
             // ou un hôte interne ne part jamais dans une lettre.

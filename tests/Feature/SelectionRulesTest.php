@@ -6,6 +6,7 @@ use App\Domain\Classification\ArticleClassifier;
 use App\Domain\Classification\MappingReview;
 use App\Domain\Classification\Normalizer;
 use App\Domain\Feeds\FeedCollector;
+use App\Domain\Feeds\FeedEditor;
 use App\Domain\Selection\EditionBuilder;
 use App\Enums\MappingStatus;
 use App\Models\Article;
@@ -172,4 +173,14 @@ describe('Chemins exclus d’un flux', function (): void {
             ->and(Article::where('guid', 'vertige:42')->exists())->toBeTrue()
             ->and($feed->fetches()->sole()->items_count)->toBe(3);
     });
+});
+
+it('n’envoie plus dans les lettres les articles d’un flux passé hors lettres', function (): void {
+    $feed = vertigeFeed();
+    app(FeedCollector::class)->collect($feed);
+    expect(selectedTitles())->toContain('La crue monte à Nantes');
+
+    app(FeedEditor::class)->update($feed, ['outside_letters' => true]);
+
+    expect(selectedTitles())->toBe([]);
 });
