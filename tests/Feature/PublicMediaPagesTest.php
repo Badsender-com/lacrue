@@ -297,3 +297,17 @@ it('montre un flux hors lettres sur la fiche, sans le juger dans le diagnostic',
         ->assertDontSee('Alpha a 2 flux');
     $this->get('/medias')->assertOk()->assertSee('Flux du podcast');
 });
+
+it('dit sur la fiche qu’un flux n’a rien publié depuis six mois', function (): void {
+    $alpha = Media::where('slug', 'alpha')->firstOrFail();
+    $old = app(FeedEditor::class)->add($alpha, 'https://alpha.example/ancien-podcast.xml', outsideLetters: true);
+    $old->forceFill(['last_published_at' => now()->subMonths(7)->startOfMonth()->addDays(9)])->save();
+    $recent = app(FeedEditor::class)->add($alpha, 'https://alpha.example/podcast.xml', outsideLetters: true);
+    $recent->forceFill(['last_published_at' => now()->subMonths(5)])->save();
+    $month = now()->subMonths(7)->locale('fr')->isoFormat('MMMM YYYY');
+
+    $this->get('/medias/alpha')->assertOk()
+        ->assertSeeInOrder(['https://alpha.example/ancien-podcast.xml', "Inactif, rien de nouveau depuis {$month}", 'https://alpha.example/podcast.xml'])
+        ->assertSee('Inactif, rien de nouveau', false);
+    expect(substr_count($this->get('/medias/alpha')->getContent(), 'Inactif, rien de nouveau'))->toBe(1);
+});

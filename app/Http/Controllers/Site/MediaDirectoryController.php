@@ -162,6 +162,7 @@ final class MediaDirectoryController extends Controller
             'feeds' => MediaDirectory::publicFeeds($media)->map(fn ($f): array => [
                 'url' => $f->url,
                 'label' => self::feedLabel($f->default_format ?? ($f->outside_letters ? ContentFormat::Podcast : null), $f->url),
+                'inactiveSince' => MediaDirectory::inactiveSince($f),
             ])->all(),
             'feedBlocks' => $feedBlocks,
             'diagnostic' => $diagnostic,

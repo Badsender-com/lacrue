@@ -11,6 +11,7 @@ use App\Enums\FollowStatus;
 use App\Models\Article;
 use App\Models\Feed;
 use App\Models\Media;
+use Carbon\CarbonInterface;
 use Illuminate\Support\Collection;
 
 /** Données des pages publiques des médias (T31) : repris, pas encore repris, diagnostic de chacun. */
@@ -20,6 +21,23 @@ final class MediaDirectory
     public const FORMAT_LABELS = ['article' => 'Articles', 'video' => 'Vidéo', 'podcast' => 'Podcast', 'magazine' => 'Revue'];
 
     private const FORMAT_DAYS = 90;
+
+    /** Un flux sans rien de nouveau depuis ce nombre de mois est dit inactif sur la fiche. */
+    public const INACTIVE_MONTHS = 6;
+
+    /**
+     * Mois de la dernière publication d'un flux inactif (« mars 2024 »), ou null s'il a publié depuis
+     * moins de INACTIVE_MONTHS mois, ou si on ne sait pas quand il a publié pour la dernière fois.
+     */
+    public static function inactiveSince(Feed $feed, ?CarbonInterface $now = null): ?string
+    {
+        $last = $feed->last_published_at;
+        if ($last === null || $last->greaterThan(($now ?? now())->copy()->subMonths(self::INACTIVE_MONTHS))) {
+            return null;
+        }
+
+        return $last->copy()->timezone((string) config('lacrue.timezone'))->locale('fr')->isoFormat('MMMM YYYY');
+    }
 
     public function __construct(
         private readonly MediaDiagnostic $mediaDiagnostic,

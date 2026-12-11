@@ -57,6 +57,7 @@
                             <li>
                                 <span class="feed-kind">{{ $f['label'] }}</span>
                                 <a class="lc-lien" href="{{ $f['url'] }}">{{ $f['url'] }}</a>
+                                @if ($f['inactiveSince'])<span class="feed-inactive">Inactif, rien de nouveau depuis {{ $f['inactiveSince'] }}</span>@endif
                                 <button type="button" class="lc-bouton lc-bouton--secondaire copy" data-copy="{{ $f['url'] }}" hidden>Copier<span class="visually-hidden"> l’adresse du flux : {{ mb_strtolower($f['label']) }}</span></button>
                             </li>
                         @endforeach

@@ -37,6 +37,7 @@
     .feeds { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--espace-1); }
     .feeds li { display: flex; flex-wrap: wrap; align-items: center; gap: 0 12px; }
     .feeds .feed-kind { font-family: var(--font-titre); font-weight: 600; }
+    .feeds .feed-inactive { color: var(--encre-douce); }
     .copy { min-height: var(--zone-clic); padding: 0 16px; font-size: 15px; }
     .copy.done { background: var(--fond-choisi); color: var(--encre); }
     .fiche-corps > section + section { margin-top: var(--espace-8); }
