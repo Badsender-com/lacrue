@@ -130,11 +130,7 @@
                                     <label for="feed-excluded-{{ $feed->id }}">Adresses à ne pas collecter (débuts de chemin, séparés par des virgules, par exemple “/en/”)
                                         <input type="text" id="feed-excluded-{{ $feed->id }}" name="excluded_paths" value="{{ implode(', ', $feed->excluded_paths ?? []) }}" placeholder="/en/" autocomplete="off" spellcheck="false" maxlength="1010">
                                     </label>
-                                    <label for="feed-role-{{ $feed->id }}">Rôle du flux
-                                        <select id="feed-role-{{ $feed->id }}" name="role">
-                                            @foreach (\App\Enums\FeedRole::cases() as $role)<option value="{{ $role->value }}" @selected($feed->role === $role)>{{ $role->label() }}</option>@endforeach
-                                        </select>
-                                    </label>
+                                    <label class="check"><input type="checkbox" name="outside_letters" value="1" @checked($feed->outside_letters)> Hors lettres : ce flux reprend les articles du site sur une plateforme (il reste sur la fiche)</label>
                                     <label for="feed-max-size-{{ $feed->id }}">Taille maximale du flux, en Mo (vide : la limite commune de {{ intdiv((int) config('lacrue.fetch.max_bytes'), 1024 * 1024) }} Mo ; {{ \App\Models\Feed::MAX_SIZE_MB_CEILING }} au plus)
                                         <input type="number" id="feed-max-size-{{ $feed->id }}" name="max_size_mb" value="{{ $feed->max_size_mb }}" min="1" max="{{ \App\Models\Feed::MAX_SIZE_MB_CEILING }}" inputmode="numeric">
                                     </label>
@@ -160,11 +156,7 @@
                                         @foreach ($genres as $value => $label)<option value="{{ $value }}">{{ $label }}</option>@endforeach
                                     </select>
                                 </label>
-                                <label for="new-role-{{ $item->id }}">Rôle du flux
-                                    <select id="new-role-{{ $item->id }}" name="role">
-                                        @foreach (\App\Enums\FeedRole::cases() as $role)<option value="{{ $role->value }}">{{ $role->label() }}</option>@endforeach
-                                    </select>
-                                </label>
+                                <label class="check"><input type="checkbox" name="outside_letters" value="1"> Hors lettres : ce flux reprend les articles du site sur une plateforme (il reste sur la fiche)</label>
                                 @if ($item->region)
                                     <label class="check"><input type="checkbox" name="outside_media_region" value="1"> Rubrique “Ailleurs” : ses articles ne reçoivent pas la région du média</label>
                                 @endif

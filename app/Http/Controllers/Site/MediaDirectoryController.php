@@ -22,7 +22,6 @@ use App\Domain\Media\MediaStructuredData;
 use App\Domain\Media\SocialLinks;
 use App\Domain\Reports\MediaReports;
 use App\Enums\ContentFormat;
-use App\Enums\FeedRole;
 use App\Enums\FollowStatus;
 use App\Enums\MappingStatus;
 use App\Http\Controllers\Controller;
@@ -162,7 +161,7 @@ final class MediaDirectoryController extends Controller
             'blockingCap' => QualityScore::BLOCKING_CAP,
             'feeds' => MediaDirectory::publicFeeds($media)->map(fn ($f): array => [
                 'url' => $f->url,
-                'label' => self::feedLabel($f->default_format ?? ($f->role === FeedRole::Listen ? ContentFormat::Podcast : null), $f->url),
+                'label' => self::feedLabel($f->default_format ?? ($f->outside_letters ? ContentFormat::Podcast : null), $f->url),
             ])->all(),
             'feedBlocks' => $feedBlocks,
             'diagnostic' => $diagnostic,

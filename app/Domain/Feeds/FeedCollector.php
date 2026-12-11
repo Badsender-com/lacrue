@@ -9,7 +9,6 @@ use App\Domain\Classification\Normalizer;
 use App\Domain\Classification\UrlSections;
 use App\Domain\Selection\Freshness;
 use App\Enums\ContentFormat;
-use App\Enums\FeedRole;
 use App\Models\Article;
 use App\Models\ArticleCategory;
 use App\Models\Feed;
@@ -85,7 +84,7 @@ final class FeedCollector
         }
 
         $articles = $this->normalizeAll($parsed, $feed);
-        if ($feed->role === FeedRole::Listen) {
+        if ($feed->outside_letters) {
             // Rien n'est créé : la relève suit le rythme des épisodes, sans perte possible à mesurer.
             $hadArticles = true;
             [$newCount, $knownCount, $enrichedCount] = [0, count($articles), $this->listen($feed, $articles)];
@@ -99,7 +98,7 @@ final class FeedCollector
         $decision = $this->interval->decide(new FetchHistory(
             currentMinutes: $feed->interval_minutes,
             slowerReads: $feed->slower_reads,
-            moments: $feed->role === FeedRole::Listen ? $this->episodeMoments($articles, $now) : $this->recentMoments($feed, $now),
+            moments: $feed->outside_letters ? $this->episodeMoments($articles, $now) : $this->recentMoments($feed, $now),
             feedSize: count($articles),
             newCount: $newCount,
             knownCount: $knownCount,
@@ -109,11 +108,29 @@ final class FeedCollector
         $feed->forceFill([
             'observation' => $this->observer->observe($parsed, $fetch, $now)->toArray(),
             'observed_at' => $now,
+            'platform_links' => $this->linksToPlatform($feed, $articles),
         ]);
         $this->succeeded($feed, $now, $fetch, $decision, $this->lastPublished($articles, $now));
         $this->log($feed, $now, $fetch->httpStatus, $fetch->durationMs, count($articles), $newCount, null);
 
         return new CollectResult(FetchStatus::Ok, count($articles), $newCount, $decision->minutes, pace: $decision->pace, enrichedCount: $enrichedCount);
+    }
+
+    /**
+     * Le flux renvoie-t-il vers une plateforme plutôt que vers le site du média (ADR 035) ? Oui quand
+     * la majorité de ses éléments y mènent. Un flux vide garde ce qu'on savait.
+     *
+     * @param  list<NormalizedArticle>  $articles
+     */
+    private function linksToPlatform(Feed $feed, array $articles): bool
+    {
+        if ($articles === []) {
+            return (bool) $feed->platform_links;
+        }
+        $site = $feed->media()->value('website_url');
+        $elsewhere = count(array_filter($articles, static fn (NormalizedArticle $a): bool => LinkPlatform::name($a->url, is_string($site) ? $site : null) !== null));
+
+        return $elsewhere * 2 > count($articles);
     }
 
     /**
@@ -154,6 +171,8 @@ final class FeedCollector
             ->keyBy('guid');
 
         $new = array_values(array_filter($articles, static fn (NormalizedArticle $a): bool => ! $known->has($a->guid)));
+        // Même page déjà connue sous un autre guid (le podcast d'une émission du site, ADR 035) : fusion.
+        [$new, $merged] = $this->mergeSamePages($feed, $new, $known);
         [$new, $corrections] = $firstRead ? [$new, []] : $this->corrections($feed, $new, $articles, $now);
         $created = [];
 
@@ -199,7 +218,7 @@ final class FeedCollector
             }
         });
 
-        $enriched = $this->addNewCategories($articles, $known);
+        $enriched = [...$merged, ...array_values(array_udiff($this->addNewCategories($articles, $known), $merged, static fn (Article $a, Article $b): int => $a->id <=> $b->id))];
         $enriched = [...$enriched, ...$this->declareGenre($feed, $known, $enriched)];
         $enriched = [...$enriched, ...$this->declareOutsideRegion($feed, $known, $enriched)];
 
@@ -208,6 +227,59 @@ final class FeedCollector
         $this->classifier->classify([...$created, ...$enriched, ...array_column($corrections, 0)]);
 
         return [count($new), count($articles) - count($new), count($enriched)];
+    }
+
+    /**
+     * Un élément au guid inconnu dont la page est déjà un article du média (même adresse, au protocole,
+     * au « www » et à la barre finale près) n'est pas un nouvel article : c'est la même émission vue
+     * par un autre flux, souvent le podcast d'une page du site (ADR 035). Il est ajouté aux articles
+     * connus (catégories, genre, rubrique « Ailleurs » s'appliquent ensuite), et donne à l'article son
+     * fichier son et le format podcast s'il était un simple article (pas pour un flux vidéo, dont certains
+     * déclarent leurs MP4 comme du son).
+     *
+     * @param  list<NormalizedArticle>  $new
+     * @param  Collection<string, Article>  $known  complété par les fusions, sous le guid de l'élément
+     * @return array{0: list<NormalizedArticle>, 1: list<Article>} [toujours nouveaux, articles changés par la fusion]
+     */
+    private function mergeSamePages(Feed $feed, array $new, Collection $known): array
+    {
+        $variants = [];
+        foreach ($new as $item) {
+            array_push($variants, ...self::pageVariants($item->url));
+        }
+        $byPage = [];
+        foreach (array_chunk(array_values(array_unique($variants)), 500) as $chunk) {
+            foreach (Article::query()->where('media_id', $feed->media_id)->whereIn('url', $chunk)->orderBy('id')->get() as $article) {
+                $byPage[self::pageKey($article->url)] ??= $article;
+            }
+        }
+        if ($byPage === []) {
+            return [$new, []];
+        }
+
+        $remaining = [];
+        $changed = [];
+        foreach ($new as $item) {
+            $article = $byPage[self::pageKey($item->url)] ?? null;
+            if ($article === null) {
+                $remaining[] = $item;
+
+                continue;
+            }
+            $known->put($item->guid, $article);
+            if ($item->audioUrl !== null && $feed->default_format !== ContentFormat::Video) {
+                $article->audio_url ??= $item->audioUrl;
+                if ($article->format === ContentFormat::Article) {
+                    $article->format = ContentFormat::Podcast;
+                }
+            }
+            if ($article->isDirty()) {
+                $article->save();
+                $changed[$article->id] = $article;
+            }
+        }
+
+        return [$remaining, array_values($changed)];
     }
 
     /**

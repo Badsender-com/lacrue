@@ -1,6 +1,6 @@
 # 033 · Flux d'écoute : un podcast qui double le site
 
-Statut : décidé (7 décembre 2026).
+Statut : décidé (7 décembre 2026), révisé par l’ADR 035 (11 décembre 2026) : le rôle « écoute » devient l’interrupteur « hors lettres ».
 
 ## Contexte
 

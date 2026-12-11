@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Domain\Mail;
 
 use App\Domain\Classification\Dictionary;
+use App\Domain\Feeds\LinkPlatform;
 use App\Domain\Images\ImageLibrary;
 use App\Domain\Selection\ComposedEdition;
 use App\Domain\Selection\ReaderSettings;
@@ -164,6 +165,8 @@ final class EditionViewFactory
         $date = ($article->published_at ?? $article->first_seen_at)->toImmutable()->setTimezone($timezone)->locale('fr');
         $format = $article->format;
         $newsletter = $media->newsletter_url ?? ($media->has_newsletter ? $media->website_url : null);
+        // Le lien mène-t-il sur une plateforme (YouTube, Ausha…) plutôt que chez le média (ADR 035) ?
+        $destination = LinkPlatform::name($article->url, $media->website_url) ?? $media->name;
 
         return new ItemView(
             id: $article->id,
@@ -175,9 +178,9 @@ final class EditionViewFactory
             excerpt: $article->excerpt,
             url: $links->article($article->id, $media->id, $article->url),
             readLabel: match ($format) {
-                ContentFormat::Podcast => 'Écouter sur '.$media->name,
-                ContentFormat::Video => 'Regarder sur '.$media->name,
-                default => 'Lire sur '.$media->name,
+                ContentFormat::Podcast => 'Écouter sur '.$destination,
+                ContentFormat::Video => 'Regarder sur '.$destination,
+                default => 'Lire sur '.$destination,
             },
             newsletterUrl: $newsletter === null ? null : $links->newsletter($media->id, $newsletter),
             feedUrl: $newsletter === null ? $media->feeds->first()?->url : null,

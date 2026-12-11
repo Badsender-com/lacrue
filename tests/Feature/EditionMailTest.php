@@ -293,3 +293,14 @@ describe('bandeau « La Crue change vite » (T43)', function (): void {
         expect($mail->renderHtml())->not->toContain('change vite');
     });
 });
+
+it('dit sur quelle plateforme mène le lien quand ce n’est pas le site du média', function (): void {
+    $video = mailArticle($this->basta, 'Vidéo : la grève racontée par ses grévistes', ['format' => ContentFormat::Video, 'url' => 'https://www.youtube.com/watch?v=abc']);
+    $leadCard = cardOf($this->lead, true);
+    test()->edition = new ComposedEdition([new Section(Section::THEME, 'social-et-travail', [$leadCard, cardOf($video)])], $leadCard, null, null);
+
+    [, $html, $text] = render();
+
+    expect($html)->toContain('Regarder sur YouTube')->toContain('Lire sur Basta!')
+        ->and($text)->toContain('Basta! · Vidéo')->toContain('Regarder sur YouTube');
+});

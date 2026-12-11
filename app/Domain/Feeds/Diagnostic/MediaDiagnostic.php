@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace App\Domain\Feeds\Diagnostic;
 
 use App\Domain\Feeds\FeedPlatform;
-use App\Enums\FeedRole;
 use App\Models\Feed;
 use App\Models\Media;
 use Carbon\CarbonImmutable;
@@ -40,7 +39,7 @@ final class MediaDiagnostic
         $now ??= CarbonImmutable::now();
         // Un flux d'écoute ne fournit pas d'articles aux lettres : le diagnostic ne le juge pas (ADR 033).
         $feeds = ($media->relationLoaded('feeds') ? $media->feeds : $media->feeds()->get())
-            ->reject(static fn (Feed $f): bool => $f->role === FeedRole::Listen)
+            ->reject(static fn (Feed $f): bool => $f->outside_letters)
             ->sortBy([['is_active', 'desc'], ['id', 'asc']])
             ->values();
 

@@ -22,7 +22,7 @@ Dernière mise à jour : 26 novembre 2026.
 
 ## Principes
 
-- La lettre ne montre que le titre, un court extrait et le nom du média ; l'article se lit sur le site du média.
+- La lettre ne montre que le titre, un court extrait et le nom du média ; l'article se lit sur le site du média, ou sur la plateforme où le média publie ses podcasts et ses vidéos (YouTube, Ausha…), que le lien nomme alors (« Regarder sur YouTube »). Comme pour un site de média, cette plateforme voit la visite de qui clique ; le lien ne porte aucun identifiant d'abonné.
 - Aucun pixel d'ouverture, aucun identifiant d'abonné dans les liens d'articles ; le relais d'envoi a son suivi désactivé (ADR 006). Les clics ne sont comptés, par média et par jour, que pour les abonnés qui l'ont accepté.
 - Les préférences sont déclarées par le lecteur, jamais déduites de son comportement. La sélection ne dépend jamais du lecteur.
 - Les pages publiques ne déposent aucun cookie et ne mesurent pas leur audience ; elles ne chargent aucune ressource extérieure (ADR 009). Le logo d'un média, sur sa fiche, est une copie servie par l'instance (ADR 019).
@@ -186,3 +186,4 @@ Aucun cookie sur les pages publiques, y compris l'inscription, la confirmation e
 | 2026-11-26 | T45b, forme | Page relue sur la forme, sans changement de fond : chapo en deux phrases, RGPD développé, libellés d'interface cités tels que le lecteur les voit (“Oui, je lis toujours”, “Personnaliser ma lettre”), lien vers le site de la CNIL |
 | 2026-11-26 | Transparence sur l'IA | « La règle », les mots et les fiches des médias disent que les thèmes des médias, la table des catégories et la liste de départ des mots ont été préparés avec un assistant d'IA (Claude, d'Anthropic) et validés par l'équipe, et que le logiciel est écrit en partie avec un assistant de programmation. Rien ne change pour les données : l'assistant ne voit que des données publiques sur les médias, jamais de donnée d'abonné |
 | 2026-11-28 | Programme de bienvenue | Nouvelle colonne `subscribers.welcome_steps_sent` : nombre d'encarts de bienvenue déjà envoyés (0 à 4), tenu à l'envoi, effacé avec l'abonné ; rien de lié à la lecture. Liens vers les comptes de l'instance sur Mastodon, Bluesky, Instagram, LinkedIn, Facebook et WhatsApp, sans identifiant ni paramètre de suivi |
+| 2026-12-11 | ADR 035 | Un lien de la lettre peut mener à la plateforme d'un média (YouTube, Ausha…) et non à son site : le lien le dit. Rien ne change dans ce que LaCrue garde ou transmet (aucun identifiant d'abonné dans le lien, clics comptés par média et par jour) ; la plateforme voit la visite de qui clique, comme un site de média. |

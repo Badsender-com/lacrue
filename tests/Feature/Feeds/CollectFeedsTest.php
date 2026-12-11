@@ -8,7 +8,6 @@ use App\Domain\Feeds\FeedCollector;
 use App\Domain\Feeds\FeedEditor;
 use App\Domain\Feeds\FetchStatus;
 use App\Enums\ContentFormat;
-use App\Enums\FeedRole;
 use App\Enums\FetchPace;
 use App\Enums\FollowStatus;
 use App\Models\Article;
@@ -356,9 +355,9 @@ it('ne donne pas la région du média aux articles d’une rubrique « Ailleurs 
     expect($regions('greve'))->toBe([]); // le reclassement garde la marque
 });
 
-it('lit un flux d’écoute sans créer d’article : les épisodes donnent leur son aux articles connus', function (): void {
+it('lit un flux hors lettres sans créer d’article : les épisodes donnent leur son aux articles connus', function (): void {
     $main = makeFeed();
-    $listen = app(FeedEditor::class)->add($main->media, 'https://podcast.courrier-vallees.example/emissions.xml', role: FeedRole::Listen);
+    $listen = app(FeedEditor::class)->add($main->media, 'https://podcast.courrier-vallees.example/emissions.xml', outsideLetters: true);
     $item = fn (string $link, string $guid, string $title, string $enclosure = ''): string => "<item><title>{$title}</title><link>{$link}</link><guid>{$guid}</guid><pubDate>Sat, 21 Nov 2026 08:00:00 +0000</pubDate><description>Un résumé.</description>{$enclosure}</item>";
     $mp3 = fn (string $name): string => "<enclosure url=\"https://cdn.courrier-vallees.example/{$name}.mp3\" type=\"audio/mpeg\" length=\"1000\"/>";
     $rss = fn (string $items): string => '<?xml version="1.0"?><rss version="2.0"><channel><title>Courrier</title><link>https://courrier-vallees.example/</link>'.$items.'</channel></rss>';
@@ -395,9 +394,9 @@ it('lit un flux d’écoute sans créer d’article : les épisodes donnent leur
     expect($lundi->fresh()->format)->toBe(ContentFormat::Podcast); // le reclassement garde le format
 });
 
-it('montre une chaîne vidéo d’écoute sans rien donner aux articles', function (): void {
+it('montre une chaîne vidéo hors lettres sans rien donner aux articles', function (): void {
     $main = makeFeed();
-    $video = app(FeedEditor::class)->add($main->media, 'https://video.courrier-vallees.example/feeds/videos.xml', ContentFormat::Video, role: FeedRole::Listen);
+    $video = app(FeedEditor::class)->add($main->media, 'https://video.courrier-vallees.example/feeds/videos.xml', ContentFormat::Video, outsideLetters: true);
     $rss = fn (string $items): string => '<?xml version="1.0"?><rss version="2.0"><channel><title>Courrier</title><link>https://courrier-vallees.example/</link>'.$items.'</channel></rss>';
     $item = '<item><title>La matinale</title><link>https://courrier-vallees.example/emissions/matinale-1</link><guid>v1</guid><pubDate>Sat, 21 Nov 2026 08:00:00 +0000</pubDate><enclosure url="https://cdn.courrier-vallees.example/matinale.mp4" type="audio/mpeg" length="1"/></item>';
     Http::fake([WP_URL => Http::response($rss(str_replace('<enclosure url="https://cdn.courrier-vallees.example/matinale.mp4" type="audio/mpeg" length="1"/>', '', $item))), 'https://video.courrier-vallees.example/*' => Http::response($rss($item))]);
@@ -412,15 +411,15 @@ it('montre une chaîne vidéo d’écoute sans rien donner aux articles', functi
         ->and($article->format)->toBe(ContentFormat::Article);
 });
 
-it('ne juge pas un flux d’écoute dans le diagnostic du média', function (): void {
+it('ne juge pas un flux hors lettres dans le diagnostic du média', function (): void {
     $main = makeFeed();
-    $listen = app(FeedEditor::class)->add($main->media, 'https://podcast.courrier-vallees.example/emissions.xml', role: FeedRole::Listen);
+    $listen = app(FeedEditor::class)->add($main->media, 'https://podcast.courrier-vallees.example/emissions.xml', outsideLetters: true);
 
     $perFeed = app(MediaDiagnostic::class)->perFeed($main->media->refresh());
 
     expect(array_map(fn (array $row): int => $row['feed']->id, $perFeed))->toBe([$main->id])
-        ->and($listen->role)->toBe(FeedRole::Listen);
-    app(FeedEditor::class)->update($listen, ['role' => FeedRole::Letters]);
+        ->and($listen->outside_letters)->toBeTrue();
+    app(FeedEditor::class)->update($listen, ['outside_letters' => false]);
     expect(count(app(MediaDiagnostic::class)->perFeed($main->media->refresh())))->toBe(2);
 });
 
@@ -435,7 +434,7 @@ it('refuse un genre de flux inconnu', function (): void {
 
 it('lit un flux tout juste ajouté, sans le recharger depuis la base', function (): void {
     $main = makeFeed();
-    $feed = app(FeedEditor::class)->add($main->media, 'https://podcast.courrier-vallees.example/emissions.xml', role: FeedRole::Listen);
+    $feed = app(FeedEditor::class)->add($main->media, 'https://podcast.courrier-vallees.example/emissions.xml', outsideLetters: true);
     Http::fake(['https://podcast.courrier-vallees.example/*' => Http::response('<?xml version="1.0"?><rss version="2.0"><channel><title>Courrier</title><item><title>La matinale</title><link>https://courrier-vallees.example/emissions/matinale-1</link><guid>e1</guid></item></channel></rss>')]);
 
     expect(app(FeedCollector::class)->collect($feed, force: true)->status)->toBe(FetchStatus::Ok);
@@ -445,7 +444,7 @@ it('lit un flux plus lourd que la limite commune quand on lui a accordé une tai
     config(['lacrue.fetch.max_bytes' => 1024]);
     $main = makeFeed();
     $editor = app(FeedEditor::class);
-    $feed = $editor->add($main->media, 'https://podcast.courrier-vallees.example/integrale.xml', role: FeedRole::Listen);
+    $feed = $editor->add($main->media, 'https://podcast.courrier-vallees.example/integrale.xml', outsideLetters: true);
     $items = str_repeat('<item><title>La matinale</title><link>https://courrier-vallees.example/emissions/matinale-1</link><guid>e1</guid><description>'.str_repeat('Un long résumé. ', 20).'</description></item>', 3);
     Http::fake(['https://podcast.courrier-vallees.example/*' => Http::response('<?xml version="1.0"?><rss version="2.0"><channel><title>Courrier</title>'.$items.'</channel></rss>')]);
 
@@ -457,4 +456,48 @@ it('lit un flux plus lourd que la limite commune quand on lui a accordé une tai
 
     $editor->update($feed, ['max_size_mb' => 0]);
     expect($feed->refresh()->max_size_mb)->toBeNull();
+});
+
+it('fusionne l’épisode d’un podcast avec l’article du site qui a la même page, sans doublon', function (): void {
+    $main = makeFeed();
+    $podcast = app(FeedEditor::class)->add($main->media, 'https://podcast.courrier-vallees.example/emissions.xml');
+    $item = fn (string $link, string $guid, string $title, string $enclosure = '', string $category = ''): string => "<item><title>{$title}</title><link>{$link}</link><guid>{$guid}</guid><pubDate>Sat, 21 Nov 2026 08:00:00 +0000</pubDate><description>Un résumé.</description>{$category}{$enclosure}</item>";
+    $mp3 = fn (string $name): string => "<enclosure url=\"https://cdn.courrier-vallees.example/{$name}.mp3\" type=\"audio/mpeg\" length=\"1000\"/>";
+    $rss = fn (string $items): string => '<?xml version="1.0"?><rss version="2.0"><channel><title>Courrier</title><link>https://courrier-vallees.example/</link>'.$items.'</channel></rss>';
+    Http::fake([
+        WP_URL => Http::response($rss($item('https://courrier-vallees.example/emissions/matinale-1', 'a1', 'La matinale du lundi'))),
+        'https://podcast.courrier-vallees.example/*' => Http::response($rss(
+            $item('http://www.courrier-vallees.example/emissions/matinale-1/', 'uuid-1', 'La matinale du lundi', $mp3('lundi'), '<category>Agriculture</category>')
+            .$item('https://courrier-vallees.example/emissions/matinale-2', 'uuid-2', 'La matinale du mardi', $mp3('mardi')),
+        )),
+    ]);
+
+    app(FeedCollector::class)->collect($main);
+    $result = app(FeedCollector::class)->collect($podcast->refresh());
+
+    $lundi = Article::where('guid', 'a1')->sole();
+    expect($result->newCount)->toBe(1)
+        ->and(Article::count())->toBe(2)
+        ->and($lundi->audio_url)->toBe('https://cdn.courrier-vallees.example/lundi.mp3')
+        ->and($lundi->format)->toBe(ContentFormat::Podcast)
+        ->and($lundi->categories()->pluck('value')->all())->toContain('Agriculture')
+        ->and(Article::where('guid', 'uuid-2')->sole()->feed_id)->toBe($podcast->id)
+        ->and($podcast->fresh()->platform_links)->toBeFalse();
+
+    // Relu, le flux du site ne recrée pas l'émission que le podcast a apportée.
+    Http::fake([WP_URL => Http::response($rss($item('https://courrier-vallees.example/emissions/matinale-2/', 'a2', 'La matinale du mardi')))]);
+    app(FeedCollector::class)->collect($main->refresh(), force: true);
+    expect(Article::count())->toBe(2);
+});
+
+it('repère un flux dont les éléments renvoient vers une plateforme', function (): void {
+    $main = makeFeed();
+    $channel = app(FeedEditor::class)->add($main->media, 'https://www.youtube.com/feeds/videos.xml?channel_id=UC123', ContentFormat::Video);
+    $item = fn (string $id): string => "<entry><title>Vidéo {$id}</title><link rel=\"alternate\" href=\"https://www.youtube.com/watch?v={$id}\"/><id>yt:video:{$id}</id><published>2026-11-21T08:00:00+00:00</published></entry>";
+    Http::fake(['https://www.youtube.com/*' => Http::response('<?xml version="1.0"?><feed xmlns="http://www.w3.org/2005/Atom"><title>Chaîne</title>'.$item('a').$item('b').'</feed>')]);
+
+    app(FeedCollector::class)->collect($channel);
+
+    expect($channel->fresh()->platform_links)->toBeTrue()
+        ->and(Article::where('feed_id', $channel->id)->count())->toBe(2);
 });

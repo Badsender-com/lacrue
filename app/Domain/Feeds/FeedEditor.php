@@ -9,7 +9,6 @@ use App\Domain\Media\FollowUp;
 use App\Domain\Network\BlockedUrl;
 use App\Domain\Network\OutboundUrlGuard;
 use App\Enums\ContentFormat;
-use App\Enums\FeedRole;
 use App\Models\Feed;
 use App\Models\Media;
 use Illuminate\Validation\ValidationException;
@@ -36,10 +35,10 @@ final class FeedEditor
      * @param  string|list<string>|null  $excludedPaths  débuts de chemin à ne pas collecter (ADR 028)
      * @param  ?string  $genre  genre déclaré par un flux de rubrique (Feed::GENRES, ADR 029)
      * @param  bool  $outsideMediaRegion  rubrique « Ailleurs » : pas de région du média pour ses articles (ADR 032)
-     * @param  FeedRole  $role  lettres, ou écoute seulement (podcast qui double le site, ADR 033)
+     * @param  bool  $outsideLetters  hors lettres : reprend les articles du site sur une plateforme, montré sur la fiche sans créer d'article (ADR 035)
      * @param  ?int  $maxSizeMb  taille maximale accordée à ce flux, en Mo (ADR 034) ; null : la limite commune
      */
-    public function add(Media $media, string $url, ?ContentFormat $format = null, bool $active = true, string|array|null $excludedPaths = null, ?string $genre = null, bool $outsideMediaRegion = false, FeedRole $role = FeedRole::Letters, ?int $maxSizeMb = null): Feed
+    public function add(Media $media, string $url, ?ContentFormat $format = null, bool $active = true, string|array|null $excludedPaths = null, ?string $genre = null, bool $outsideMediaRegion = false, bool $outsideLetters = false, ?int $maxSizeMb = null): Feed
     {
         $url = $this->checkUrl($url);
         $maxSizeMb = self::maxSizeMb($maxSizeMb);
@@ -51,12 +50,12 @@ final class FeedEditor
 
         $feed = $media->feeds()->create([
             'url' => $url,
-            'default_format' => $format ?? ($role === FeedRole::Listen ? ContentFormat::Podcast : null), // un flux d'écoute est un podcast (annuaire, fiche)
+            'default_format' => $format ?? ($outsideLetters ? ContentFormat::Podcast : null), // sans format, un flux hors lettres est un podcast (fiche)
             'is_active' => $active,
             'excluded_paths' => $excluded->toStored(),
             'default_genre' => $genre,
             'outside_media_region' => $outsideMediaRegion,
-            'role' => $role,
+            'outside_letters' => $outsideLetters,
             'max_size_mb' => $maxSizeMb,
             'interval_minutes' => FetchPolicy::fromConfig()->initialMinutes, // la collecte l'ajuste ensuite au rythme du flux (T40)
         ]);
@@ -66,7 +65,7 @@ final class FeedEditor
         return $feed;
     }
 
-    /** @param  array{url?: string, default_format?: ?ContentFormat, is_active?: bool, excluded_paths?: string|list<string>|null, default_genre?: ?string, outside_media_region?: bool, role?: FeedRole, max_size_mb?: ?int}  $changes */
+    /** @param  array{url?: string, default_format?: ?ContentFormat, is_active?: bool, excluded_paths?: string|list<string>|null, default_genre?: ?string, outside_media_region?: bool, outside_letters?: bool, max_size_mb?: ?int}  $changes */
     public function update(Feed $feed, array $changes): Feed
     {
         $before = self::snapshot($feed);
@@ -89,9 +88,9 @@ final class FeedEditor
         if (array_key_exists('default_genre', $changes)) {
             $feed->default_genre = self::genre($changes['default_genre']);
         }
-        if (array_key_exists('role', $changes)) {
-            $feed->role = $changes['role'];
-            if ($feed->role === FeedRole::Listen && $feed->default_format === null) {
+        if (array_key_exists('outside_letters', $changes)) {
+            $feed->outside_letters = $changes['outside_letters'];
+            if ($feed->outside_letters && $feed->default_format === null) {
                 $feed->default_format = ContentFormat::Podcast;
             }
         }
@@ -165,7 +164,7 @@ final class FeedEditor
     /** @return array<string, mixed> */
     public static function snapshot(Feed $feed): array
     {
-        return ['url' => $feed->url, 'default_format' => $feed->default_format?->value, 'is_active' => (bool) $feed->is_active, 'excluded_paths' => $feed->excluded_paths ?? [], 'default_genre' => $feed->default_genre, 'outside_media_region' => (bool) $feed->outside_media_region, 'role' => $feed->role->value, 'max_size_mb' => $feed->max_size_mb];
+        return ['url' => $feed->url, 'default_format' => $feed->default_format?->value, 'is_active' => (bool) $feed->is_active, 'excluded_paths' => $feed->excluded_paths ?? [], 'default_genre' => $feed->default_genre, 'outside_media_region' => (bool) $feed->outside_media_region, 'outside_letters' => (bool) $feed->outside_letters, 'max_size_mb' => $feed->max_size_mb];
     }
 
     /** Genre d'un flux de rubrique : une clé de Feed::GENRES, ou null (« aucun », chaîne vide). */

@@ -6,7 +6,6 @@ namespace App\Models;
 
 use App\Enums\AuditStatus;
 use App\Enums\ContentFormat;
-use App\Enums\FeedRole;
 use App\Enums\FetchPace;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -31,7 +30,9 @@ use Illuminate\Support\Carbon;
  * @property Carbon|null $observed_at
  * @property list<string>|null $excluded_paths débuts de chemin non collectés (ADR 028)
  * @property string|null $default_genre genre déclaré par un flux de rubrique (« enquete », ADR 029)
- * @property FeedRole $role lettres, ou écoute seulement (podcast qui double le site, ADR 033)
+ * @property bool $outside_letters hors lettres : reprend les articles du site (doublon sur une plateforme), montré sur la fiche sans créer d'article (ADR 035)
+ * @property bool $platform_links ses éléments renvoient vers une plateforme (YouTube, Ausha…) plutôt que vers le site du média, tenu par la collecte (ADR 035)
+ * @property int|null $max_size_mb taille maximale accordée à ce flux, en Mo (ADR 034)
  * @property bool $outside_media_region flux de rubrique « Ailleurs » : ses articles ne reçoivent pas la région du média (ADR 032)
  */
 class Feed extends Model
@@ -48,7 +49,7 @@ class Feed extends Model
     protected $guarded = ['id'];
 
     /** @var array<string, mixed> */
-    protected $attributes = ['role' => 'letters', 'slower_reads' => 0];
+    protected $attributes = ['outside_letters' => false, 'platform_links' => false, 'slower_reads' => 0];
 
     /** Limite de taille de ce flux en octets, ou null pour la limite commune (lacrue.fetch.max_bytes). */
     public function maxBytes(): ?int
@@ -67,7 +68,8 @@ class Feed extends Model
             'is_active' => 'boolean',
             'outside_media_region' => 'boolean',
             'max_size_mb' => 'integer',
-            'role' => FeedRole::class,
+            'outside_letters' => 'boolean',
+            'platform_links' => 'boolean',
             'interval_minutes' => 'integer',
             'fetch_pace' => FetchPace::class,
             'slower_reads' => 'integer',

@@ -8,7 +8,6 @@ use App\Domain\Feeds\ExcludedPaths;
 use App\Domain\Feeds\FeedEditor;
 use App\Domain\Feeds\FeedTester;
 use App\Enums\ContentFormat;
-use App\Enums\FeedRole;
 use App\Http\Controllers\Controller;
 use App\Models\Feed;
 use App\Models\Media;
@@ -32,12 +31,11 @@ final class FeedController extends Controller
             'default_format' => ['nullable', Rule::enum(ContentFormat::class)],
             'excluded_paths' => ['nullable', 'string', 'max:'.self::EXCLUDED_PATHS_MAX],
             'default_genre' => ['nullable', Rule::in(array_keys(Feed::GENRES))],
-            'role' => ['nullable', Rule::enum(FeedRole::class)],
         ]);
 
         $excluded = FeedEditor::excludedPaths($data['excluded_paths'] ?? null); // vérifié avant de tester le flux
         $test = $tester->test($data['url']);
-        $feed = $editor->add($media, $data['url'], ContentFormat::tryFrom((string) ($data['default_format'] ?? '')), excludedPaths: $excluded->paths, genre: $data['default_genre'] ?? null, outsideMediaRegion: $request->boolean('outside_media_region'), role: FeedRole::tryFrom((string) ($data['role'] ?? '')) ?? FeedRole::Letters);
+        $feed = $editor->add($media, $data['url'], ContentFormat::tryFrom((string) ($data['default_format'] ?? '')), excludedPaths: $excluded->paths, genre: $data['default_genre'] ?? null, outsideMediaRegion: $request->boolean('outside_media_region'), outsideLetters: $request->boolean('outside_letters'));
         $message = $test['ok']
             ? "{$media->name} : flux ajouté ({$test['items']} articles lus)."
             : "{$media->name} : flux ajouté, mais illisible pour l’instant : {$test['error']}";
@@ -52,7 +50,6 @@ final class FeedController extends Controller
             'default_format' => ['nullable', Rule::enum(ContentFormat::class)],
             'excluded_paths' => ['nullable', 'string', 'max:'.self::EXCLUDED_PATHS_MAX],
             'default_genre' => ['nullable', Rule::in(array_keys(Feed::GENRES))],
-            'role' => ['nullable', Rule::enum(FeedRole::class)],
             'max_size_mb' => ['nullable', 'integer', 'min:0', 'max:'.Feed::MAX_SIZE_MB_CEILING],
         ]);
 
@@ -63,7 +60,7 @@ final class FeedController extends Controller
             'excluded_paths' => $data['excluded_paths'] ?? null,
             'default_genre' => $data['default_genre'] ?? null,
             'outside_media_region' => $request->boolean('outside_media_region'),
-            'role' => FeedRole::tryFrom((string) ($data['role'] ?? '')) ?? FeedRole::Letters,
+            'outside_letters' => $request->boolean('outside_letters'),
             'max_size_mb' => isset($data['max_size_mb']) ? (int) $data['max_size_mb'] : null,
         ]);
 
