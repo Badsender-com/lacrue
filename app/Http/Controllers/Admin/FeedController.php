@@ -53,6 +53,7 @@ final class FeedController extends Controller
             'excluded_paths' => ['nullable', 'string', 'max:'.self::EXCLUDED_PATHS_MAX],
             'default_genre' => ['nullable', Rule::in(array_keys(Feed::GENRES))],
             'role' => ['nullable', Rule::enum(FeedRole::class)],
+            'max_size_mb' => ['nullable', 'integer', 'min:0', 'max:'.Feed::MAX_SIZE_MB_CEILING],
         ]);
 
         $editor->update($feed, [
@@ -63,6 +64,7 @@ final class FeedController extends Controller
             'default_genre' => $data['default_genre'] ?? null,
             'outside_media_region' => $request->boolean('outside_media_region'),
             'role' => FeedRole::tryFrom((string) ($data['role'] ?? '')) ?? FeedRole::Letters,
+            'max_size_mb' => isset($data['max_size_mb']) ? (int) $data['max_size_mb'] : null,
         ]);
 
         return redirect()->to(url()->previous().'#media-'.$feed->media_id)->with('status', 'Flux enregistré.');

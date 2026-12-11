@@ -29,7 +29,7 @@ final class FeedTester
     /**
      * @return array{ok: bool, error: ?string, warning?: ?string, http_status: ?int, title: ?string, platform: ?string, suggested_format: ?string, items: int, items_without_link?: int, last_published_at: ?string, formats: array<string, int>, sample_titles: list<string>}
      */
-    public function test(string $url): array
+    public function test(string $url, ?int $maxSizeMb = null): array
     {
         $platform = FeedPlatform::name($url);
         $platformFormat = FeedPlatform::format($url);
@@ -40,7 +40,7 @@ final class FeedTester
             return ['error' => 'Adresse refusée : '.$e->getMessage()] + $empty;
         }
 
-        $result = $this->fetcher->fetch($url);
+        $result = $this->fetcher->fetch($url, maxBytes: $maxSizeMb === null ? null : $maxSizeMb * 1024 * 1024);
         if ($result->status !== FetchStatus::Ok || $result->body === null) {
             return ['error' => $result->error ?? 'Flux illisible', 'http_status' => $result->httpStatus] + $empty;
         }

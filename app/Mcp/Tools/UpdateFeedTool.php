@@ -17,7 +17,7 @@ use Laravel\Mcp\Server\Attributes\Description;
 use Laravel\Mcp\Server\Attributes\Name;
 
 #[Name('update-feed')]
-#[Description('Change l’adresse d’un flux (il a déménagé), son format par défaut, le genre que déclare un flux de rubrique (genre : « enquete » pour le flux « Enquêtes » du média), la rubrique « Ailleurs » d’un média local (outside_media_region : ses articles ne reçoivent pas la région du média), son rôle (role : listen pour un podcast qui double le site, montré sur la fiche sans créer d’article ; letters pour la collecte habituelle), les débuts de chemin d’adresse à ne pas collecter (excluded_paths, par exemple ["/en/"] pour des traductions publiées dans le même flux ; [] pour tout reprendre), ou le désactive / réactive. Le format par défaut vaut pour les articles collectés ensuite ; reformat_existing=true le donne aussi aux articles déjà collectés du flux. Les chemins exclus valent pour les articles collectés ensuite ; l’essai dit combien d’articles déjà collectés y répondent. Un flux ne se supprime pas. Sans apply=true, essai seulement.')]
+#[Description('Change l’adresse d’un flux (il a déménagé), son format par défaut, le genre que déclare un flux de rubrique (genre : « enquete » pour le flux « Enquêtes » du média), la rubrique « Ailleurs » d’un média local (outside_media_region : ses articles ne reçoivent pas la région du média), son rôle (role : listen pour un podcast qui double le site, montré sur la fiche sans créer d’article ; letters pour la collecte habituelle), la taille maximale accordée à un flux trop lourd pour la limite commune (max_size_mb, 20 au plus ; 0 : la limite commune), les débuts de chemin d’adresse à ne pas collecter (excluded_paths, par exemple ["/en/"] pour des traductions publiées dans le même flux ; [] pour tout reprendre), ou le désactive / réactive. Le format par défaut vaut pour les articles collectés ensuite ; reformat_existing=true le donne aussi aux articles déjà collectés du flux. Les chemins exclus valent pour les articles collectés ensuite ; l’essai dit combien d’articles déjà collectés y répondent. Un flux ne se supprime pas. Sans apply=true, essai seulement.')]
 final class UpdateFeedTool extends AdminTool
 {
     public function handle(Request $request, FeedEditor $editor): Response
@@ -33,6 +33,7 @@ final class UpdateFeedTool extends AdminTool
             'genre' => ['nullable', 'in:none,'.implode(',', array_keys(Feed::GENRES))],
             'outside_media_region' => ['nullable', 'boolean'],
             'role' => ['nullable', 'in:letters,listen'],
+            'max_size_mb' => ['nullable', 'integer', 'min:0', 'max:'.Feed::MAX_SIZE_MB_CEILING],
         ]);
         $feed = Feed::find($data['feed_id']);
         if ($feed === null) {
@@ -57,12 +58,15 @@ final class UpdateFeedTool extends AdminTool
         if (isset($data['outside_media_region'])) {
             $changes['outside_media_region'] = (bool) $data['outside_media_region'];
         }
+        if (isset($data['max_size_mb'])) {
+            $changes['max_size_mb'] = (int) $data['max_size_mb'];
+        }
         if (array_key_exists('excluded_paths', $data)) {
             $changes['excluded_paths'] = array_values($data['excluded_paths'] ?? []);
         }
         $reformat = ($data['reformat_existing'] ?? false) === true;
         if ($changes === [] && ! $reformat) {
-            return Response::error('Rien à changer : url, format, genre, outside_media_region, role, is_active, excluded_paths ou reformat_existing.');
+            return Response::error('Rien à changer : url, format, genre, outside_media_region, role, max_size_mb, is_active, excluded_paths ou reformat_existing.');
         }
         $target = array_key_exists('default_format', $changes) ? $changes['default_format'] : $feed->default_format;
         if ($reformat && $target === null) {
@@ -83,6 +87,7 @@ final class UpdateFeedTool extends AdminTool
                 'genre' => $result['feed']->default_genre,
                 'outside_media_region' => (bool) $result['feed']->outside_media_region,
                 'role' => $result['feed']->role->value,
+                'max_size_mb' => $result['feed']->max_size_mb,
                 'already_collected_matching_excluded_paths' => $result['matching'],
             ],
         );
@@ -101,6 +106,7 @@ final class UpdateFeedTool extends AdminTool
             'genre' => $schema->string()->enum(['none', ...array_keys(Feed::GENRES)])->description('Genre que déclare un flux de rubrique (« enquete » pour le flux « Enquêtes » du média) ; none : aucun. Vaut pour les articles qui arrivent ou réapparaissent ensuite dans ce flux.'),
             'outside_media_region' => $schema->boolean()->description('Rubrique « Ailleurs » d’un média local : ses articles ne reçoivent pas la région du média. Vaut pour les articles qui arrivent ou réapparaissent ensuite dans ce flux.'),
             'role' => $schema->string()->enum(['letters', 'listen'])->description('letters : ses articles sont collectés pour les lettres. listen : podcast qui double le site, montré sur la fiche, sans article créé. Les articles déjà collectés par ce flux restent.'),
+            'max_size_mb' => $schema->integer()->min(0)->max(Feed::MAX_SIZE_MB_CEILING)->description('Taille maximale accordée à ce flux, en Mo, quand il dépasse la limite commune (10 Mo) ; 0 : la limite commune.'),
             'apply' => $schema->boolean()->default(false),
         ];
     }

@@ -17,7 +17,7 @@ use Laravel\Mcp\Server\Attributes\Description;
 use Laravel\Mcp\Server\Attributes\Name;
 
 #[Name('add-feed')]
-#[Description('Ajoute un flux à un média : un flux de podcast, de vidéo, ou le flux principal s’il n’en a pas. excluded_paths : débuts de chemin d’adresse à ne pas collecter (par exemple ["/en/"]). genre : « enquete » pour un flux de rubrique « Enquêtes », dont les articles seront reconnus comme enquêtes, même déjà connus par le flux principal. outside_media_region=true pour une rubrique « Ailleurs » d’un média local (articles sur d’autres régions) : ses articles ne reçoivent pas la région du média, même déjà connus par le flux principal. role=listen pour un flux de podcast qui double le site (épisodes dont la page est déjà un article du média) : montré sur la fiche publique pour l’écoute, il ne crée aucun article (rien en double dans les lettres) et donne aux articles connus leur fichier son et le format podcast. Testez-le d’abord avec test-feed. Sans apply=true, essai seulement.')]
+#[Description('Ajoute un flux à un média : un flux de podcast, de vidéo, ou le flux principal s’il n’en a pas. excluded_paths : débuts de chemin d’adresse à ne pas collecter (par exemple ["/en/"]). genre : « enquete » pour un flux de rubrique « Enquêtes », dont les articles seront reconnus comme enquêtes, même déjà connus par le flux principal. outside_media_region=true pour une rubrique « Ailleurs » d’un média local (articles sur d’autres régions) : ses articles ne reçoivent pas la région du média, même déjà connus par le flux principal. role=listen pour un flux de podcast qui double le site (épisodes dont la page est déjà un article du média) : montré sur la fiche publique pour l’écoute, il ne crée aucun article (rien en double dans les lettres) et donne aux articles connus leur fichier son et le format podcast. max_size_mb : taille maximale accordée à un flux trop lourd pour la limite commune de 10 Mo (20 au plus ; le podcast complet d’un média, par exemple). Testez-le d’abord avec test-feed. Sans apply=true, essai seulement.')]
 final class AddFeedTool extends AdminTool
 {
     public function handle(Request $request, FeedEditor $editor): Response
@@ -31,6 +31,7 @@ final class AddFeedTool extends AdminTool
             'genre' => ['nullable', 'in:'.implode(',', array_keys(Feed::GENRES))],
             'outside_media_region' => ['nullable', 'boolean'],
             'role' => ['nullable', 'in:letters,listen'],
+            'max_size_mb' => ['nullable', 'integer', 'min:1', 'max:'.Feed::MAX_SIZE_MB_CEILING],
         ]);
         $media = $this->findMedia($request);
         if ($media === null) {
@@ -39,8 +40,8 @@ final class AddFeedTool extends AdminTool
 
         return $this->write(
             $request,
-            fn (): Feed => $editor->add($media, $data['url'], ContentFormat::tryFrom((string) ($data['format'] ?? '')), excludedPaths: array_values($data['excluded_paths'] ?? []), genre: $data['genre'] ?? null, outsideMediaRegion: (bool) ($data['outside_media_region'] ?? false), role: FeedRole::tryFrom((string) ($data['role'] ?? '')) ?? FeedRole::Letters),
-            fn (Feed $f): array => ['feed_id' => $f->id, 'media_status_after' => $media->follow_status?->value, 'excluded_paths' => $f->excluded_paths ?? [], 'genre' => $f->default_genre, 'outside_media_region' => (bool) $f->outside_media_region, 'role' => $f->role->value],
+            fn (): Feed => $editor->add($media, $data['url'], ContentFormat::tryFrom((string) ($data['format'] ?? '')), excludedPaths: array_values($data['excluded_paths'] ?? []), genre: $data['genre'] ?? null, outsideMediaRegion: (bool) ($data['outside_media_region'] ?? false), role: FeedRole::tryFrom((string) ($data['role'] ?? '')) ?? FeedRole::Letters, maxSizeMb: isset($data['max_size_mb']) ? (int) $data['max_size_mb'] : null),
+            fn (Feed $f): array => ['feed_id' => $f->id, 'media_status_after' => $media->follow_status?->value, 'excluded_paths' => $f->excluded_paths ?? [], 'genre' => $f->default_genre, 'outside_media_region' => (bool) $f->outside_media_region, 'role' => $f->role->value, 'max_size_mb' => $f->max_size_mb],
         );
     }
 
@@ -55,6 +56,7 @@ final class AddFeedTool extends AdminTool
             'genre' => $schema->string()->enum(array_keys(Feed::GENRES))->description('Genre que déclare un flux de rubrique (« enquete » pour le flux « Enquêtes » du média) : ses articles, nouveaux ou déjà connus par le flux principal, sont reconnus comme enquêtes.'),
             'outside_media_region' => $schema->boolean()->description('Rubrique « Ailleurs » d’un média local : ses articles, nouveaux ou déjà connus par le flux principal, ne reçoivent pas la région du média (seulement les régions qu’ils citent).')->default(false),
             'role' => $schema->string()->enum(['letters', 'listen'])->description('letters (défaut) : ses articles sont collectés pour les lettres. listen : podcast qui double le site, montré sur la fiche, sans article créé ; ses épisodes donnent leur fichier son aux articles connus de même adresse.')->default('letters'),
+            'max_size_mb' => $schema->integer()->min(1)->max(Feed::MAX_SIZE_MB_CEILING)->description('Taille maximale accordée à ce flux, en Mo, quand il dépasse la limite commune (10 Mo) ; vide : la limite commune.'),
             'apply' => $schema->boolean()->default(false),
         ];
     }

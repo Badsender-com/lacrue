@@ -92,6 +92,14 @@ it('refuse un corps trop volumineux', function (): void {
     expect($result->status)->toBe(FetchStatus::Error)->and($result->error)->toContain('trop volumineux');
 });
 
+it('accorde à un flux la taille maximale qu’on lui a donnée', function (): void {
+    Http::fake([FEED_URL => Http::response(str_repeat('a', 2048))]);
+    $fetcher = new FeedFetcher(app(Factory::class), 'LaCrue/test', maxBytes: 1024);
+
+    expect($fetcher->fetch(FEED_URL, maxBytes: 4096)->status)->toBe(FetchStatus::Ok)
+        ->and($fetcher->fetch(FEED_URL, maxBytes: 1000)->error)->toContain('trop volumineux');
+});
+
 it('transmet tel quel le corps d’une page HTML, que FeedParser refusera', function (): void {
     Http::fake([FEED_URL => Http::response(feedFixture('page-html.html'), 200, ['Content-Type' => 'text/html; charset=utf-8'])]);
 

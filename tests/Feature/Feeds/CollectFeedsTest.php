@@ -440,3 +440,21 @@ it('lit un flux tout juste ajouté, sans le recharger depuis la base', function 
 
     expect(app(FeedCollector::class)->collect($feed, force: true)->status)->toBe(FetchStatus::Ok);
 });
+
+it('lit un flux plus lourd que la limite commune quand on lui a accordé une taille maximale', function (): void {
+    config(['lacrue.fetch.max_bytes' => 1024]);
+    $main = makeFeed();
+    $editor = app(FeedEditor::class);
+    $feed = $editor->add($main->media, 'https://podcast.courrier-vallees.example/integrale.xml', role: FeedRole::Listen);
+    $items = str_repeat('<item><title>La matinale</title><link>https://courrier-vallees.example/emissions/matinale-1</link><guid>e1</guid><description>'.str_repeat('Un long résumé. ', 20).'</description></item>', 3);
+    Http::fake(['https://podcast.courrier-vallees.example/*' => Http::response('<?xml version="1.0"?><rss version="2.0"><channel><title>Courrier</title>'.$items.'</channel></rss>')]);
+
+    expect(app(FeedCollector::class)->collect($feed, force: true)->status)->toBe(FetchStatus::Error);
+
+    $editor->update($feed, ['max_size_mb' => 1]);
+    expect(app(FeedCollector::class)->collect($feed->refresh(), force: true)->status)->toBe(FetchStatus::Ok)
+        ->and(fn () => $editor->update($feed, ['max_size_mb' => Feed::MAX_SIZE_MB_CEILING + 1]))->toThrow(ValidationException::class);
+
+    $editor->update($feed, ['max_size_mb' => 0]);
+    expect($feed->refresh()->max_size_mb)->toBeNull();
+});

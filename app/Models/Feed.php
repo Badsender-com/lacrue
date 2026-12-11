@@ -39,10 +39,22 @@ class Feed extends Model
     /** Genres qu'un flux de rubrique peut déclarer (ADR 029), avec leur libellé. */
     public const GENRES = ['enquete' => 'Enquêtes et reportages'];
 
+    /**
+     * Taille maximale qu'on peut accorder à un flux, en Mo (ADR 034) : un flux de 15 Mo occupe déjà
+     * environ 125 Mo de mémoire à la lecture, pour 161 Mo disponibles sur l'instance.
+     */
+    public const MAX_SIZE_MB_CEILING = 20;
+
     protected $guarded = ['id'];
 
     /** @var array<string, mixed> */
     protected $attributes = ['role' => 'letters', 'slower_reads' => 0];
+
+    /** Limite de taille de ce flux en octets, ou null pour la limite commune (lacrue.fetch.max_bytes). */
+    public function maxBytes(): ?int
+    {
+        return $this->max_size_mb === null ? null : $this->max_size_mb * 1024 * 1024;
+    }
 
     /**
      * @return array<string, string>
@@ -54,6 +66,7 @@ class Feed extends Model
             'audit_status' => AuditStatus::class,
             'is_active' => 'boolean',
             'outside_media_region' => 'boolean',
+            'max_size_mb' => 'integer',
             'role' => FeedRole::class,
             'interval_minutes' => 'integer',
             'fetch_pace' => FetchPace::class,

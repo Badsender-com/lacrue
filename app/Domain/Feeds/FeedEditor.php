@@ -37,10 +37,12 @@ final class FeedEditor
      * @param  ?string  $genre  genre déclaré par un flux de rubrique (Feed::GENRES, ADR 029)
      * @param  bool  $outsideMediaRegion  rubrique « Ailleurs » : pas de région du média pour ses articles (ADR 032)
      * @param  FeedRole  $role  lettres, ou écoute seulement (podcast qui double le site, ADR 033)
+     * @param  ?int  $maxSizeMb  taille maximale accordée à ce flux, en Mo (ADR 034) ; null : la limite commune
      */
-    public function add(Media $media, string $url, ?ContentFormat $format = null, bool $active = true, string|array|null $excludedPaths = null, ?string $genre = null, bool $outsideMediaRegion = false, FeedRole $role = FeedRole::Letters): Feed
+    public function add(Media $media, string $url, ?ContentFormat $format = null, bool $active = true, string|array|null $excludedPaths = null, ?string $genre = null, bool $outsideMediaRegion = false, FeedRole $role = FeedRole::Letters, ?int $maxSizeMb = null): Feed
     {
         $url = $this->checkUrl($url);
+        $maxSizeMb = self::maxSizeMb($maxSizeMb);
         $genre = self::genre($genre);
         $excluded = self::excludedPaths($excludedPaths);
         if ($media->feeds()->where('url', $url)->exists()) {
@@ -55,6 +57,7 @@ final class FeedEditor
             'default_genre' => $genre,
             'outside_media_region' => $outsideMediaRegion,
             'role' => $role,
+            'max_size_mb' => $maxSizeMb,
             'interval_minutes' => FetchPolicy::fromConfig()->initialMinutes, // la collecte l'ajuste ensuite au rythme du flux (T40)
         ]);
         $this->journal->record('feed.create', 'feed', $feed->id, "{$media->name} · {$url}", [], self::snapshot($feed));
@@ -63,7 +66,7 @@ final class FeedEditor
         return $feed;
     }
 
-    /** @param  array{url?: string, default_format?: ?ContentFormat, is_active?: bool, excluded_paths?: string|list<string>|null, default_genre?: ?string, outside_media_region?: bool, role?: FeedRole}  $changes */
+    /** @param  array{url?: string, default_format?: ?ContentFormat, is_active?: bool, excluded_paths?: string|list<string>|null, default_genre?: ?string, outside_media_region?: bool, role?: FeedRole, max_size_mb?: ?int}  $changes */
     public function update(Feed $feed, array $changes): Feed
     {
         $before = self::snapshot($feed);
@@ -94,6 +97,9 @@ final class FeedEditor
         }
         if (array_key_exists('outside_media_region', $changes)) {
             $feed->outside_media_region = $changes['outside_media_region'];
+        }
+        if (array_key_exists('max_size_mb', $changes)) {
+            $feed->max_size_mb = self::maxSizeMb($changes['max_size_mb']);
         }
         if (array_key_exists('excluded_paths', $changes)) {
             $feed->excluded_paths = self::excludedPaths($changes['excluded_paths'])->toStored();
@@ -159,7 +165,7 @@ final class FeedEditor
     /** @return array<string, mixed> */
     public static function snapshot(Feed $feed): array
     {
-        return ['url' => $feed->url, 'default_format' => $feed->default_format?->value, 'is_active' => (bool) $feed->is_active, 'excluded_paths' => $feed->excluded_paths ?? [], 'default_genre' => $feed->default_genre, 'outside_media_region' => (bool) $feed->outside_media_region, 'role' => $feed->role->value];
+        return ['url' => $feed->url, 'default_format' => $feed->default_format?->value, 'is_active' => (bool) $feed->is_active, 'excluded_paths' => $feed->excluded_paths ?? [], 'default_genre' => $feed->default_genre, 'outside_media_region' => (bool) $feed->outside_media_region, 'role' => $feed->role->value, 'max_size_mb' => $feed->max_size_mb];
     }
 
     /** Genre d'un flux de rubrique : une clé de Feed::GENRES, ou null (« aucun », chaîne vide). */
@@ -174,6 +180,22 @@ final class FeedEditor
         }
 
         return $genre;
+    }
+
+    /**
+     * Taille maximale accordée à un flux, en Mo (ADR 034) : null ou 0 pour la limite commune,
+     * sinon entre 1 et Feed::MAX_SIZE_MB_CEILING.
+     */
+    public static function maxSizeMb(?int $megabytes): ?int
+    {
+        if ($megabytes === null || $megabytes === 0) {
+            return null;
+        }
+        if ($megabytes < 1 || $megabytes > Feed::MAX_SIZE_MB_CEILING) {
+            throw ValidationException::withMessages(['max_size_mb' => 'Taille maximale : entre 1 et '.Feed::MAX_SIZE_MB_CEILING.' Mo, ou vide pour la limite commune.']);
+        }
+
+        return $megabytes;
     }
 
     private function checkUrl(string $url): string

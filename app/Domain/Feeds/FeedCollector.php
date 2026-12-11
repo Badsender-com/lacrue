@@ -56,8 +56,8 @@ final class FeedCollector
     {
         $now = CarbonImmutable::now();
         $fetch = $force
-            ? $this->fetcher->fetch($feed->url)
-            : $this->fetcher->fetch($feed->url, $feed->etag, $feed->last_modified);
+            ? $this->fetcher->fetch($feed->url, maxBytes: $feed->maxBytes())
+            : $this->fetcher->fetch($feed->url, $feed->etag, $feed->last_modified, $feed->maxBytes());
 
         if ($fetch->status === FetchStatus::Error) {
             return $this->failed($feed, $now, $fetch->httpStatus, $fetch->durationMs, (string) $fetch->error, $fetch->retryAfterSeconds);

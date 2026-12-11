@@ -35,7 +35,8 @@ final class FeedFetcher
         private readonly ?OutboundUrlGuard $guard = null,
     ) {}
 
-    public function fetch(string $url, ?string $etag = null, ?string $lastModified = null): FetchResult
+    /** @param  ?int  $maxBytes  taille maximale accordée à ce flux (ADR 034) ; null : la limite commune */
+    public function fetch(string $url, ?string $etag = null, ?string $lastModified = null, ?int $maxBytes = null): FetchResult
     {
         $headers = ['Accept' => self::ACCEPT];
         if ($etag !== null && $etag !== '') {
@@ -89,7 +90,7 @@ final class FeedFetcher
 
             $location = $response->header('Location');
             if (! $response->redirect() || $location === '') {
-                return $this->toResult($response, $started);
+                return $this->toResult($response, $started, $maxBytes ?? $this->maxBytes);
             }
             if ($hop >= $this->maxRedirects) {
                 return $this->error($response->status(), $started, 'Trop de redirections');
@@ -98,7 +99,7 @@ final class FeedFetcher
         }
     }
 
-    private function toResult(Response $response, int $started): FetchResult
+    private function toResult(Response $response, int $started, int $maxBytes): FetchResult
     {
         $status = $response->status();
 
@@ -112,7 +113,7 @@ final class FeedFetcher
         }
 
         $body = $response->body();
-        if (strlen($body) > $this->maxBytes) {
+        if (strlen($body) > $maxBytes) {
             return $this->error($status, $started, 'Flux trop volumineux ('.strlen($body).' octets)');
         }
 
