@@ -122,6 +122,11 @@ return [
                 'advice' => 'Réglez votre flux pour qu’il liste au moins vos 20 à 30 derniers articles.',
                 'advice_wordpress' => 'Réglez votre flux pour qu’il liste au moins vos 20 à 30 derniers articles (WordPress : Réglages, Lecture).',
             ],
+            'busy_day' => [
+                'text' => 'Votre flux contient :items articles, mais vous en publiez jusqu’à :busiest dans la même journée : quand ils sont mis en ligne d’un coup, ou avec une date antérieure, les premiers sortent du flux avant que nous les lisions.',
+                'advice' => 'Réglez votre flux pour qu’il liste au moins vos 20 à 30 derniers articles.',
+                'advice_wordpress' => 'Réglez votre flux pour qu’il liste au moins vos 20 à 30 derniers articles (WordPress : Réglages, Lecture, « Les flux de syndication affichent les plus récents »). En attendant, nous lisons aussi les pages suivantes de votre flux.',
+            ],
             'none' => [
                 'text' => 'Votre flux ne contient aucun article.',
                 'advice' => 'Vérifiez dans votre outil de publication que le flux liste bien vos derniers articles.',

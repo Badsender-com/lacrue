@@ -141,6 +141,12 @@ it('signale un flux qui perd des articles même lu au plus près', function (): 
         ->and(outcome(['losingItems' => true, 'observation' => observation(['items' => 4])], 'depth'))->toBe([DiagnosticLevel::Improve, 'few']);
 });
 
+it('signale un flux plus court que la journée la plus chargée du média', function (): void {
+    expect(outcome(['busiestDay' => 13, 'busyDays' => 2], 'depth'))->toBe([DiagnosticLevel::Improve, 'busy_day'])
+        ->and(outcome(['busiestDay' => 13, 'busyDays' => 1], 'depth'))->toBe([DiagnosticLevel::Good, 'ok'])
+        ->and(outcome(['busiestDay' => 10, 'busyDays' => 0], 'depth'))->toBe([DiagnosticLevel::Good, 'ok']);
+});
+
 it('juge le marquage des articles payants selon le statut du média', function (?PaywallStatus $status, array $obs, DiagnosticLevel $level, string $case): void {
     expect(outcome(['mediaPaywall' => $status, 'observation' => observation($obs)], 'paywall'))->toBe([$level, $case]);
 })->with([

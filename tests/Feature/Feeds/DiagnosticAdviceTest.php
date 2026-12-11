@@ -13,6 +13,7 @@ it('ne cite WordPress que pour un site WordPress', function (?string $cms, bool 
         ->and(str_contains($advice, 'WordPress'))->toBe($wordpress);
 })->with([
     'WordPress' => ['wordpress', true],
+    'WordPress écrit comme en base' => ['WordPress', true],
     'SPIP' => ['spip', false],
     'inconnu' => [null, false],
 ]);

@@ -48,5 +48,9 @@ final readonly class DiagnosticInput
         public ?string $cms = null,
         /** Le flux perd des articles : tous ceux lus étaient nouveaux, même à la lecture la plus rapprochée. */
         public bool $losingItems = false,
+        /** Le plus d'articles de ce flux publiés le même jour ces 30 derniers jours (ADR 036). */
+        public int $busiestDay = 0,
+        /** Jours des 30 derniers où le flux a publié plus d'articles qu'il n'en montre (ADR 036). */
+        public int $busyDays = 0,
     ) {}
 }

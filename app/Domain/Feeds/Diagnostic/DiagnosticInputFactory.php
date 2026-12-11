@@ -57,7 +57,20 @@ final class DiagnosticInputFactory
             cms: $feed?->cms,
             losingItems: $feed !== null && $feed->fetch_pace === FetchPace::Loss
                 && (int) $feed->interval_minutes <= (int) config('lacrue.fetch.interval.min_minutes'),
+            busiestDay: max([0, ...$perDay = $feed === null ? [] : $this->perDay($feed, $now)]),
+            busyDays: count(array_filter($perDay, static fn (int $n): bool => $n > (int) ($feed?->observation['items'] ?? PHP_INT_MAX))),
         );
+    }
+
+    /**
+     * Articles du flux publiés chaque jour (UTC) ces 30 derniers jours (ADR 036).
+     *
+     * @return list<int>
+     */
+    private function perDay(Feed $feed, CarbonImmutable $now): array
+    {
+        return DB::table('articles')->where('feed_id', $feed->id)->where('published_at', '>=', $now->subDays(30))
+            ->selectRaw('count(*) as n')->groupByRaw('date(published_at)')->pluck('n')->map(static fn ($n): int => (int) $n)->values()->all();
     }
 
     /**

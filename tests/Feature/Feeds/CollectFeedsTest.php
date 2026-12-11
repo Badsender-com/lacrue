@@ -501,3 +501,39 @@ it('repère un flux dont les éléments renvoient vers une plateforme', function
     expect($channel->fresh()->platform_links)->toBeTrue()
         ->and(Article::where('feed_id', $channel->id)->count())->toBe(2);
 });
+
+describe('Pages suivantes d’un flux WordPress court (ADR 036)', function (): void {
+    $item = fn (string $guid, string $date): string => "<item><title>Article {$guid}</title><link>https://courrier-vallees.example/{$guid}/</link><guid>{$guid}</guid><pubDate>{$date}</pubDate><description>Un résumé.</description></item>";
+    $rss = fn (string $items): string => '<?xml version="1.0"?><rss version="2.0"><channel><title>Courrier</title><link>https://courrier-vallees.example/</link>'.$items.'</channel></rss>';
+
+    it('lit la page suivante quand la première ne couvre que quelques heures, et y trouve l’article daté plus tôt', function () use ($item, $rss): void {
+        $feed = makeFeed(attributes: ['cms' => 'WordPress']);
+        Http::fakeSequence(WP_URL)
+            ->push($rss($item('a1', 'Sat, 21 Nov 2026 05:00:00 +0000')))
+            ->push($rss($item('a3', 'Sat, 21 Nov 2026 09:00:00 +0000').$item('a1', 'Sat, 21 Nov 2026 05:00:00 +0000')));
+        Http::fake([WP_URL.'?paged=2' => Http::response($rss($item('a2', 'Sat, 21 Nov 2026 04:26:00 +0000').$item('a0', 'Fri, 20 Nov 2026 05:00:00 +0000'))),
+            WP_URL.'?paged=3' => Http::response($rss($item('z9', 'Thu, 12 Nov 2026 05:00:00 +0000')))]);
+
+        app(FeedCollector::class)->collect($feed);
+        $result = app(FeedCollector::class)->collect($feed->refresh(), force: true);
+
+        expect($result->newCount)->toBe(4)
+            ->and(Article::where('feed_id', $feed->id)->pluck('guid')->sort()->values()->all())->toBe(['a0', 'a1', 'a2', 'a3', 'z9']);
+    });
+
+    it('ne lit pas plus loin quand la première page remonte à plus de deux jours, ou hors WordPress', function (?string $cms, string $date) use ($item, $rss): void {
+        $feed = makeFeed(attributes: ['cms' => $cms]);
+        Http::fakeSequence(WP_URL)
+            ->push($rss($item('a1', $date)))
+            ->push($rss($item('a3', 'Sat, 21 Nov 2026 09:00:00 +0000').$item('a1', $date)));
+        Http::fake([WP_URL.'?paged=2' => Http::response($rss($item('a2', 'Sat, 21 Nov 2026 04:26:00 +0000')))]);
+
+        app(FeedCollector::class)->collect($feed);
+        app(FeedCollector::class)->collect($feed->refresh(), force: true);
+
+        expect(Article::where('guid', 'a2')->exists())->toBeFalse();
+    })->with([
+        'flux long' => ['WordPress', 'Mon, 16 Nov 2026 05:00:00 +0000'],
+        'SPIP' => ['SPIP', 'Sat, 21 Nov 2026 05:00:00 +0000'],
+    ]);
+});

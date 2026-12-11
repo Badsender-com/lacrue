@@ -35,7 +35,8 @@ final class DiagnosticPresenter
     /** Conseil propre à l'outil de publication du média (« advice_wordpress ») quand il existe. */
     private function adviceKey(string $base, mixed $cms): string
     {
-        $specific = is_string($cms) && preg_match('/^[a-z]+$/', $cms) === 1 ? "{$base}.advice_{$cms}" : null;
+        $cms = is_string($cms) ? strtolower($cms) : null; // « WordPress » en base
+        $specific = $cms !== null && preg_match('/^[a-z]+$/', $cms) === 1 ? "{$base}.advice_{$cms}" : null;
 
         return $specific !== null && __($specific) !== $specific ? $specific : "{$base}.advice";
     }

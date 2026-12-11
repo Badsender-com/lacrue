@@ -9,6 +9,7 @@ use App\Domain\Classification\Dictionary;
 use App\Domain\Classification\RegionDirectory;
 use App\Domain\Feeds\ArticleLanguage;
 use App\Domain\Feeds\ArticleNormalizer;
+use App\Domain\Feeds\FeedCollector;
 use App\Domain\Feeds\FetchPolicy;
 use App\Domain\Reports\MediaReports;
 use App\Domain\Subscriptions\ReconfirmationCalendar;
@@ -59,6 +60,8 @@ final class RuleFacts
             'fetchSteps' => array_map(FetchPolicy::label(...), $fetch->steps),
             'fetchHistoryDays' => $fetch->historyDays,
             'fetchSlowerAfterReads' => $fetch->slowerAfterReads,
+            'olderPages' => FeedCollector::OLDER_PAGES,
+            'shortFeedHours' => FeedCollector::SHORT_FEED_HOURS,
             'fetchErrorMax' => FetchPolicy::label($fetch->errorMaxMinutes),
             'fetchRetryAfterMax' => FetchPolicy::label($fetch->retryAfterMaxMinutes),
             'errorThreshold' => (int) config('lacrue.fetch.error_threshold'),

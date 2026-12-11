@@ -37,6 +37,12 @@ final class FeedCollector
     /** Au plus ce nombre d'articles récents pour mesurer le rythme d'un flux. */
     private const HISTORY_LIMIT = 5000;
 
+    /** Pages suivantes lues au plus, après la première (ADR 036). */
+    public const OLDER_PAGES = 3;
+
+    /** Une première page qui couvre moins de ces heures fait lire la suivante (ADR 036). */
+    public const SHORT_FEED_HOURS = 48;
+
     public function __construct(
         private readonly FeedFetcher $fetcher,
         private readonly FeedParser $parser,
@@ -92,6 +98,8 @@ final class FeedCollector
             $hadArticles = $feed->articles()->exists();
             [$newCount, $knownCount, $enrichedCount] = $this->store($feed, $articles, $now, firstRead: ! $hadArticles);
         }
+        // Pages suivantes d'un flux WordPress trop court (ADR 036) : hors relève, qui ne juge que la première page.
+        $olderNew = $hadArticles && ! $feed->outside_letters && $newCount > 0 ? $this->olderPages($feed, $articles, $now) : 0;
 
         // Relève adaptative (T40) : rythme des articles récents du flux (ceux de cette lecture compris),
         // et perte possible quand aucun article lu n'était déjà connu.
@@ -111,9 +119,56 @@ final class FeedCollector
             'platform_links' => $this->linksToPlatform($feed, $articles),
         ]);
         $this->succeeded($feed, $now, $fetch, $decision, $this->lastPublished($articles, $now));
-        $this->log($feed, $now, $fetch->httpStatus, $fetch->durationMs, count($articles), $newCount, null);
+        $this->log($feed, $now, $fetch->httpStatus, $fetch->durationMs, count($articles), $newCount + $olderNew, null);
 
-        return new CollectResult(FetchStatus::Ok, count($articles), $newCount, $decision->minutes, pace: $decision->pace, enrichedCount: $enrichedCount);
+        return new CollectResult(FetchStatus::Ok, count($articles), $newCount + $olderNew, $decision->minutes, pace: $decision->pace, enrichedCount: $enrichedCount);
+    }
+
+    /**
+     * Pages suivantes d'un flux WordPress (« ?paged=2 ») quand sa première page couvre moins de
+     * SHORT_FEED_HOURS heures (ADR 036) : un média qui publie beaucoup en peu de temps, ou qui met
+     * en ligne des articles datés plus tôt, en sort du flux avant notre lecture. Au plus OLDER_PAGES
+     * pages, tant que la page lue reste dans la fenêtre ; arrêt à la première erreur ou page répétée.
+     *
+     * @param  list<NormalizedArticle>  $page  articles de la première page
+     * @return int articles nouveaux trouvés dans les pages suivantes
+     */
+    private function olderPages(Feed $feed, array $page, CarbonImmutable $now): int
+    {
+        if (strcasecmp((string) $feed->cms, 'wordpress') !== 0) {
+            return 0;
+        }
+
+        $added = 0;
+        for ($n = 2; $n <= 1 + self::OLDER_PAGES; $n++) {
+            $dates = array_filter(array_map(static fn (NormalizedArticle $a): ?int => $a->publishedAt?->getTimestamp(), $page));
+            if ($dates === [] || min($dates) < $now->subHours(self::SHORT_FEED_HOURS)->getTimestamp()) {
+                break;
+            }
+            $fetch = $this->fetcher->fetch(self::pageUrl($feed->url, $n), maxBytes: $feed->maxBytes());
+            if ($fetch->status !== FetchStatus::Ok) {
+                break;
+            }
+            try {
+                $next = $this->normalizeAll($this->parser->parse((string) $fetch->body), $feed);
+            } catch (InvalidFeedException) {
+                break;
+            }
+            $guids = static fn (array $articles): array => array_map(static fn (NormalizedArticle $a): string => $a->guid, $articles);
+            if ($next === [] || $guids($next) === $guids($page)) {
+                break; // le site ignore la pagination, ou il n'y a plus rien
+            }
+            $added += $this->store($feed, $next, $now)[0];
+            $page = $next;
+        }
+
+        return $added;
+    }
+
+    /** Adresse de la page $n d'un flux WordPress. */
+    private static function pageUrl(string $url, int $n): string
+    {
+        return $url.(str_contains($url, '?') ? '&' : '?').'paged='.$n;
     }
 
     /**

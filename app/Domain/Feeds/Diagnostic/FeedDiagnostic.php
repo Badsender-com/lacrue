@@ -29,6 +29,9 @@ final class FeedDiagnostic
      */
     public const EMPTY_EXCERPT_SHARE = 20;
 
+    /** Jours sur 30 où le média publie plus que son flux n'en montre, avant de le lui signaler (ADR 036). */
+    public const BUSY_DAYS = 2;
+
     public const PLATFORM_KEYS = ['depth', 'excerpt', 'categories', 'dates', 'guid', 'tracking', 'conditional'];
 
     public function diagnose(DiagnosticInput $in): Diagnostic
@@ -194,6 +197,9 @@ final class FeedDiagnostic
             $obs->items <= self::FEW_ITEMS => new Criterion('depth', DiagnosticLevel::Improve, 'few', $params),
             // Tous les articles lus étaient nouveaux, même à la lecture la plus rapprochée : le flux est trop court pour le rythme du média.
             $in->losingItems => new Criterion('depth', DiagnosticLevel::Improve, 'losing', $params),
+            // Plus d'articles publiés en un jour que le flux n'en montre : ceux mis en ligne avec une date
+            // plus ancienne, ou d'un coup, en sortent avant notre lecture (ADR 036).
+            $in->busyDays >= self::BUSY_DAYS && $in->busiestDay > $obs->items => new Criterion('depth', DiagnosticLevel::Improve, 'busy_day', $params + ['busiest' => $in->busiestDay]),
             default => new Criterion('depth', DiagnosticLevel::Good, 'ok', $params),
         };
     }
