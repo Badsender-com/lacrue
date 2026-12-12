@@ -95,6 +95,9 @@ final class MediaEditor
     {
         $changes = array_intersect_key($changes, array_flip(self::FIELDS));
         $valid = Validator::make($changes, $this->rules(), $this->messages())->validate();
+        if (isset($valid['website_url']) && Media::where('website_url', trim((string) $valid['website_url']))->whereKeyNot($media->id)->exists()) {
+            throw ValidationException::withMessages(['website_url' => 'Un média a déjà ce site.']);
+        }
 
         $before = $this->snapshot($media);
         foreach ($valid as $field => $value) {
@@ -140,6 +143,18 @@ final class MediaEditor
      */
     public function settings(Media $media, ?array $themes = null, PaywallStatus|string|null $paywall = '', ?string $region = ''): array
     {
+        // Mêmes règles que create(), pour l'administration comme pour le serveur MCP.
+        Validator::make([
+            'themes' => $themes ?? [],
+            'paywall_status' => $paywall instanceof PaywallStatus || $paywall === '' ? null : $paywall,
+            'region' => $region === '' ? null : $region,
+        ], [
+            'themes' => ['array', 'max:'.MediaSettings::MAX_THEMES],
+            'themes.*' => ['string', 'distinct', Rule::in(array_keys($this->dictionary->themeLabels()))],
+            'paywall_status' => ['nullable', Rule::enum(PaywallStatus::class)],
+            'region' => ['nullable', Rule::in(array_keys((array) config('lacrue.regions')))],
+        ], $this->messages())->validate();
+
         $media->load(['themes' => fn ($q) => $q->orderBy('rank')]);
 
         return $this->settings->apply([$media->id => [
@@ -251,6 +266,11 @@ final class MediaEditor
             'website_url.url' => 'Le site doit être une adresse http:// ou https://.',
             'country.in' => 'Pays inconnu : utilisez un code de config/lacrue.php (FR, BE, CH…).',
             'themes.*.in' => 'Ce thème n’existe pas dans le dictionnaire.',
+            'themes.*.distinct' => 'Un média ne peut pas avoir deux fois le même thème.',
+            'themes.max' => 'Deux thèmes par défaut au plus.',
+            'paywall_status.enum' => 'Statut payant : gratuit, mixte ou payant, ou non renseigné.',
+            'name.required' => 'Le nom du média est obligatoire.',
+            'website_url.required' => 'L’adresse du site est obligatoire.',
             'region.in' => 'Cette région n’existe pas.',
         ];
     }

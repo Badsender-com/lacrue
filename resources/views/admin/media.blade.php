@@ -68,7 +68,7 @@
                     @php($suggestion = $suggestions[$item->id] ?? null)
                     <li @class(['row', 'missing' => $item->themes_count === 0]) data-row>
                         <div>
-                            <div class="name"><a href="{{ $item->website_url }}">{{ $item->name }}</a></div>
+                            <div class="name"><a href="{{ $item->website_url }}">{{ $item->name }}</a> <a href="{{ route('admin.media.edit', $item) }}" class="muted" style="font: 400 .85rem/1 var(--texte)">modifier la fiche</a></div>
                             <div class="meta">
                                 {{ $item->country ?? '—' }}{{ $item->network ? ' · '.$item->network : '' }} · {{ $item->articles_count }} articles
                                 @if ($item->active_feeds_count === 0) · <strong>flux inactif</strong>@endif

@@ -93,7 +93,7 @@
                 @php($reason = $reasons[$item->id] ?? null)
                 <li class="card" id="media-{{ $item->id }}">
                     <div>
-                        <h2><a href="{{ $item->website_url }}">{{ $item->name }}</a> <a href="{{ route('media.show', $item) }}" class="muted" style="font-size: .85rem">fiche publique</a></h2>
+                        <h2><a href="{{ $item->website_url }}">{{ $item->name }}</a> <a href="{{ route('media.show', $item) }}" class="muted" style="font-size: .85rem">fiche publique</a> <a href="{{ route('admin.media.edit', $item) }}" class="muted" style="font-size: .85rem">modifier la fiche</a></h2>
                         <span class="badge badge-{{ $item->follow_status?->value }}">{{ $item->follow_status?->label() ?? 'Non évalué' }}</span>
                         <span class="badge">Score {{ $scores[$item->id] ?? 0 }}/100</span>
                         @if ($item->independence_status && $item->independence_status !== App\Enums\IndependenceStatus::Ok)
