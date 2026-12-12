@@ -664,7 +664,8 @@
         "Béarn",
         "Périgord",
         "Plateau de Millevaches",
-        "Millevaches"
+        "Millevaches",
+        "Entre-deux-Mers"
       ]
     },
     {
@@ -871,7 +872,12 @@
         "Pointe-à-Pitre",
         "Les Abymes"
       ],
-      "alias": []
+      "alias": [
+        "Guadeloupéen",
+        "Guadeloupéenne",
+        "Guadeloupéens",
+        "Guadeloupéennes"
+      ]
     },
     {
       "slug": "martinique",
@@ -886,7 +892,11 @@
       "villes": [
         "Le Lamentin"
       ],
-      "alias": []
+      "alias": [
+        "Martiniquais",
+        "Martiniquaise",
+        "Martiniquaises"
+      ]
     },
     {
       "slug": "guyane",
@@ -902,7 +912,11 @@
         "Saint-Laurent-du-Maroni",
         "Kourou"
       ],
-      "alias": []
+      "alias": [
+        "Guyanais",
+        "Guyanaise",
+        "Guyanaises"
+      ]
     },
     {
       "slug": "la-reunion",
@@ -919,7 +933,10 @@
         "Le Tampon"
       ],
       "alias": [
-        "île de La Réunion"
+        "île de La Réunion",
+        "Réunionnais",
+        "Réunionnaise",
+        "Réunionnaises"
       ]
     },
     {
@@ -933,7 +950,11 @@
         }
       ],
       "villes": [],
-      "alias": []
+      "alias": [
+        "Mahorais",
+        "Mahoraise",
+        "Mahoraises"
+      ]
     }
   ],
   "pays": [

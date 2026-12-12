@@ -195,3 +195,14 @@ it('reconnaît les départements cités, par leur nom ou leur préfecture (ADR 0
     ['Le conflit au Nord-Kivu', []],
     ['Une réunion des tours de garde', []],
 ]);
+
+it('reconnaît les habitants des outre-mer et l’Entre-deux-Mers', function (string $text, array $expected): void {
+    expect($this->places->regions($text))->toBe($expected);
+})->with([
+    'Guyanais' => ['Affaire de cocaïne des Guyanais de Poitiers', ['nouvelle-aquitaine', 'guyane']],
+    'Martiniquaise' => ['Une artiste martiniquaise exposée', ['martinique']],
+    'Guadeloupéens' => ['Les Guadeloupéens privés d’eau', ['guadeloupe']],
+    'Réunionnaises' => ['Trois Réunionnaises au départ', ['la-reunion']],
+    'Mahorais' => ['Les Mahorais dans la rue', ['mayotte']],
+    'Entre-deux-Mers' => ['L’olive est-elle l’avenir de l’Entre-deux-Mers ?', ['nouvelle-aquitaine']],
+]);
