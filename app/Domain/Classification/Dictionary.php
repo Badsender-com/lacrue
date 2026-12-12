@@ -32,6 +32,7 @@ final class Dictionary
      * @param  list<string>  $sponsoredOpenings  mentions de contenu sponsorisé lues au début de l'extrait seulement
      *                                           (liste « sponsorise_debut_extrait », ADR 027)
      * @param  list<string>  $agencies  agences de presse (liste « agences », ADR 040)
+     * @param  list<string>  $elsewhereSections  rubriques de textes venus d'ailleurs (liste « rubriques_ailleurs », ADR 032)
      */
     public function __construct(
         private readonly array $themes,
@@ -45,6 +46,7 @@ final class Dictionary
         public readonly array $sponsoredMarkers = [],
         public readonly array $sponsoredOpenings = [],
         public readonly array $agencies = [],
+        public readonly array $elsewhereSections = [],
     ) {
         foreach ($noisePatterns as $pattern) {
             self::assertValidPattern($pattern, 'Motif de bruit invalide dans le dictionnaire');
@@ -73,7 +75,7 @@ final class Dictionary
             throw new InvalidArgumentException("Dictionnaire introuvable : {$path}");
         }
 
-        /** @var array{themes: list<array{slug: string, label: string, mots: list<string>, exclus?: list<string>}>, genres?: array<string, list<string>>, genres_exclusions?: array<string, list<string>>, bruit?: list<string>, bruit_motifs?: list<string>, payant?: list<string>, libre?: list<string>, sponsorise?: list<string>, sponsorise_debut_extrait?: list<string>, agences?: list<string>} $data */
+        /** @var array{themes: list<array{slug: string, label: string, mots: list<string>, exclus?: list<string>}>, genres?: array<string, list<string>>, genres_exclusions?: array<string, list<string>>, bruit?: list<string>, bruit_motifs?: list<string>, payant?: list<string>, libre?: list<string>, sponsorise?: list<string>, sponsorise_debut_extrait?: list<string>, agences?: list<string>, rubriques_ailleurs?: list<string>} $data */
         $data = json_decode($json, true, flags: JSON_THROW_ON_ERROR);
 
         $themes = $data['themes'];
@@ -91,7 +93,7 @@ final class Dictionary
             }
         }
 
-        return new self($themes, $data['genres'] ?? [], $data['bruit'] ?? [], $data['payant'] ?? [], $data['libre'] ?? [], noisePatterns: $data['bruit_motifs'] ?? [], genreExclusions: $data['genres_exclusions'] ?? [], sponsoredMarkers: $data['sponsorise'] ?? [], sponsoredOpenings: $data['sponsorise_debut_extrait'] ?? [], agencies: $data['agences'] ?? []);
+        return new self($themes, $data['genres'] ?? [], $data['bruit'] ?? [], $data['payant'] ?? [], $data['libre'] ?? [], noisePatterns: $data['bruit_motifs'] ?? [], genreExclusions: $data['genres_exclusions'] ?? [], sponsoredMarkers: $data['sponsorise'] ?? [], sponsoredOpenings: $data['sponsorise_debut_extrait'] ?? [], agencies: $data['agences'] ?? [], elsewhereSections: $data['rubriques_ailleurs'] ?? []);
     }
 
     /** Un motif invalide est une erreur du fichier : on s'arrête net plutôt que d'ignorer le motif. */

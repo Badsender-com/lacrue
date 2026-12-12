@@ -44,6 +44,9 @@ final class DictionaryMatcher
     /** @var array<string, true> noms d'agences normalisés (« agence france presse ») */
     private array $agencies = [];
 
+    /** @var array<string, true> rubriques « ailleurs » normalisées (« a lire ailleurs ») */
+    private array $elsewhereSections = [];
+
     /** @var array<string, true> marqueurs d'accès libre, normalisés, comparés à la catégorie entière */
     private array $freeMarkers = [];
 
@@ -73,6 +76,9 @@ final class DictionaryMatcher
         $this->paywallRoots = $this->split($dictionary->paywallMarkers);
         $this->sponsoredRoots = $this->split($dictionary->sponsoredMarkers);
         $this->sponsoredOpenings = $this->split($dictionary->sponsoredOpenings);
+        foreach ($this->split($dictionary->elsewhereSections) as $section) {
+            $this->elsewhereSections[implode(' ', $section)] = true;
+        }
         foreach ($this->split($dictionary->agencies) as $agency) {
             $this->agencies[implode(' ', $agency)] = true;
         }
@@ -193,6 +199,23 @@ final class DictionaryMatcher
         $words = $this->words($excerpt);
         foreach ($this->sponsoredOpenings as $root) {
             if (count($words) >= count($root) && $this->containsSequence(array_slice($words, 0, count($root)), $root)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * Une des catégories est-elle une rubrique de textes venus d'ailleurs (« À lire ailleurs »,
+     * « Infos globales », ADR 032) ? La valeur entière compte, pas un mot qu'elle contient.
+     *
+     * @param  list<string>  $categories
+     */
+    public function hasElsewhereSection(array $categories): bool
+    {
+        foreach ($categories as $category) {
+            if (isset($this->elsewhereSections[$this->normalizer->normalize($category)])) {
                 return true;
             }
         }

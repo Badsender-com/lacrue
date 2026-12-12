@@ -341,3 +341,14 @@ it('repère les dépêches d’agence par l’auteur ou la ligne de dépêche (A
     'AFP citée plus loin' => [null, 'Les salariés de l’Agence France Presse étaient en grève (AFP) lundi.', false],
     'sigle sans tiret' => [null, 'Une étude (AP-HP) - suite', false],
 ]);
+
+it('ne donne pas la région du média à un article de sa rubrique « ailleurs » (ADR 032)', function (array $categories, string $url, array $expected): void {
+    expect($this->classifier->classify(input(['mediaRegion' => 'grand-est', 'categories' => $categories, 'url' => $url]))->regions)->toBe($expected);
+})->with([
+    'À lire ailleurs' => [['À lire ailleurs', 'Répression'], 'https://m.example/article-1', []],
+    'Infos globales, en capitales' => [['INFOS GLOBALES'], 'https://m.example/article-2', []],
+    'rubrique dans l’adresse' => [[], 'https://m.example/infos-d-ailleurs/article-3', []],
+    'garde le lieu cité' => [['Ailleurs', 'Bure'], 'https://m.example/article-4', ['grand-est']],
+    'un mot dans la catégorie ne suffit pas' => [['Syndicalismes - Luttes des travailleurs'], 'https://m.example/article-5', ['grand-est']],
+    'solidarités internationales' => [['Résistances et solidarités internationales'], 'https://m.example/article-6', ['grand-est']],
+]);

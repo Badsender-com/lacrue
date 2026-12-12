@@ -114,9 +114,11 @@ final class Classifier
                 $subdivisions[] = $code;
             }
         }
-        // La région du média, sauf quand l'article ne cite que des lieux d'autres régions : un média
-        // d'Occitanie qui parle de Marseille parle de Provence-Alpes-Côte d'Azur.
-        if ($input->mediaRegion !== null && ($regions === [] || in_array($input->mediaRegion, $regions, true))) {
+        // La région du média, sauf quand l'article ne cite que des lieux d'autres régions (un média
+        // d'Occitanie qui parle de Marseille parle de Provence-Alpes-Côte d'Azur), ou quand le média le
+        // range dans une rubrique de textes venus d'ailleurs (« À lire ailleurs », ADR 032).
+        $elsewhere = $this->matcher->hasElsewhereSection([...$input->categories, ...$this->urlSections->sections($input->url)]);
+        if ($input->mediaRegion !== null && ! $elsewhere && ($regions === [] || in_array($input->mediaRegion, $regions, true))) {
             array_unshift($regions, $input->mediaRegion);
         }
 

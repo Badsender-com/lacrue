@@ -17,3 +17,14 @@ Un article d'un média local reçoit la région du média, sauf quand il ne cite
 - L'agent `revue-media` propose ce flux de rubrique pour un média local qui publie des textes d'ailleurs.
 - Le média reste local : ses articles n'entrent dans une lettre que pour un lecteur qui a choisi sa région, ou les médias locaux d'autres régions, ou qui le suit en priorité. Seule la rubrique de la région change.
 - Aucune donnée personnelle en jeu.
+
+## Révision du 12 décembre 2026 : la rubrique lue dans les catégories
+
+Une mesure sur les 24 médias du réseau Mutu a montré que beaucoup donnent déjà la rubrique dans les catégories de leur flux principal (la rubrique SPIP lue en fin d'extrait, ou la rubrique de l'adresse) : « Ailleurs en France » (Iaata), « Infos d'ailleurs », « Infos globales », « Ailleurs », « À lire ailleurs ». 11 articles de Manif'Est, La Bogue, Le Numéro Zéro, À l'Ouest, Reims Médias Libres et Paris-luttes portaient une de ces rubriques et recevaient pourtant la région du média : aucun flux de rubrique n'était suivi pour eux.
+
+- Une liste `rubriques_ailleurs` dans `data/dictionnaire.json` (dans le fichier, comme `sponsorise` et `agences`). Un article d'un média local qui porte une de ces catégories, ou la rubrique correspondante dans son adresse, ne reçoit pas la région du média ; il garde les lieux qu'il cite. Le classement le fait de lui-même, sans réglage par média.
+- La comparaison porte sur la valeur entière de la catégorie, normalisée : « Syndicalismes, luttes des travailleurs » ne compte pas.
+- « Solidarités internationales » n'est pas dans la liste : ces textes parlent souvent d'un rassemblement local en soutien à un autre pays.
+- Le réglage par flux reste, pour les sites dont le flux principal ne dit pas la rubrique (Dijoncter, Bourrasque, Cric, Expansive).
+- Après le déploiement : `lacrue:classify --all`.
+

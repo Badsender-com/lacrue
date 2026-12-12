@@ -481,5 +481,15 @@
     "ansa",
     "dpa",
     "efe"
+  ],
+  "_note_rubriques_ailleurs": "Rubriques de textes venus d'ailleurs que publient les médias locaux (sites du réseau Mutu surtout, ADR 032, révisé le 12 décembre 2026). Un article d'un média local qui porte une de ces catégories, valeur entière (pas un mot dans la catégorie : « luttes des travailleurs » n'est pas « ailleurs »), ne reçoit pas la région du média ; il garde les lieux qu'il cite. Pas « solidarités internationales » : ces textes parlent souvent d'un rassemblement local.",
+  "rubriques_ailleurs": [
+    "ailleurs",
+    "à lire ailleurs",
+    "infos d'ailleurs",
+    "infos globales",
+    "ailleurs en France",
+    "vu d'ailleurs",
+    "ailleurs dans le monde"
   ]
 }
