@@ -18,6 +18,9 @@ final class RegionDirectory
     /** @var array<string, string> nom normalisé => slug de région */
     private array $regionsByName = [];
 
+    /** @var array<string, string> nom normalisé d'un département ou de sa préfecture => code ISO 3166-2 (« FR-38 », ADR 038) */
+    private array $subdivisionsByName = [];
+
     /** @var array<string, string> code => libellé */
     private array $countryLabels = [];
 
@@ -64,6 +67,12 @@ final class RegionDirectory
             foreach ($region['departements'] ?? [] as $department) {
                 $names[] = $department['nom'];
                 $names[] = $department['prefecture'];
+                foreach ([$department['nom'], $department['prefecture']] as $name) {
+                    $normalized = $this->normalizer->normalize($name);
+                    if ($normalized !== '' && ! isset($skip[$normalized])) {
+                        $this->subdivisionsByName[$normalized] ??= 'FR-'.$department['code'];
+                    }
+                }
             }
             foreach ($names as $name) {
                 $normalized = $this->normalizer->normalize($name);
@@ -113,6 +122,29 @@ final class RegionDirectory
     public function names(): array
     {
         return $this->regionsByName;
+    }
+
+    /**
+     * Noms à chercher pour les départements : tous les noms de lieux, ceux d'un département ou
+     * d'une préfecture avec son code, les autres sans (ils protègent leurs mots : « Pays de la
+     * Loire » n'est pas la Loire).
+     *
+     * @return array<string, ?string> nom de lieu normalisé => code ISO 3166-2, ou null
+     */
+    public function subdivisionNames(): array
+    {
+        $names = [];
+        foreach (array_keys($this->regionsByName) as $name) {
+            $names[$name] = $this->subdivisionsByName[$name] ?? null;
+        }
+
+        return $names;
+    }
+
+    /** Département d'un nom exact (« Grenoble », « Isère » → « FR-38 »), ou null. */
+    public function subdivisionFor(string $place): ?string
+    {
+        return $this->subdivisionsByName[$this->normalizer->normalize($place)] ?? null;
     }
 
     /** @return array<string, string> nom de lieu normalisé => code pays */

@@ -123,3 +123,17 @@ it('ne prend pas une réunion pour La Réunion', function (string $text, array $
     'l’île' => ['Cyclone : alerte rouge à La Réunion', ['la-reunion']],
     'l’île, sans article' => ['Grève générale en Guadeloupe et à la Réunion', ['la-reunion', 'guadeloupe']],
 ]);
+
+it('reconnaît les départements cités, par leur nom ou leur préfecture (ADR 038)', function (string $text, array $expected): void {
+    expect($this->places->subdivisions($text))->toEqualCanonicalizing($expected);
+})->with([
+    ['Grève à Grenoble', ['FR-38']],
+    ['En Isère et dans la Drôme', ['FR-38', 'FR-26']],
+    ['Les paysans du Finistère', ['FR-29']],
+    ['Rassemblement devant la préfecture de Bobigny', ['FR-93']],
+    ['Pays de la Loire : le budget voté', []],
+    ['Marseille et Lille', ['FR-13', 'FR-59']],
+    ['Méga-bassines : retour à Sainte-Soline', []],
+    ['Le conflit au Nord-Kivu', []],
+    ['Une réunion des tours de garde', []],
+]);

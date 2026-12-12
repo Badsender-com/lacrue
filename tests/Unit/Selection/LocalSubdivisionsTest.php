@@ -86,3 +86,16 @@ it('ne reprend pas ce média sans le département choisi', function (): void {
 
     expect(array_merge(...array_values(regionSections(zoneSettings(['nouvelle-aquitaine'], []), $cards))))->toBe([11]);
 });
+
+it('fait passer d’abord l’article d’un média national qui cite un département choisi', function (): void {
+    $at = new DateTimeImmutable('2026-12-12 05:00');
+    $ara = 'auvergne-rhone-alpes';
+    $cards = [
+        zoneCard(1, 1, [$ara], $ara, ['FR-69']),
+        zoneCard(3, 3, [$ara], $ara, ['FR-63']),
+        new ArticleCard(9, 9, 'FR', [], [$ara], ContentFormat::Article, Paywalled::No, false, false, $at, $at, null, [], ['FR-38']),
+    ];
+    $picked = array_merge(...array_values(regionSections(zoneSettings([$ara], [$ara => ['FR-38']], 1), $cards)));
+
+    expect($picked)->toBe([9]);
+});

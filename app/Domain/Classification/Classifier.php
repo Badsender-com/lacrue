@@ -105,9 +105,13 @@ final class Classifier
         }
 
         $regions = [];
+        $subdivisions = [];
         foreach ([$input->title, ...$useful] as $text) {
             foreach ($this->places->regions($text) as $region) {
                 $regions[] = $region;
+            }
+            foreach ($this->places->subdivisions($text) as $code) {
+                $subdivisions[] = $code;
             }
         }
         // La région du média, sauf quand l'article ne cite que des lieux d'autres régions : un média
@@ -129,6 +133,7 @@ final class Classifier
             isSponsored: $this->matcher->hasSponsoredMarker(implode(' ', [$input->title, ...$input->categories]))
                 || $this->matcher->hasSponsoredOpening($input->excerpt),
             inExcludedCategory: $inExcludedCategory,
+            subdivisions: array_values(array_unique($subdivisions)),
         );
     }
 

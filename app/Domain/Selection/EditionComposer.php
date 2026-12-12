@@ -61,14 +61,15 @@ final class EditionComposer
             foreach ($placed[$index] as $card) {
                 $cards[$card->id] = $card;
             }
-            // Rubrique locale avec des départements choisis (ADR 038) : les médias dont les zones les
-            // touchent passent d'abord, le reste de la région complète. Toujours un article par média.
+            // Rubrique locale avec des départements choisis (ADR 038) : les articles qui les citent et
+            // ceux des médias dont les zones les touchent passent d'abord, le reste de la région
+            // complète. Toujours un article par média.
             $near = $kind === Section::REGION ? ($settings->subdivisions[$slug] ?? []) : [];
             $groups = $near === []
                 ? [$placed[$index]]
                 : [
-                    array_values(array_filter($placed[$index], static fn (ArticleCard $c): bool => $c->mediaCovers($near))),
-                    array_values(array_filter($placed[$index], static fn (ArticleCard $c): bool => ! $c->mediaCovers($near))),
+                    array_values(array_filter($placed[$index], static fn (ArticleCard $c): bool => $c->concerns($near))),
+                    array_values(array_filter($placed[$index], static fn (ArticleCard $c): bool => ! $c->concerns($near))),
                 ];
             $picked = [];
             foreach ($groups as $group) {
@@ -127,7 +128,7 @@ final class EditionComposer
         return $article->mediaRegion === null
             || $settings->otherLocalMedia
             || in_array($article->mediaRegion, $settings->regions, true)
-            || $article->mediaCovers($settings->allSubdivisions())
+            || $article->concerns($settings->allSubdivisions())
             || in_array($article->mediaId, $settings->priorityMediaIds, true);
     }
 
@@ -188,7 +189,7 @@ final class EditionComposer
                 // touchent les départements choisis dans cette région (même si le média est rangé ailleurs).
                 $fits = $kind === Section::THEME
                     ? in_array($slug, $article->themes, true)
-                    : in_array($slug, $article->regions, true) || $article->mediaCovers($settings->subdivisions[$slug] ?? []);
+                    : in_array($slug, $article->regions, true) || $article->concerns($settings->subdivisions[$slug] ?? []);
                 if ($fits) {
                     $placed[$index][] = $article;
 

@@ -108,6 +108,7 @@ final class EditionBuilder
                 freshAt: $this->freshness->effectiveDate($a->published_at, $a->first_seen_at),
                 mediaRegion: $a->media?->region,
                 mediaSubdivisions: $a->media->subdivisions ?? [],
+                subdivisions: $a->subdivisions ?? [],
             ))
             ->filter(static fn (ArticleCard $c): bool => $c->freshAt !== null && $c->freshAt >= $from && $c->freshAt <= $to)
             ->values()

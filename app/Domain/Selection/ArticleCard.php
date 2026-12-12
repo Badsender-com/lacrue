@@ -31,12 +31,18 @@ final readonly class ArticleCard
         public ?string $mediaRegion = null,
         /** @var list<string> zones du média local (ADR 037), codes ISO 3166-2 */
         public array $mediaSubdivisions = [],
+        /** @var list<string> départements que l'article cite, par leur nom ou leur préfecture (ADR 038) */
+        public array $subdivisions = [],
     ) {}
 
-    /** @param  list<string>  $codes */
-    public function mediaCovers(array $codes): bool
+    /**
+     * L'article touche-t-il l'un de ces départements : son média local y publie, ou il les cite ?
+     *
+     * @param  list<string>  $codes
+     */
+    public function concerns(array $codes): bool
     {
-        return $codes !== [] && array_intersect($this->mediaSubdivisions, $codes) !== [];
+        return $codes !== [] && (array_intersect($this->mediaSubdivisions, $codes) !== [] || array_intersect($this->subdivisions, $codes) !== []);
     }
 
     public function candidate(): Candidate

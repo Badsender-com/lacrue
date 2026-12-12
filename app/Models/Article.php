@@ -15,6 +15,7 @@ use Illuminate\Support\Carbon;
  * Un article collecté. Jamais son texte complet : titre, extrait court, lien.
  *
  * @property ContentFormat $format
+ * @property list<string>|null $subdivisions départements cités, codes ISO 3166-2 (ADR 038)
  * @property Carbon|null $published_at
  * @property string|null $declared_genre genre déclaré par un flux de rubrique du média (ADR 029)
  * @property string|null $audio_url fichier son de l'article (flux qui l'a collecté, ou flux d'écoute, ADR 033)
@@ -44,6 +45,7 @@ class Article extends Model
             'is_sponsored' => 'boolean',
             'outside_media_region' => 'boolean',
             'in_excluded_category' => 'boolean',
+            'subdivisions' => 'array',
         ];
     }
 

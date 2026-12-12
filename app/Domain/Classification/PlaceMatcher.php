@@ -25,11 +25,21 @@ final class PlaceMatcher
     /** @var list<array{0: string, 1: ?string, 2: ?string, 3: bool}> nom normalisé, code pays (null : expression neutralisée), graphie exigée */
     private array $countryNames = [];
 
+    /** @var list<array{0: string, 1: ?string, 2: ?string, 3: bool}> nom normalisé, code de département (null : autre lieu, ou expression neutralisée), graphie exigée */
+    private array $subdivisionNames = [];
+
     public function __construct(RegionDirectory $directory, private readonly Normalizer $normalizer = new Normalizer)
     {
         $ignored = array_fill_keys($directory->ignoredNames(), null);
         $this->regionNames = $this->prepare($directory->names() + $ignored, $directory);
         $this->countryNames = $this->prepare($directory->countryNames() + $ignored, $directory);
+        $this->subdivisionNames = $this->prepare($directory->subdivisionNames() + $ignored, $directory);
+    }
+
+    /** @return list<string> départements cités, par leur nom ou leur préfecture (« FR-38 »), sans doublon (ADR 038) */
+    public function subdivisions(string $text): array
+    {
+        return $this->find($this->subdivisionNames, $text);
     }
 
     /** @return list<string> slugs de régions, sans doublon */

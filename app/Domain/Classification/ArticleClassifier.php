@@ -92,6 +92,7 @@ final class ArticleClassifier
                     'format' => $result->format,
                     'is_sponsored' => $result->isSponsored,
                     'in_excluded_category' => $result->inExcludedCategory,
+                    'subdivisions' => $result->subdivisions === [] ? null : $result->subdivisions,
                 ]);
                 if ($article->isDirty()) {
                     $article->save();

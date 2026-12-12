@@ -26,6 +26,8 @@ final readonly class Classification
         public array $proposedMappings,
         public bool $isSponsored = false,
         public bool $inExcludedCategory = false,
+        /** @var list<string> départements cités (« FR-38 »), par leur nom ou leur préfecture (ADR 038) */
+        public array $subdivisions = [],
     ) {}
 
     /** @return list<string> thèmes distincts, dans l'ordre d'attribution */
