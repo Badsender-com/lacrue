@@ -12,7 +12,8 @@ use App\Enums\ContentFormat;
  *
  * - décodage des entités, deux passes (entités numériques et doubles encodages vus à l'audit) ;
  * - suppression des balises et des mentions de fin (« Lire la suite », « The post … appeared
- *   first on … », « L'article … est apparu en premier sur … », rubriques et mots-clés SPIP) ;
+ *   first on … », « L'article … est apparu en premier sur … », « Article réservé aux abonnés… »,
+ *   rubriques et mots-clés SPIP) ;
  * - coupe à 200 caractères environ, sur une fin de mot ;
  * - retrait des paramètres de suivi des liens ;
  * - format déduit du fichier joint (une vidéo jointe à un article ne compte pas, voir format()) ;
@@ -40,6 +41,10 @@ final class ArticleNormalizer
         '/\s*(?:L[\'’]article|Cet article|Le billet|La publication)\s+.{1,300}?\s+est apparue? en premier sur\s+.{1,150}$/isu',
         '/\s*,?\s*un article de\s+.{1,80}?\s+disponible sur\s+.{1,100}$/isu',
         '/\s*[\[(«]?\s*(?:lire la suite|continuer la lecture|lire plus|read more|continue reading)\b[^.!?]{0,40}$/iu',
+        // Message d'accès réservé (WooCommerce Memberships et autres) : « Article réservé aux abonnés fakir ! Connectez-vous… »
+        // Seulement en début de phrase et suivi de quelques mots : « un article réservé aux abonnés du Monde a fuité » reste.
+        '/(?:^|(?<=[.!?…]))\s*(?:(?:ce|cet|l[\'’])\s*)?(?:article|contenu)\s+(?:est\s+)?réservée?\s+aux\s+(?:abonné|membre|adhérent)e?s\b.{0,60}$/isu',
+        '/(?:^|(?<=[.!?…]))\s*(?:ce contenu n[\'’]est disponible que pour les (?:abonné|membre|adhérent)e?s|this content is only available to members)\b.{0,60}$/isu',
     ];
 
     public function __construct(private readonly ArticleLanguage $language = new ArticleLanguage) {}

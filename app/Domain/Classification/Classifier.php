@@ -127,7 +127,7 @@ final class Classifier
             regions: array_values(array_unique($regions)),
             isInvestigation: $input->declaredGenre === 'enquete'
                 || $this->matcher->hasGenre('enquete', $input->title.' '.$this->urlSections->slug($input->url), [...$useful, ...$sections]),
-            paywalled: $this->paywalled($input->mediaPaywall, implode(' ', [$input->title, ...$input->categories]), $input->categories),
+            paywalled: $this->paywalled($input->mediaPaywall, $input->categories),
             format: $this->format($input->format, implode(' ', [...$sections, ...$input->categories]), $input->title), // « Podcast » est du bruit pour les thèmes, pas pour le format
             proposedMappings: array_values($proposed),
             isSponsored: $this->matcher->hasSponsoredMarker(implode(' ', [$input->title, ...$input->categories]))
@@ -216,13 +216,18 @@ final class Classifier
         return array_values($unique);
     }
 
-    /** @param  list<string>  $categories */
-    private function paywalled(?PaywallStatus $status, string $signals, array $categories): Paywalled
+    /**
+     * Les marqueurs d'accès réservé se lisent dans les catégories du flux seulement : dans un titre,
+     * « abonnés » ou « payant » parle presque toujours d'autre chose (« 288 000 abonnés sur Instagram »).
+     *
+     * @param  list<string>  $categories
+     */
+    private function paywalled(?PaywallStatus $status, array $categories): Paywalled
     {
         return match (true) {
             $status === PaywallStatus::Paid => Paywalled::Yes,
             $status === PaywallStatus::Free => Paywalled::No,
-            $this->matcher->hasPaywallMarker($signals) => Paywalled::Yes,
+            $this->matcher->hasPaywallMarker(implode(' ', $categories)) => Paywalled::Yes,
             $this->matcher->hasFreeMarker($categories) => Paywalled::No,
             default => Paywalled::Unknown,
         };

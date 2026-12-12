@@ -107,6 +107,16 @@ describe('Extrait', function (): void {
         '(…) après une phrase' => ['Après neuf jours de grève. (…)', 'Après neuf jours de grève.'],
         'signature du média' => ['Après neuf jours de grève. Le Courrier - L’info des vallées', 'Après neuf jours de grève.'],
         'un article de … disponible sur' => ['Après neuf jours de grève, un article de Camille Martin disponible sur Le Courrier', 'Après neuf jours de grève'],
+        'accès réservé, WooCommerce' => ['Après neuf jours de grève. Article réservé aux abonnés fakir ! Connectez-vous sur log in', 'Après neuf jours de grève.'],
+        'contenu réservé aux membres' => ['Après neuf jours de grève. Ce contenu est réservé aux membres.', 'Après neuf jours de grève.'],
+        'message anglais' => ['Après neuf jours de grève. This content is only available to members.', 'Après neuf jours de grève.'],
+    ]);
+
+    it('garde une phrase sur un accès réservé qui n’est pas le message du site', function (string $summary): void {
+        expect($this->normalizer->excerpt(item(['summary' => $summary])))->toBe($summary);
+    })->with([
+        'domaine réservé' => ['Le sport a longtemps été un domaine réservé aux hommes.'],
+        'au milieu du texte' => ['Un article réservé aux abonnés du Monde a fuité. La direction dément toute responsabilité dans cette affaire.'],
     ]);
 
     it('ne retire pas une mention qui n’est pas à la fin', function (): void {

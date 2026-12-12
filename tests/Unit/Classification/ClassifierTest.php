@@ -272,6 +272,14 @@ it('déduit le statut payant du média, puis des marqueurs', function (?PaywallS
     'inconnu' => [null, [], Paywalled::Unknown],
 ]);
 
+it('ne lit pas l’accès abonnés dans le titre', function (string $title): void {
+    expect($this->classifier->classify(input(['title' => $title, 'mediaPaywall' => null]))->paywalled)->toBe(Paywalled::Unknown);
+})->with([
+    'abonnés d’un réseau' => ['La paysanne bio aux 288 000 abonnés sur Instagram'],
+    'payant' => ['Le stationnement payant arrive dans le centre-ville'],
+    'premium' => ['Les marques premium du textile délocalisent'],
+]);
+
 it('déduit le format des catégories et de l’adresse, sans écraser celui du fichier joint', function (): void {
     expect($this->classifier->classify(input(['categories' => ['Podcast']]))->format)->toBe(ContentFormat::Podcast)
         ->and($this->classifier->classify(input(['url' => 'https://m.example/videos/le-debat']))->format)->toBe(ContentFormat::Video)
