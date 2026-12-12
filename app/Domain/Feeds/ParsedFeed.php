@@ -19,5 +19,7 @@ final readonly class ParsedFeed
         public bool $packedKeywords = false,
         /** Éléments laissés de côté faute de lien vers une page du site (`<link>`). */
         public int $itemsWithoutLink = 0,
+        /** Logiciel qui produit le flux (`<generator>`), nom stable (FeedGenerator) ; null s'il ne le dit pas. */
+        public ?string $generator = null,
     ) {}
 }

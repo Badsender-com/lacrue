@@ -88,6 +88,10 @@ final class FeedCollector
         } catch (InvalidFeedException $e) {
             return $this->failed($feed, $now, $fetch->httpStatus, $fetch->durationMs, $e->getMessage());
         }
+        // Logiciel du flux, tel qu'il le déclare ; un flux muet garde la valeur saisie à la main.
+        if ($parsed->generator !== null) {
+            $feed->cms = $parsed->generator;
+        }
 
         $articles = $this->normalizeAll($parsed, $feed);
         if ($feed->outside_letters) {

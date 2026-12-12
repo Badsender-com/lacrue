@@ -537,3 +537,21 @@ describe('Pages suivantes d’un flux WordPress court (ADR 036)', function (): v
         'SPIP' => ['SPIP', 'Sat, 21 Nov 2026 05:00:00 +0000'],
     ]);
 });
+
+it('remplit le logiciel du flux d’après sa balise generator, et garde la saisie quand le flux se tait', function (): void {
+    $declared = '<?xml version="1.0"?><rss version="2.0"><channel><title>T</title><link>https://courrier-vallees.example/</link><generator>https://wordpress.org/?v=6.8.3</generator>'
+        .'<item><title>A</title><link>https://courrier-vallees.example/a/</link><guid>a</guid></item></channel></rss>';
+    $silent = str_replace('<generator>https://wordpress.org/?v=6.8.3</generator>', '', $declared);
+    Http::fake([
+        WP_URL => Http::response($declared),
+        'https://muet.example/feed/' => Http::response($silent),
+    ]);
+    $declaring = makeFeed(WP_URL, ['cms' => 'SPIP']);
+    $quiet = makeFeed('https://muet.example/feed/', ['cms' => 'Joomla']);
+
+    app(FeedCollector::class)->collect($declaring);
+    app(FeedCollector::class)->collect($quiet);
+
+    expect($declaring->refresh()->cms)->toBe('WordPress')
+        ->and($quiet->refresh()->cms)->toBe('Joomla');
+});

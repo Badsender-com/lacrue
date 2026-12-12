@@ -71,6 +71,7 @@ final class FeedParser
             items: $items,
             packedKeywords: $packedSubjects,
             itemsWithoutLink: $withoutLink,
+            generator: (new FeedGenerator)->detect($body),
         );
     }
 
