@@ -16,6 +16,7 @@ final readonly class Classification
      * @param  list<ProposedMapping>  $proposedMappings
      * @param  bool  $isSponsored  contenu sponsorisé, d'après les marqueurs du dictionnaire (ADR 027)
      * @param  bool  $inExcludedCategory  porte une catégorie que l'équipe a mise hors sélection (ADR 027)
+     * @param  bool  $isWire  dépêche d'agence, d'après l'auteur ou le début de l'extrait (ADR 040)
      */
     public function __construct(
         public array $themes,
@@ -28,6 +29,7 @@ final readonly class Classification
         public bool $inExcludedCategory = false,
         /** @var list<string> départements cités (« FR-38 »), par leur nom ou leur préfecture (ADR 038) */
         public array $subdivisions = [],
+        public bool $isWire = false,
     ) {}
 
     /** @return list<string> thèmes distincts, dans l'ordre d'attribution */

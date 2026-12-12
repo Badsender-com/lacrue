@@ -50,6 +50,7 @@ final class RuleFacts
             'languages' => array_map(ArticleLanguage::label(...), InstanceRules::fromConfig()->languages),
             'sponsoredMarkers' => $this->dictionary->sponsoredMarkers,
             'sponsoredOpenings' => $this->dictionary->sponsoredOpenings,
+            'agencies' => $this->dictionary->agencies,
             'excludedCategories' => CategoryMapping::query()->where('status', MappingStatus::Excluded)->count(),
             // Images servies par l'instance (T39, ADR 019).
             'imageWidth' => (int) config('lacrue.images.max_width'),

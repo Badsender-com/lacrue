@@ -67,6 +67,7 @@ final class ArticleNormalizer
             categories: $this->categories($item->categories),
             language: $this->language->resolve($item->language, $feedLanguage, $url),
             audioUrl: $this->audioUrl($item),
+            author: $item->author === null ? null : (($author = $this->text($item->author)) === '' ? null : $author),
         );
     }
 

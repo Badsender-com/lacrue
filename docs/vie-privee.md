@@ -130,6 +130,19 @@ Dernière mise à jour : 26 novembre 2026.
 | Durée | le temps de traiter la demande ; une fois par an, l'équipe supprime à la main les messages traités depuis plus de 12 mois (aucune suppression automatique) |
 | Destinataires | l'équipe ; sous-traitant : Infomaniak Network SA, Genève, Suisse (boîtes email du domaine), pays reconnu comme assurant une protection adéquate par la Commission européenne |
 
+### 9. Noms des auteurs lus dans les flux des médias
+
+| | |
+|---|---|
+| Finalité | repérer les dépêches d'agence, qui n'entrent pas dans les lettres (ADR 040), et voir ce que les flux des médias déclarent, pour régler leur lecture |
+| Personnes concernées | les journalistes et auteurs que les médias nomment dans leurs flux publics (balises `dc:creator`, `author`, `itunes:author`) |
+| Données | le nom tel que le flux le donne (« Camille Martin », « Agence France Presse (AFP) »), rattaché à l'article (`articles.author`, 255 caractères au plus). Jamais d'adresse email : quand le flux en donne une, seul le nom entre parenthèses est gardé, sinon rien |
+| Source | les flux RSS et Atom publiés par les médias eux-mêmes |
+| Base légale | intérêt légitime (faire fonctionner la sélection, qui écarte les dépêches) ; données rendues publiques par le média |
+| Visibilité | jamais dans les lettres ni sur les pages publiques. Lu par l'équipe, et par Claude quand un membre de l'équipe l'utilise par le serveur MCP (outil `media-articles`, ADR 015) : les noms passent alors par l'éditeur de l'outil (Anthropic) |
+| Durée | aussi longtemps que l'article reste en base ; aucun effacement automatique des articles à ce jour |
+| Droits | une personne nommée peut demander l'effacement de son nom à {contact_email} : l'équipe l'efface à la main de ses articles |
+
 ## Cookies
 
 Aucun cookie sur les pages publiques, y compris l'inscription, la confirmation et le centre de préférences (ADR 009). Pas de mesure d'audience. Seule l'administration, réservée à l'équipe et protégée par un compte personnel avec second facteur, dépose un cookie de session, et, si la personne le demande, un cookie qui reconnaît son navigateur de confiance (ADR 039).
@@ -190,3 +203,4 @@ Aucun cookie sur les pages publiques, y compris l'inscription, la confirmation e
 | 2026-12-11 | ADR 035 | Un lien de la lettre peut mener à la plateforme d'un média (YouTube, Ausha…) et non à son site : le lien le dit. Rien ne change dans ce que LaCrue garde ou transmet (aucun identifiant d'abonné dans le lien, clics comptés par média et par jour) ; la plateforme voit la visite de qui clique, comme un site de média. |
 | 2026-12-12 | ADR 038 | Nouveau réglage déclaré, facultatif : les départements à privilégier dans une région choisie (`subscriber_preferences.subdivisions`, codes comme « FR-38 »). Même nature que les régions : saisi par le lecteur, modifiable dans les réglages, effacé avec l'abonné, jamais déduit de son adresse IP ni de ses clics ; il ne sert qu'à la sélection des articles de sa lettre. Aucun nouveau destinataire. |
 | 2026-12-12 | ADR 039 | Administration : case « Faire confiance à ce navigateur » après le second facteur. Nouveau cookie `lacrue_admin_browser` (équipe seulement, jeton aléatoire chiffré, `/admin`, HttpOnly, Secure, SameSite=Strict, {admin_trusted_browsers.days} jours) et nouvelle table `trusted_browsers` (compte, empreinte du jeton, libellé grossier du navigateur sans version ni IP, dates), visible et révocable dans « Sécurité », effacée à l'expiration et quand le mot de passe ou le second facteur change. Rien ne change pour les abonnés ni sur les pages publiques. |
+| 2026-12-12 | ADR 040 | Nouveau traitement : la collecte garde le nom des auteurs déclarés par les flux publics des médias (`articles.author`, jamais d'adresse email), pour repérer les dépêches d'agence, qui n'entrent plus dans les lettres. Visible par l'équipe et par le serveur MCP (outil `media-articles`), jamais dans les lettres ni sur les pages publiques. Fiche 9 ajoutée au registre. |

@@ -138,7 +138,35 @@ final class FeedParser
             enclosures: $enclosures,
             hasGuid: $this->hasGuid($item),
             language: $this->itemLanguage($item),
+            author: $this->authors($item),
         );
+    }
+
+    /**
+     * Noms des auteurs déclarés par le flux (dc:creator, author, itunes:author), sans adresse email :
+     * en RSS, « author » tient souvent une adresse (« redaction@exemple.fr (Camille Martin) »), dont on
+     * ne garde que le nom entre parenthèses. Sert à repérer les dépêches d'agence (ADR 040).
+     */
+    private function authors(Item $item): ?string
+    {
+        $names = [];
+        foreach ($item->get_authors() ?? [] as $author) {
+            foreach ([$author->get_name(), $author->get_email()] as $value) {
+                $value = $this->text($value === null ? null : html_entity_decode(strip_tags($value), ENT_QUOTES | ENT_HTML5, 'UTF-8'));
+                if ($value === null) {
+                    continue;
+                }
+                if (str_contains($value, '@')) {
+                    $value = preg_match('/\(([^()@]+)\)/u', $value, $m) === 1 ? trim($m[1]) : '';
+                }
+                if ($value !== '') {
+                    $names[mb_strtolower($value)] = $value;
+                    break;
+                }
+            }
+        }
+
+        return $names === [] ? null : mb_substr(implode(', ', $names), 0, 255);
     }
 
     /**

@@ -60,6 +60,8 @@ final class MediaArticlesTool extends AdminTool
                 'language' => $a->language,
                 'sponsored' => $a->is_sponsored,
                 'in_excluded_category' => $a->in_excluded_category,
+                'author' => $a->author,
+                'wire' => $a->is_wire,
                 'themes' => $a->themes->map(fn (ArticleTheme $t): string => $t->theme.' ('.$t->source->value.')')->values()->all(),
                 'regions' => $a->places->map(fn (ArticlePlace $p): string => (string) $p->getAttribute('region'))->values()->all(),
                 'categories' => $a->categories->where('origin', ArticleCategory::ORIGIN_FEED)->map(fn (ArticleCategory $c): string => (string) $c->getAttribute('value'))->values()->all(),

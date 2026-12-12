@@ -269,6 +269,7 @@ final class FeedCollector
                     'declared_genre' => $feed->default_genre,
                     'outside_media_region' => (bool) $feed->outside_media_region,
                     'audio_url' => $article->audioUrl,
+                    'author' => $article->author,
                     'first_seen_at' => $firstRead ? $this->freshness->firstReadSeenAt($article->publishedAt, $now->toDateTimeImmutable(), $dateCounts) : $now,
                 ]);
 
@@ -280,6 +281,7 @@ final class FeedCollector
         $enriched = [...$merged, ...array_values(array_udiff($this->addNewCategories($articles, $known), $merged, static fn (Article $a, Article $b): int => $a->id <=> $b->id))];
         $enriched = [...$enriched, ...$this->declareGenre($feed, $known, $enriched)];
         $enriched = [...$enriched, ...$this->declareOutsideRegion($feed, $known, $enriched)];
+        $enriched = [...$enriched, ...array_values(array_udiff($this->addAuthors($articles, $known), $enriched, static fn (Article $a, Article $b): int => $a->id <=> $b->id))];
 
         // Classement dans la foulée (T10) : un article collecté est tout de suite rangé, et un article
         // déjà connu qui gagne une catégorie est rangé de nouveau.
@@ -552,6 +554,30 @@ final class FeedCollector
         }
 
         return [$kept, $corrections];
+    }
+
+    /**
+     * Auteur que le flux donne à un article déjà connu qui n'en a pas encore : les articles collectés
+     * avant la lecture des auteurs le reçoivent à la lecture suivante, tant qu'ils sont dans le flux.
+     * Un auteur déjà connu ne change pas.
+     *
+     * @param  list<NormalizedArticle>  $articles
+     * @param  Collection<string, Article>  $known
+     * @return list<Article> articles qui ont reçu un auteur
+     */
+    private function addAuthors(array $articles, Collection $known): array
+    {
+        $updated = [];
+        foreach ($articles as $article) {
+            $model = $known->get($article->guid);
+            if ($model === null || $article->author === null || $model->author !== null) {
+                continue;
+            }
+            $model->update(['author' => $article->author]);
+            $updated[] = $model;
+        }
+
+        return $updated;
     }
 
     /**

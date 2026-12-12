@@ -41,6 +41,9 @@ final class DictionaryMatcher
     /** @var list<list<string>> mentions de contenu sponsorisé lues au début de l'extrait (ADR 027) */
     private array $sponsoredOpenings = [];
 
+    /** @var array<string, true> noms d'agences normalisés (« agence france presse ») */
+    private array $agencies = [];
+
     /** @var array<string, true> marqueurs d'accès libre, normalisés, comparés à la catégorie entière */
     private array $freeMarkers = [];
 
@@ -70,6 +73,9 @@ final class DictionaryMatcher
         $this->paywallRoots = $this->split($dictionary->paywallMarkers);
         $this->sponsoredRoots = $this->split($dictionary->sponsoredMarkers);
         $this->sponsoredOpenings = $this->split($dictionary->sponsoredOpenings);
+        foreach ($this->split($dictionary->agencies) as $agency) {
+            $this->agencies[implode(' ', $agency)] = true;
+        }
         foreach ($dictionary->freeMarkers as $marker) {
             $this->freeMarkers[$this->normalizer->normalize($marker)] = true;
         }
@@ -188,6 +194,33 @@ final class DictionaryMatcher
         foreach ($this->sponsoredOpenings as $root) {
             if (count($words) >= count($root) && $this->containsSequence(array_slice($words, 0, count($root)), $root)) {
                 return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * L'article est-il une dépêche d'agence (ADR 040) ? Oui quand un des auteurs déclarés par le flux
+     * est une agence, ou que son nom figure entre parenthèses dans l'auteur (« Agence France Presse
+     * (AFP) »), ou que l'extrait commence par une ligne de dépêche : un lieu puis l'agence entre
+     * parenthèses et un tiret (« Madrid (AFP) – »). Les noms se comparent mot pour mot, sans racine.
+     */
+    public function isWire(?string $author, string $excerpt): bool
+    {
+        if ($this->agencies === []) {
+            return false;
+        }
+        foreach (preg_split('/\s*[,;&]\s*|\s+(?:et|and)\s+|[()]/u', (string) $author, flags: PREG_SPLIT_NO_EMPTY) ?: [] as $part) {
+            if (isset($this->agencies[$this->normalizer->normalize($part)])) {
+                return true;
+            }
+        }
+        if (preg_match('/^[^()\n]{1,60}?\(([^()]{1,40})\)\s*[-–—]/u', ltrim($excerpt), $m) === 1) {
+            foreach (preg_split('/[\/,]/u', $m[1]) ?: [] as $part) {
+                if (isset($this->agencies[$this->normalizer->normalize($part)])) {
+                    return true;
+                }
             }
         }
 

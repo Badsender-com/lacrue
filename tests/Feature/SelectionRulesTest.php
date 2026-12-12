@@ -184,3 +184,50 @@ it('n’envoie plus dans les lettres les articles d’un flux passé hors lettre
 
     expect(selectedTitles())->toBe([]);
 });
+
+describe('Dépêches d’agence (ADR 040)', function (): void {
+    function wireFeed(string $firstAuthor = '<dc:creator>Agence France Presse (AFP)</dc:creator>'): string
+    {
+        $item = static fn (string $guid, string $title, string $author, string $excerpt): string => "<item><title>{$title}</title><link>https://vertige.example/{$guid}/</link><guid isPermaLink=\"false\">{$guid}</guid><pubDate>Sun, 06 Dec 2026 08:00:00 +0000</pubDate><category>Écologie</category>{$author}<description>{$excerpt}</description></item>";
+
+        return '<?xml version="1.0" encoding="UTF-8"?><rss version="2.0" xmlns:dc="http://purl.org/dc/elements/1.1/"><channel><title>Vertige</title><link>https://vertige.example/</link>'
+            .$item('d1', 'Le budget adopté au Sénat', $firstAuthor, 'Le Sénat a adopté le budget.')
+            .$item('d2', 'Grève générale en Espagne', '<dc:creator>Redaction</dc:creator>', 'Madrid (AFP) – Les salariés espagnols sont appelés à la grève.')
+            .$item('d3', 'La crue de la Loire racontée par ses riverains', '<dc:creator>Camille Martin</dc:creator>', 'Un reportage.')
+            .'</channel></rss>';
+    }
+
+    function wireMediaFeed(): Feed
+    {
+        $media = Media::create(['slug' => 'vertige', 'name' => 'Vertige', 'website_url' => 'https://vertige.example/']);
+        $media->themes()->create(['theme' => 'ecologie-et-climat', 'rank' => 1]);
+
+        return $media->feeds()->create(['url' => 'https://vertige.example/depeches.xml'])->refresh();
+    }
+
+    it('garde l’auteur, marque les dépêches et les tient hors des lettres', function (): void {
+        Http::fake(['https://vertige.example/depeches.xml' => Http::response(wireFeed(), 200, ['Content-Type' => 'application/rss+xml'])]);
+        app(FeedCollector::class)->collect(wireMediaFeed());
+
+        expect(Article::where('guid', 'd1')->value('author'))->toBe('Agence France Presse (AFP)')
+            ->and(Article::where('guid', 'd1')->value('is_wire'))->toBeTrue()
+            ->and(Article::where('guid', 'd2')->value('is_wire'))->toBeTrue()
+            ->and(Article::where('guid', 'd3')->value('is_wire'))->toBeFalse()
+            ->and(selectedTitles())->toBe(['La crue de la Loire racontée par ses riverains']);
+    });
+
+    it('donne son auteur à un article déjà collecté sans auteur, et le reclasse', function (): void {
+        Http::fake(['https://vertige.example/depeches.xml' => Http::sequence()
+            ->push(wireFeed(''), 200, ['Content-Type' => 'application/rss+xml'])
+            ->push(wireFeed(), 200, ['Content-Type' => 'application/rss+xml'])]);
+        $feed = wireMediaFeed();
+        app(FeedCollector::class)->collect($feed);
+        expect(Article::where('guid', 'd1')->value('author'))->toBeNull()
+            ->and(Article::where('guid', 'd1')->value('is_wire'))->toBeFalse();
+
+        app(FeedCollector::class)->collect($feed->refresh());
+
+        expect(Article::where('guid', 'd1')->value('author'))->toBe('Agence France Presse (AFP)')
+            ->and(Article::where('guid', 'd1')->value('is_wire'))->toBeTrue();
+    });
+});

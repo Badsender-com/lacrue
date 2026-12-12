@@ -32,5 +32,7 @@ final readonly class ArticleInput
         public array $excludedMappings = [],
         /** Genre déclaré par un flux de rubrique du média (« enquete », ADR 029) : toujours retenu. */
         public ?string $declaredGenre = null,
+        /** Auteurs déclarés par le flux, noms seulement (ADR 040). */
+        public ?string $author = null,
     ) {}
 }

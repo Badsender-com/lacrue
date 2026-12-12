@@ -16,7 +16,8 @@ it('écarte les contenus sponsorisés et les catégories hors sélection, quelle
     $rules = new InstanceRules(['fr']);
 
     expect($rules->admits('fr', true, false))->toBeFalse()
-        ->and($rules->admits(null, false, true))->toBeFalse();
+        ->and($rules->admits(null, false, true))->toBeFalse()
+        ->and($rules->admits('fr', false, false, true))->toBeFalse();
 });
 
 it('accepte toutes les langues quand la liste est vide', function (): void {

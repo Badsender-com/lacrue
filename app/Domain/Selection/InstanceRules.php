@@ -30,9 +30,9 @@ final readonly class InstanceRules
         return new self($languages);
     }
 
-    public function admits(?string $language, bool $isSponsored, bool $inExcludedCategory): bool
+    public function admits(?string $language, bool $isSponsored, bool $inExcludedCategory, bool $isWire = false): bool
     {
-        return ! $isSponsored && ! $inExcludedCategory && $this->admitsLanguage($language);
+        return ! $isSponsored && ! $inExcludedCategory && ! $isWire && $this->admitsLanguage($language);
     }
 
     /** Une langue inconnue passe : on ne devine jamais la langue d'un texte. */

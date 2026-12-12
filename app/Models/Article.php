@@ -26,6 +26,8 @@ use Illuminate\Support\Carbon;
  * @property string|null $language code de langue (« fr », « en »), null si inconnue (ADR 026)
  * @property bool $is_sponsored contenu sponsorisé, d'après le dictionnaire (ADR 027)
  * @property bool $in_excluded_category porte une catégorie hors sélection (ADR 027)
+ * @property string|null $author auteurs déclarés par le flux, noms seulement (ADR 040)
+ * @property bool $is_wire dépêche d'agence, jamais dans une lettre (ADR 040)
  */
 class Article extends Model
 {
@@ -45,6 +47,7 @@ class Article extends Model
             'is_sponsored' => 'boolean',
             'outside_media_region' => 'boolean',
             'in_excluded_category' => 'boolean',
+            'is_wire' => 'boolean',
             'subdivisions' => 'array',
         ];
     }

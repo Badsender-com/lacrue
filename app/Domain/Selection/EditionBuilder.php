@@ -93,7 +93,7 @@ final class EditionBuilder
             // Articles collectés avant le contrôle des liens (FeedParser) : un lien vers 127.0.0.1
             // ou un hôte interne ne part jamais dans une lettre.
             ->filter(static fn (Article $a): bool => OutboundUrlGuard::isReachableLink($a->url))
-            ->filter(static fn (Article $a): bool => $rules->admits($a->language, $a->is_sponsored, $a->in_excluded_category))
+            ->filter(static fn (Article $a): bool => $rules->admits($a->language, $a->is_sponsored, $a->in_excluded_category, $a->is_wire))
             ->map(fn (Article $a): ArticleCard => new ArticleCard(
                 id: $a->id,
                 mediaId: $a->media_id,

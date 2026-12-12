@@ -467,5 +467,19 @@
     "publi redactionnel",
     "publiredactionnel",
     "sponsorise par"
+  ],
+  "_note_agences": "Agences de presse (ADR 040). Un article dont l'auteur déclaré par le flux est une agence (« Agence France Presse (AFP) »), ou dont l'extrait commence par une ligne de dépêche (« Madrid (AFP) – »), est une dépêche : il n'entre jamais dans une lettre, qui renvoie vers le travail propre des médias, mais reste en base, marqué. Le nom est comparé mot pour mot, sans racine : « ap » ne doit pas attraper « Apolline ». Liste décidée par l'équipe le 12 décembre 2026.",
+  "agences": [
+    "afp",
+    "agence france presse",
+    "reuters",
+    "associated press",
+    "ap",
+    "belga",
+    "ats",
+    "keystone ats",
+    "ansa",
+    "dpa",
+    "efe"
   ]
 }

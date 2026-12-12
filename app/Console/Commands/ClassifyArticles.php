@@ -72,25 +72,26 @@ final class ClassifyArticles extends Command
     }
 
     /**
-     * Articles tenus hors des lettres par le classement (ADR 027).
+     * Articles tenus hors des lettres par le classement (ADR 027, 040).
      *
-     * @return array{sponsored: list<int>, excluded: list<int>}
+     * @return array{sponsored: list<int>, excluded: list<int>, wire: list<int>}
      */
     private function flagged(): array
     {
         return [
             'sponsored' => DB::table('articles')->where('is_sponsored', true)->pluck('id')->map(fn ($id): int => (int) $id)->all(),
             'excluded' => DB::table('articles')->where('in_excluded_category', true)->pluck('id')->map(fn ($id): int => (int) $id)->all(),
+            'wire' => DB::table('articles')->where('is_wire', true)->pluck('id')->map(fn ($id): int => (int) $id)->all(),
         ];
     }
 
     /**
-     * @param  array{sponsored: list<int>, excluded: list<int>}  $before
-     * @param  array{sponsored: list<int>, excluded: list<int>}  $after
+     * @param  array{sponsored: list<int>, excluded: list<int>, wire: list<int>}  $before
+     * @param  array{sponsored: list<int>, excluded: list<int>, wire: list<int>}  $after
      */
     private function reportFlags(array $before, array $after): void
     {
-        foreach (['sponsored' => 'sponsorisés (mots du dictionnaire)', 'excluded' => 'dans une catégorie hors sélection'] as $key => $label) {
+        foreach (['sponsored' => 'sponsorisés (mots du dictionnaire)', 'excluded' => 'dans une catégorie hors sélection', 'wire' => 'dépêches d’agence (ADR 040)'] as $key => $label) {
             $added = array_values(array_diff($after[$key], $before[$key]));
             $this->line(sprintf('Articles %s : %d après le reclassement (%d de plus, %d de moins).', $label, count($after[$key]), count($added), count(array_diff($before[$key], $after[$key]))));
             // Quelques titres, pour repérer un mot de la liste qui attraperait des articles à tort.

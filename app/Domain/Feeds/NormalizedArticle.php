@@ -24,5 +24,7 @@ final readonly class NormalizedArticle
         public ?string $language = null,
         /** Adresse du premier fichier son joint (ADR 033). */
         public ?string $audioUrl = null,
+        /** Auteurs déclarés par le flux, noms seulement (ADR 040). */
+        public ?string $author = null,
     ) {}
 }

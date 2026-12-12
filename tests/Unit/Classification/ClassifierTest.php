@@ -325,3 +325,19 @@ it('donne le même résultat pour la même entrée', function (): void {
 
     expect($this->classifier->classify($input))->toEqual($this->classifier->classify($input));
 });
+
+it('repère les dépêches d’agence par l’auteur ou la ligne de dépêche (ADR 040)', function (?string $author, string $excerpt, bool $expected): void {
+    expect($this->classifier->classify(input(['author' => $author, 'excerpt' => $excerpt]))->isWire)->toBe($expected);
+})->with([
+    'AFP en auteur' => ['Agence France Presse (AFP)', '', true],
+    'sigle seul' => ['AFP', '', true],
+    'avec un journaliste' => ['Camille Martin, AFP', '', true],
+    'Reuters' => ['Reuters', '', true],
+    'ligne de dépêche' => ['Redaction', 'Madrid (AFP) – Les salariés espagnols sont appelés à la grève.', true],
+    'ligne de dépêche, deux agences' => [null, 'Paris (AFP/Reuters) - Le gouvernement a annoncé…', true],
+    'journaliste' => ['Frédéric Farine', 'Le tribunal a rendu son jugement.', false],
+    'prénom qui commence par ap' => ['Apolline Dupont', '', false],
+    'crédit photo' => [null, 'Le 7 décembre 2026 | photographie Kenzo TRIBOUILLARD / AFP En séance', false],
+    'AFP citée plus loin' => [null, 'Les salariés de l’Agence France Presse étaient en grève (AFP) lundi.', false],
+    'sigle sans tiret' => [null, 'Une étude (AP-HP) - suite', false],
+]);

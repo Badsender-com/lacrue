@@ -342,3 +342,27 @@ describe('Langue', function (): void {
             ->and($parsed->language)->toBeNull();
     });
 });
+
+describe('Auteurs (ADR 040)', function (): void {
+    it('lit l’auteur déclaré, sans jamais garder d’adresse email', function (string $tags, ?string $expected): void {
+        $xml = <<<XML
+            <rss version="2.0" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:itunes="http://www.itunes.com/dtds/podcast-1.0.dtd"><channel><title>M</title><link>https://m.example/</link>
+            <item><title>Un article</title><link>https://m.example/un-article</link>{$tags}</item></channel></rss>
+            XML;
+
+        expect((new FeedParser)->parse($xml)->items[0]->author)->toBe($expected);
+    })->with([
+        'dc:creator' => ['<dc:creator><![CDATA[Agence France Presse (AFP)]]></dc:creator>', 'Agence France Presse (AFP)'],
+        'deux auteurs' => ['<dc:creator>Camille Martin</dc:creator><dc:creator>Léa Roux</dc:creator>', 'Camille Martin, Léa Roux'],
+        'email et nom' => ['<author>redaction@m.example (Camille Martin)</author>', 'Camille Martin'],
+        'email seul' => ['<author>redaction@m.example</author>', null],
+        'itunes:author' => ['<itunes:author>Radio Libre</itunes:author>', 'Radio Libre'],
+        'aucun' => ['', null],
+    ]);
+
+    it('lit l’auteur d’une entrée Atom', function (): void {
+        $xml = '<feed xmlns="http://www.w3.org/2005/Atom"><title>M</title><link href="https://m.example/"/><entry><title>T</title><link href="https://m.example/t"/><id>t</id><author><name>Reuters</name><email>x@m.example</email></author></entry></feed>';
+
+        expect((new FeedParser)->parse($xml)->items[0]->author)->toBe('Reuters');
+    });
+});

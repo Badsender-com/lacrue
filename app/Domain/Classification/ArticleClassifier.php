@@ -73,6 +73,7 @@ final class ArticleClassifier
                     excerpt: (string) $article->excerpt,
                     excludedMappings: $context['excluded'],
                     declaredGenre: $article->declared_genre,
+                    author: $article->author,
                 ));
 
                 foreach ($result->themes as $assignment) {
@@ -92,6 +93,7 @@ final class ArticleClassifier
                     'format' => $result->format,
                     'is_sponsored' => $result->isSponsored,
                     'in_excluded_category' => $result->inExcludedCategory,
+                    'is_wire' => $result->isWire,
                     'subdivisions' => $result->subdivisions === [] ? null : $result->subdivisions,
                 ]);
                 if ($article->isDirty()) {

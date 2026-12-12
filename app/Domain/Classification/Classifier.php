@@ -132,6 +132,7 @@ final class Classifier
             proposedMappings: array_values($proposed),
             isSponsored: $this->matcher->hasSponsoredMarker(implode(' ', [$input->title, ...$input->categories]))
                 || $this->matcher->hasSponsoredOpening($input->excerpt),
+            isWire: $this->matcher->isWire($input->author, $input->excerpt),
             inExcludedCategory: $inExcludedCategory,
             subdivisions: array_values(array_unique($subdivisions)),
         );
