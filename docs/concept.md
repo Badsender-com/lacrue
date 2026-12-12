@@ -46,7 +46,7 @@ Catégories, titre et extrait sont lus ensemble ; un article garde deux thèmes 
 3. S'il y a plus de deux thèmes : d'abord ceux que donnent à la fois une catégorie et les mots ; s'il n'y en a pas, le thème que donnent le plus de catégories (ADR 030) ; puis ceux des mots (le plus de mots reconnus d'abord, dans le titre et dans l'extrait), puis les autres thèmes des catégories.
 4. Si ni catégorie ni mot ne range l'article, le thème par défaut du média (un ou deux, attribués à la main).
 
-À part, les lieux cités, via un dictionnaire de lieux, rattachent un article à une région (rubriques locales). Un nom de lieu qui est aussi un mot courant ne compte qu'écrit avec sa majuscule (« Tours », « la Manche », « la Réunion » ; pas « la réunion de bureau »), et le nom d'une personne souvent citée n'est pas un lieu (« Aude Lancelin »).
+À part, les lieux cités, via un dictionnaire de lieux, rattachent un article à une région (rubriques locales). Un nom de lieu qui est aussi un mot courant ne compte qu'écrit avec sa majuscule (« Tours », « la Manche », « la Réunion » ; pas « la réunion de bureau »), et un lieu qui est aussi un prénom ou un nom de famille (Aude, Nancy, Digne…) ne compte pas quand il touche un autre nom à majuscule (« Aude Lancelin », « Lucas Digne »), sauf juste après une préposition de lieu (« à Nancy Métropole »).
 
 Pour un flux, l'équipe peut écarter des débuts d'adresse (« /en/ » pour des traductions publiées dans le même flux) : ces éléments ne sont pas collectés (ADR 028).
 

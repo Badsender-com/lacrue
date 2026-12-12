@@ -39,12 +39,16 @@ final class RegionDirectory
     /** @var array<string, true> noms normalisés reconnus seulement hors d'un nom composé à trait d'union (« nord ») */
     private array $standalone = [];
 
+    /** @var list<string> noms de lieu qui sont aussi des prénoms ou des noms de famille, tels qu'écrits (« Aude ») */
+    private array $personNames = [];
+
     /**
      * @param  list<array{slug: string, label: string, departements?: list<array{code: string, nom: string, prefecture: string}>, villes?: list<string>, alias?: list<string>}>  $regions
      * @param  list<string>  $caseSensitive  noms qui sont aussi des mots courants (« Tours »)
      * @param  list<array{code: string, label: string, alias?: list<string>}>  $countries
      * @param  list<string>  $ignored  noms trop ambigus pour être reconnus seuls (« Vienne »)
      * @param  list<string>  $standalone  noms qui ne valent pas quand ils sont liés à un autre mot par un trait d'union (« Nord-Kivu »)
+     * @param  list<string>  $personNames  noms de lieu qui sont aussi des prénoms ou des noms de famille (« Aude », « Digne »)
      */
     public function __construct(
         array $regions,
@@ -53,7 +57,9 @@ final class RegionDirectory
         array $ignored = [],
         array $standalone = [],
         private readonly Normalizer $normalizer = new Normalizer,
+        array $personNames = [],
     ) {
+        $this->personNames = array_values(array_filter($personNames, static fn (string $name): bool => $name !== ''));
         $this->ignored = array_values(array_filter(array_map($this->normalizer->normalize(...), $ignored)));
         foreach ($standalone as $name) {
             $this->standalone[$this->normalizer->normalize($name)] = true;
@@ -105,10 +111,10 @@ final class RegionDirectory
             throw new InvalidArgumentException("Fichier de lieux introuvable : {$path}");
         }
 
-        /** @var array{regions: list<array{slug: string, label: string, departements?: list<array{code: string, nom: string, prefecture: string}>, villes?: list<string>, alias?: list<string>}>, sensibles_a_la_casse?: list<string>, pays?: list<array{code: string, label: string, alias?: list<string>}>, ignores?: list<string>, hors_noms_composes?: list<string>} $data */
+        /** @var array{regions: list<array{slug: string, label: string, departements?: list<array{code: string, nom: string, prefecture: string}>, villes?: list<string>, alias?: list<string>}>, sensibles_a_la_casse?: list<string>, pays?: list<array{code: string, label: string, alias?: list<string>}>, ignores?: list<string>, hors_noms_composes?: list<string>, aussi_des_personnes?: list<string>} $data */
         $data = json_decode($json, true, flags: JSON_THROW_ON_ERROR);
 
-        return new self($data['regions'], $data['sensibles_a_la_casse'] ?? [], $data['pays'] ?? [], $data['ignores'] ?? [], $data['hors_noms_composes'] ?? []);
+        return new self($data['regions'], $data['sensibles_a_la_casse'] ?? [], $data['pays'] ?? [], $data['ignores'] ?? [], $data['hors_noms_composes'] ?? [], personNames: $data['aussi_des_personnes'] ?? []);
     }
 
     /** @return array<string, string> slug => libellé */
@@ -162,6 +168,18 @@ final class RegionDirectory
     public function ignoredNames(): array
     {
         return $this->ignored;
+    }
+
+    /** @return list<string> noms de lieu qui sont aussi des prénoms ou des noms de famille, tels qu'écrits (« Aude ») */
+    public function personNames(): array
+    {
+        return $this->personNames;
+    }
+
+    /** Ce nom (normalisé) est-il un lieu connu, région ou pays ? */
+    public function isPlace(string $normalizedName): bool
+    {
+        return isset($this->regionsByName[$normalizedName]) || isset($this->countriesByName[$normalizedName]);
     }
 
     /** Ce lieu ne vaut-il que seul, pas dans un nom composé à trait d'union (« Nord », pas « Nord-Kivu ») ? */

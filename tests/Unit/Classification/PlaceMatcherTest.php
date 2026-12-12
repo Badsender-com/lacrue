@@ -142,18 +142,45 @@ it('exige la majuscule du mot courant dans un nom composé', function (string $t
     'Notre-Dame-des-Landes' => ['Dix ans après Notre-Dame-des-Landes', ['pays-de-la-loire']],
 ]);
 
-it('ne prend pas une personne pour un lieu', function (string $text, array $expected): void {
-    expect($this->places->regions($text))->toBe($expected)
+it('ne prend pas une personne pour un lieu, sans liste de personnes', function (string $text): void {
+    expect($this->places->regions($text))->toBe([])
         ->and($this->places->subdivisions($text))->toBe([]);
 })->with([
-    'Aude Lancelin' => ['« Extrême droite » avec Laurent Joly et Aude Lancelin', []],
-    'Lucas Digne' => ['Lucas Digne signe à Aston Villa', []],
+    'prénom puis nom' => ['« Extrême droite » avec Laurent Joly et Aude Lancelin'],
+    'une autre Aude' => ['Revenu universel, une fausse bonne idée ? avec Aude Vidal'],
+    'après une élision' => ['Le dernier livre d’Aude Lejeune'],
+    'nom de famille' => ['Lucas Digne signe à Aston Villa'],
+    'Nancy' => ['Un « Féminisme pour les 99 % », rencontre avec Nancy Fraser'],
+    'Rochefort' => ['Histoire des féminismes, avec Florence Rochefort'],
+    'Guéret' => ['Autour de « Les pires » de Lise Akoka et Romane Guéret'],
+    'Bourges' => ['Le spectacle « OVTR » de Gaëlle Bourges'],
+    'Laval' => ['Le procès de Pierre Laval, en 1945'],
+    'adresse à une personne' => ['Cher Teddy Riner – Boxing Day #102'],
 ]);
 
-it('reconnaît encore l’Aude et Digne quand ce sont des lieux', function (): void {
-    expect($this->places->regions('Inondations dans l’Aude'))->toBe(['occitanie'])
-        ->and($this->places->regions('Manifestation à Digne'))->toBe(['provence-alpes-cote-d-azur']);
-});
+it('reconnaît encore ces noms quand ce sont des lieux', function (string $text, array $expected): void {
+    expect($this->places->regions($text))->toBe($expected);
+})->with([
+    'après une élision' => ['Inondations dans l’Aude', ['occitanie']],
+    'après une préposition' => ['Manifestation à Digne', ['provence-alpes-cote-d-azur']],
+    'préposition, puis un mot à majuscule' => ['Grève des bus à Nancy Métropole', ['grand-est']],
+    'préposition en tête de titre' => ['À Laval Agglo, le budget voté', ['pays-de-la-loire']],
+    'en tête, suivi de deux-points' => ['Nancy : la grève continue', ['grand-est']],
+    'à côté d’un autre lieu' => ['Nancy Metz : la ligne fermée', ['grand-est']],
+    'seul dans une catégorie' => ['Bourges', ['centre-val-de-loire']],
+    'mot suivant en minuscule' => ['Bourges accueille le festival', ['centre-val-de-loire']],
+    'nom composé' => ['Une usine ferme dans le Loir-et-Cher', ['centre-val-de-loire']],
+]);
+
+it('exige la majuscule pour digne et champagne', function (string $text, array $expected): void {
+    expect($this->places->regions($text))->toBe($expected);
+})->with([
+    'adjectif' => ['Pour une fin de vie digne, avec Jean-Luc Romero', []],
+    'expression' => ['Un complot digne du KGB', []],
+    'boisson' => ['Les cadeaux non déclarés : montres de luxe et champagne', []],
+    'image' => ['La « courbe champagne » des émissions de CO₂', []],
+    'la région' => ['Les vendanges en Champagne', ['grand-est']],
+]);
 
 it('reconnaît les départements cités, par leur nom ou leur préfecture (ADR 038)', function (string $text, array $expected): void {
     expect($this->places->subdivisions($text))->toEqualCanonicalizing($expected);
