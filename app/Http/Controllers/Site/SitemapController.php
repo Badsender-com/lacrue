@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Controllers\Site;
 
 use App\Domain\Media\MediaDirectory;
+use App\Enums\FollowStatus;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\Response;
 
@@ -19,6 +20,9 @@ final class SitemapController extends Controller
         $base = rtrim((string) config('app.url'), '/');
         $urls = [$base.'/', $base.'/medias', $base.'/la-regle', $base.'/la-regle/mots', $base.'/confidentialite'];
         foreach ($directory->all() as $media) {
+            if ($media->follow_status === FollowStatus::Excluded) {
+                continue; // pas de fiche publique (ADR 041)
+            }
             $urls[] = $base.'/medias/'.rawurlencode((string) $media->slug);
         }
 

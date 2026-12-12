@@ -101,6 +101,9 @@ final class MediaDirectoryController extends Controller
 
     public function show(Media $media, MediaDiagnostic $mediaDiagnostic, DiagnosticPresenter $presenter, Dictionary $dictionary, QualityScore $quality, MediaReports $reports, ImageLibrary $images): View
     {
+        // Un média écarté par l'équipe n'a pas de fiche publique (ADR 041).
+        abort_if($media->follow_status === FollowStatus::Excluded, 404);
+
         $media->load(['feeds', 'themes' => fn ($q) => $q->orderBy('rank')]);
         $themeLabels = $dictionary->themeLabels();
 

@@ -232,7 +232,7 @@
                             </label>
                         </fieldset>
                         <label class="check"><input type="checkbox" name="exclude" value="1" @checked($item->follow_status === App\Enums\FollowStatus::Excluded)> Écarter ce média</label>
-                        <label for="excluded-{{ $item->id }}">Raison de l’écart (publiée sur la fiche)
+                        <label for="excluded-{{ $item->id }}">Raison de l’écart (interne ; la fiche n’est plus publiée)
                             <textarea id="excluded-{{ $item->id }}" name="excluded_reason">{{ $item->excluded_reason }}</textarea>
                         </label>
                         <div><button type="submit">Enregistrer</button></div>

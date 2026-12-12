@@ -9,6 +9,10 @@ Une infolettre qui rassemble, au rythme choisi par chaque lecteur et selon ses c
 - **LaCrue** est le logiciel libre. Une instance se configure sans toucher au code, et peut prendre un autre nom.
 - **La Crue** est la première instance, hébergée par Badsender, avec les médias du relevé Communivers. Le logiciel et l'instance partagent le même nom.
 
+## Les médias repris
+
+L'équipe de l'instance décide des médias qu'elle reprend. Un média est repris s'il publie un flux RSS lisible et s'il publie encore. Il ne l'est pas s'il diffuse des contenus contraires aux connaissances scientifiques établies (vaccins, climat…) ou des thèses complotistes. Un média écarté n'est ni dans les lettres, ni dans la liste publique, et n'a pas de fiche ; la raison de l'écart reste interne (ADR 041).
+
 ## Les règles qui ne se discutent pas
 
 Elles priment sur toute considération technique. Si une tâche semble demander de les contourner, on s'arrête et on pose la question.

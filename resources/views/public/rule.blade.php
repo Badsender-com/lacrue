@@ -62,7 +62,7 @@
             <section aria-labelledby="medias">
                 <h2 id="medias">{{ $sections['medias'] }}</h2>
                 <div class="lc-texte">
-                    <p>La liste part d’un relevé public de médias indépendants francophones. Un média est repris à deux conditions : il publie un flux RSS que nous pouvons lire (le fil d’articles que publie le média), et il publie encore. Un flux sans nouvel article depuis {{ $f['silentDays'] }} jours est signalé comme muet dans le diagnostic du média.</p>
+                    <p>La liste part d’un relevé public de médias indépendants francophones. C’est l’équipe qui décide des médias que nous reprenons. Un média est repris à deux conditions : il publie un flux RSS que nous pouvons lire (le fil d’articles que publie le média), et il publie encore. Nous ne reprenons pas un média qui diffuse des contenus contraires aux connaissances scientifiques établies (sur les vaccins ou le climat, par exemple) ou des thèses complotistes : la lettre renvoie vers des médias qui informent. Un média que nous écartons n’apparaît ni dans les lettres ni dans la liste des médias, et n’a pas de fiche. Un flux sans nouvel article depuis {{ $f['silentDays'] }} jours est signalé comme muet dans le diagnostic du média.</p>
                     <p>Aujourd’hui, nous reprenons <strong>{{ $n($f['included'], 'média', 'médias') }}</strong>.@if ($f['toFollow'] > 0) Nous aimerions en reprendre {{ $n($f['toFollow'], 'autre', 'autres') }} : leur flux manque ou ne se lit pas encore.@endif Chaque média a sa fiche publique, avec le diagnostic de son flux : <a class="lc-lien" href="{{ route('media.index') }}">Voir les médias que nous reprenons</a>.</p>
                 </div>
             </section>

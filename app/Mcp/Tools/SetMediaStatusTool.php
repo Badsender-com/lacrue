@@ -14,7 +14,7 @@ use Laravel\Mcp\Server\Attributes\Name;
 use Laravel\Mcp\Server\Tools\Annotations\IsDestructive;
 
 #[Name('set-media-status')]
-#[Description('Écarte un média (il sort des lettres et de la liste publique ; la raison est publiée sur sa fiche), ou rend la décision au diagnostic (repris, ou pas encore repris). Demandez toujours la raison à la personne. Sans apply=true, essai seulement.')]
+#[Description('Écarte un média (il sort des lettres, de la liste publique, et sa fiche n’est plus publiée ; la raison reste interne, dans l’administration et l’export des médias), ou rend la décision au diagnostic (repris, ou pas encore repris). Demandez toujours la raison à la personne. Sans apply=true, essai seulement.')]
 #[IsDestructive]
 final class SetMediaStatusTool extends AdminTool
 {
@@ -39,7 +39,7 @@ final class SetMediaStatusTool extends AdminTool
         return [
             'media' => $schema->string()->required(),
             'action' => $schema->string()->enum(['exclude', 'reinstate'])->required(),
-            'reason' => $schema->string()->description('Raison publique de l’écart, obligatoire pour exclude.'),
+            'reason' => $schema->string()->description('Raison de l’écart, obligatoire pour exclude ; interne (administration, export des médias).'),
             'apply' => $schema->boolean()->default(false),
         ];
     }

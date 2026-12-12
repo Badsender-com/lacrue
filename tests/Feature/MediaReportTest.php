@@ -138,12 +138,19 @@ describe('la fiche publique', function (): void {
             ->and(reportLine($this->get('/medias/beta')->getContent(), 'Novembre 2026'))->toBe(['moins de 10', 'moins de 10', 'moins de 10']);
     });
 
-    it('n’a pas de rapport pour un média pas encore repris ou écarté', function (string $status): void {
-        $this->beta->update(['follow_status' => $status, 'excluded_reason' => $status === 'excluded' ? 'Ligne éditoriale' : null]);
+    it('n’a pas de rapport pour un média pas encore repris', function (): void {
+        $this->beta->update(['follow_status' => 'to_follow']);
         clicksOn($this->beta, '2026-11-02', 50);
 
         $this->get('/medias/beta')->assertOk()->assertDontSee('id="rapport"', false)->assertDontSee('Clics vers ses articles');
-    })->with(['to_follow', 'excluded']);
+    });
+
+    it('n’a pas de fiche, donc pas de rapport, pour un média écarté (ADR 041)', function (): void {
+        $this->beta->update(['follow_status' => 'excluded', 'excluded_reason' => 'Ligne éditoriale']);
+        clicksOn($this->beta, '2026-11-02', 50);
+
+        $this->get('/medias/beta')->assertNotFound()->assertDontSee('Clics vers ses articles');
+    });
 
     it('explique en trois points comment lire les nombres', function (): void {
         $section = reportSection($this->get('/medias/alpha')->getContent());

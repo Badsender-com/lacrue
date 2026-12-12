@@ -137,11 +137,12 @@ it('explique sur sa fiche la panne d’un flux cassé', function (): void {
     $this->get('/medias/gamma')->assertOk()->assertSee('renvoie une page web, et non un flux RSS');
 });
 
-it('affiche la raison d’un média écarté', function (): void {
+it('ne publie ni la fiche ni le nom d’un média écarté (ADR 041)', function (): void {
     Media::where('slug', 'chabe')->update(['follow_status' => FollowStatus::Excluded, 'excluded_reason' => 'Boutique en ligne, pas un média d’information.']);
 
-    $this->get('/medias/chabe')->assertOk()->assertSee('Écarté')->assertSee('Boutique en ligne')->assertDontSee('/100</small>', false)->assertDontSee('Comment ce score est calculé');
+    $this->get('/medias/chabe')->assertNotFound()->assertDontSee('Boutique en ligne');
     $this->get('/medias')->assertDontSee('Chabe!');
+    $this->get('/sitemap.xml')->assertDontSee('/medias/chabe');
 });
 
 it('ne publie jamais la note de l’équipe ni la date de contact', function (): void {

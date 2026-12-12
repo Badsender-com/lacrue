@@ -175,7 +175,7 @@ final class MediaEditor
     {
         $reason = trim($reason);
         if ($reason === '' || mb_strlen($reason) > 1000) {
-            throw ValidationException::withMessages(['excluded_reason' => 'Indiquez pourquoi ce média est écarté (1000 caractères au plus) : la raison est affichée sur sa fiche.']);
+            throw ValidationException::withMessages(['excluded_reason' => 'Indiquez pourquoi ce média est écarté (1000 caractères au plus).']);
         }
         $before = $this->snapshot($media);
         $media->fill(['follow_status' => FollowStatus::Excluded, 'follow_reason' => null, 'excluded_reason' => $reason, 'follow_updated_at' => now()])->save();
