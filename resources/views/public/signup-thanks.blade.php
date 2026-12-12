@@ -21,8 +21,9 @@
         <div class="lc-message lc-message--info" role="status">
             @include('public.partials.icon', ['name' => 'info'])
             <div>
-                <p class="lc-message-titre">Vous ne voyez rien ?</p>
-                <p>Regardez dans les indésirables ou l’onglet “Promotions”. Si cette adresse était déjà inscrite et confirmée, rien ne change : vos réglages restent ceux d’avant.</p>
+                <p class="lc-message-titre">Regardez aussi dans vos indésirables</p>
+                <p>{{ config('app.name') }} est toute jeune : les filtres anti-spam ne la connaissent pas encore, et rangent parfois sa lettre dans les indésirables (ou l’onglet “Promotions”). Si vous l’y trouvez, signalez-la comme “pas un spam” et ajoutez {{ config('mail.from.address') }} à vos contacts : c’est ainsi que {{ config('app.name') }} se fait une réputation, et que les lettres suivantes arrivent au bon endroit.</p>
+                <p>Si cette adresse était déjà inscrite et confirmée, rien ne change : vos réglages restent ceux d’avant.</p>
             </div>
         </div>
 

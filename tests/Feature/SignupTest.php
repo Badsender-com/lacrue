@@ -246,3 +246,11 @@ describe('les départements à privilégier (ADR 038)', function (): void {
         expect(Subscriber::count())->toBe(0);
     });
 });
+
+it('invite à regarder dans les indésirables, en disant pourquoi', function (): void {
+    config(['mail.from.address' => 'bonjour@exemple.fr']);
+    $this->get('/inscription/merci')->assertOk()
+        ->assertSee('Regardez aussi dans vos indésirables')
+        ->assertSee('les filtres anti-spam ne la connaissent pas encore')
+        ->assertSee('ajoutez bonjour@exemple.fr à vos contacts');
+});
