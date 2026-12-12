@@ -118,6 +118,9 @@ Route::withoutMiddleware([StartSession::class, ShareErrorsFromSession::class, Pr
 Route::prefix('admin')->name('admin.')->middleware(['throttle:120,1', 'auth'])->group(function (): void {
     Route::get('/securite', SecurityController::class)->name('security');
     Route::post('/securite/acces/{client}', [SecurityController::class, 'revoke'])->where('client', '[A-Za-z0-9-]{1,64}')->name('security.revoke');
+    // Navigateurs de confiance (ADR 039) : en oublier un, ou tous.
+    Route::post('/securite/navigateurs/{browser}', [SecurityController::class, 'forgetBrowser'])->whereNumber('browser')->name('security.browser.forget');
+    Route::post('/securite/navigateurs', [SecurityController::class, 'forgetAllBrowsers'])->name('security.browsers.forget');
 });
 Route::prefix('admin')->name('admin.')->middleware(['throttle:120,1', 'auth', RequireTwoFactor::class])->group(function (): void {
     Route::redirect('/', '/admin/flux');

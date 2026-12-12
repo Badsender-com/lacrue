@@ -21,7 +21,7 @@ final class PrivacyController extends Controller
      * Marqueurs remplacés, par liste blanche : un marqueur glissé par erreur vers une clé secrète
      * (identifiants IMAP, par exemple) reste affiché tel quel au lieu de révéler sa valeur.
      */
-    public const MARKERS = '/\{((?:signup|send|fetch|freshness|feedback|admin_journal|delivery|media_report|reconfirm|images)\.[a-z_]+|contact_email)\}/';
+    public const MARKERS = '/\{((?:signup|send|fetch|freshness|feedback|admin_journal|admin_trusted_browsers|delivery|media_report|reconfirm|images)\.[a-z_]+|contact_email)\}/';
 
     public function __invoke(): View
     {

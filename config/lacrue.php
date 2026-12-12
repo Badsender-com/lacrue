@@ -272,6 +272,13 @@ return [
         'retention_days' => (int) env('LACRUE_ADMIN_JOURNAL_RETENTION_DAYS', 365),
     ],
 
+    // Navigateurs de confiance de l'administration (ADR 039) : après un second facteur réussi,
+    // la case « Faire confiance à ce navigateur » le saute pendant N jours (0 : pas de case).
+    // Le mot de passe reste toujours demandé.
+    'admin_trusted_browsers' => [
+        'days' => (int) env('LACRUE_ADMIN_TRUSTED_BROWSER_DAYS', 30),
+    ],
+
     // Inscription (T18) : heures d'envoi proposées (heure de l'instance, toutes les 30 minutes),
     // et valeurs déjà choisies dans le formulaire.
     'signup' => [

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Console\Commands;
 
 use App\Domain\Admin\OAuthAccess;
+use App\Domain\Admin\TrustedBrowsers;
 use App\Models\User;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
@@ -16,7 +17,8 @@ use Illuminate\Support\Str;
  * mot de passe provisoire affiché une seule fois, à changer depuis /admin/securite. Le second
  * facteur s'active à la première connexion. --reset-2fa l'efface (téléphone perdu, sans code de
  * secours) et donne un nouveau mot de passe provisoire ; --delete retire le compte. Les sessions
- * ouvertes du compte sont fermées à chaque réinitialisation.
+ * ouvertes du compte sont fermées et ses navigateurs de confiance oubliés (ADR 039) à chaque
+ * réinitialisation.
  */
 final class AdminUser extends Command
 {
@@ -65,7 +67,7 @@ final class AdminUser extends Command
             ])->save();
             $this->closeSessions($user);
             app(OAuthAccess::class)->revoke($user, reason: 'mcp.revoke_all', label: 'second facteur réinitialisé');
-            $this->info("Second facteur effacé pour {$email}, sessions et accès MCP fermés.");
+            $this->info("Second facteur effacé pour {$email}, sessions, navigateurs de confiance et accès MCP fermés.");
             $this->line("Nouveau mot de passe provisoire (affiché une seule fois) : {$password}");
             $this->line('À la connexion : réactiver le second facteur, puis changer ce mot de passe.');
 
@@ -82,16 +84,17 @@ final class AdminUser extends Command
         if (! $user->wasRecentlyCreated) {
             $this->closeSessions($user);
         }
-        $this->info(($user->wasRecentlyCreated ? 'Compte créé' : 'Mot de passe réinitialisé, sessions fermées')." pour {$email}.");
+        $this->info(($user->wasRecentlyCreated ? 'Compte créé' : 'Mot de passe réinitialisé, sessions et navigateurs de confiance fermés')." pour {$email}.");
         $this->line("Mot de passe provisoire (affiché une seule fois) : {$password}");
         $this->line('À la connexion sur /admin : activer le second facteur, puis changer ce mot de passe.');
 
         return self::SUCCESS;
     }
 
-    /** Ferme les sessions ouvertes du compte (sessions en base, SESSION_DRIVER=database). */
+    /** Ferme les sessions ouvertes du compte (sessions en base, SESSION_DRIVER=database) et oublie ses navigateurs de confiance. */
     private function closeSessions(User $user): void
     {
+        app(TrustedBrowsers::class)->revokeAll($user);
         if (config('session.driver') === 'database') {
             DB::table((string) config('session.table', 'sessions'))->where('user_id', $user->id)->delete();
         }

@@ -17,6 +17,8 @@
 
     @if (session('status') === 'password-updated')
         <p class="status" role="status">Mot de passe changé.</p>
+    @elseif (is_string(session('status')) && str_contains(session('status'), ' '))
+        <p class="status" role="status">{{ session('status') }}</p>
     @endif
 
     <section aria-labelledby="two-factor-title">
@@ -83,6 +85,37 @@
                 </div>
                 <button type="submit">Changer le mot de passe</button>
             </form>
+        </section>
+
+        <section aria-labelledby="browsers-title">
+            <h2 id="browsers-title">Navigateurs de confiance</h2>
+            @if ($trustDays > 0)
+                <p>Depuis un navigateur de confiance, le mot de passe suffit pour vous connecter pendant {{ $trustDays }} jours ; ailleurs, le code du second facteur est demandé. Pour en ajouter un, cochez la case sous le code lors de la connexion. Changer le mot de passe ou le second facteur les oublie tous.</p>
+            @else
+                <p>Cette instance demande le second facteur à chaque connexion.</p>
+            @endif
+            @if ($trustedBrowsers->isEmpty())
+                <p>Aucun navigateur de confiance.</p>
+            @else
+                <ul>
+                    @foreach ($trustedBrowsers as $browser)
+                        <li>
+                            <strong>{{ $browser->label }}</strong>@if ($browser->id === $currentBrowser) (ce navigateur)@endif,
+                            depuis le {{ $browser->created_at->setTimezone('Europe/Paris')->format('d/m/Y') }},
+                            @if ($browser->last_used_at) dernière connexion le {{ $browser->last_used_at->setTimezone('Europe/Paris')->format('d/m/Y à H:i') }}, @endif
+                            jusqu’au {{ $browser->expires_at->setTimezone('Europe/Paris')->format('d/m/Y') }}
+                            <form method="post" action="{{ route('admin.security.browser.forget', $browser->id) }}" style="display:inline">
+                                @csrf
+                                <button type="submit" class="secondary">Oublier</button>
+                            </form>
+                        </li>
+                    @endforeach
+                </ul>
+                <form method="post" action="{{ route('admin.security.browsers.forget') }}">
+                    @csrf
+                    <button type="submit">Oublier tous les navigateurs</button>
+                </form>
+            @endif
         </section>
 
         <section aria-labelledby="mcp-title">

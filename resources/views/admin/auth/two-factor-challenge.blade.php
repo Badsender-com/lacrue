@@ -20,6 +20,12 @@
                 <input id="recovery_code" name="recovery_code" type="text" autocomplete="off">
             </div>
         </details>
+        @if ($trustDays > 0)
+            <p>
+                <label style="display:inline-flex;align-items:center;gap:.5rem;min-height:44px"><input type="checkbox" name="trust_browser" value="1" style="width:1.25rem;height:1.25rem"> Faire confiance à ce navigateur pendant {{ $trustDays }} jours</label><br>
+                <span class="muted">Le mot de passe restera demandé. Ne cochez pas sur un ordinateur partagé.</span>
+            </p>
+        @endif
         <p><button type="submit">Valider</button></p>
     </form>
 @endsection
