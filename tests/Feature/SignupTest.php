@@ -219,3 +219,30 @@ it('enregistre « aussi les médias locaux d’autres régions », décochée pa
     $this->post('/inscription', signup(['other_local_media' => '1']))->assertRedirect('/inscription/merci');
     expect(Subscriber::sole()->readerSettings()->otherLocalMedia)->toBeTrue();
 });
+
+describe('les départements à privilégier (ADR 038)', function (): void {
+    it('les propose sous chaque région qui en compte plusieurs, repliés', function (): void {
+        $this->get('/')
+            ->assertSee('data-affiner="auvergne-rhone-alpes"', false)
+            ->assertSee('Toute la région · préciser des départements')
+            ->assertSee('value="FR-38"', false)
+            ->assertDontSee('data-affiner="la-reunion"', false);
+    });
+
+    it('enregistre ceux des régions choisies et ignore les autres', function (): void {
+        $this->post('/inscription', signup([
+            'regions' => ['auvergne-rhone-alpes'],
+            'subdivisions' => ['FR-38', 'FR-26', 'FR-29'],
+        ]))->assertRedirect('/inscription/merci');
+
+        $subscriber = Subscriber::sole();
+        expect($subscriber->preferences->subdivisions)->toBe(['FR-26', 'FR-38'])
+            ->and($subscriber->readerSettings()->subdivisions)->toBe(['auvergne-rhone-alpes' => ['FR-26', 'FR-38']]);
+    });
+
+    it('refuse un code inconnu', function (): void {
+        $this->post('/inscription', signup(['regions' => ['bretagne'], 'subdivisions' => ['FR-99']]))
+            ->assertStatus(422)->assertSee('Choisissez des départements dans la liste.');
+        expect(Subscriber::count())->toBe(0);
+    });
+});

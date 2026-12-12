@@ -24,7 +24,7 @@ final class Preferences
     public const PAUSES = ['1w' => '1 semaine', '1m' => '1 mois', '3m' => '3 mois'];
 
     /**
-     * @param  array{frequency: Frequency, send_times: list<string>, weekly_day: int|null, themes: list<string>, countries: list<string>, regions: list<string>, formats: list<string>, investigations_only: bool, exclude_paywalled: bool, other_local_media: bool, max_items: int, timezone?: string}  $settings
+     * @param  array{frequency: Frequency, send_times: list<string>, weekly_day: int|null, themes: list<string>, countries: list<string>, regions: list<string>, subdivisions?: list<string>|null, formats: list<string>, investigations_only: bool, exclude_paywalled: bool, other_local_media: bool, max_items: int, timezone?: string}  $settings
      * @param  list<int>  $priority
      * @param  list<int>  $excluded
      */

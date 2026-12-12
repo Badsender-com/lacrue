@@ -18,6 +18,9 @@ final class Subdivisions
     /** @var array<string, array{label: string, country: string, type: string}>|null */
     private ?array $all = null;
 
+    /** @var array<string, array<string, string>>|null région => (code => nom) */
+    private ?array $byRegion = null;
+
     public function __construct(private readonly ?string $path = null) {}
 
     /** @return array<string, array{label: string, country: string, type: string}> code => zone, dans l'ordre du fichier */
@@ -28,11 +31,15 @@ final class Subdivisions
         }
         $data = json_decode((string) file_get_contents($this->path ?? (string) config('lacrue.data.places')), true, 512, JSON_THROW_ON_ERROR);
         $all = [];
+        $byRegion = [];
         foreach ((array) ($data['regions'] ?? []) as $region) {
             foreach ((array) ($region['departements'] ?? []) as $department) {
-                $all['FR-'.$department['code']] = ['label' => (string) $department['nom'], 'country' => 'FR', 'type' => 'département'];
+                $code = 'FR-'.$department['code'];
+                $all[$code] = ['label' => (string) $department['nom'], 'country' => 'FR', 'type' => 'département'];
+                $byRegion[(string) $region['slug']][$code] = (string) $department['nom'];
             }
         }
+        $this->byRegion = $byRegion;
         foreach ((array) ($data['subdivisions'] ?? []) as $country) {
             foreach ((array) ($country['items'] ?? []) as $item) {
                 $all[(string) $item['code']] = ['label' => (string) $item['nom'], 'country' => (string) $country['pays'], 'type' => (string) $country['type']];
@@ -40,6 +47,52 @@ final class Subdivisions
         }
 
         return $this->all = $all;
+    }
+
+    /**
+     * Départements d'une région française (inscription locale par zone, ADR 038).
+     *
+     * @return array<string, string> code => nom, dans l'ordre du fichier
+     */
+    public function departments(string $region): array
+    {
+        $this->all();
+
+        return $this->byRegion[$region] ?? [];
+    }
+
+    /** Région française d'un département (« FR-38 » → « auvergne-rhone-alpes »), null sinon. */
+    public function region(string $code): ?string
+    {
+        $this->all();
+        foreach ((array) $this->byRegion as $region => $departments) {
+            if (isset($departments[$code])) {
+                return $region;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Départements choisis par un lecteur, rangés par région ; ceux dont la région n'est pas
+     * choisie sont laissés de côté (décocher une région efface ses départements).
+     *
+     * @param  list<string>  $codes
+     * @param  list<string>  $regions
+     * @return array<string, list<string>> région => codes, dans l'ordre du fichier
+     */
+    public function byChosenRegion(array $codes, array $regions): array
+    {
+        $grouped = [];
+        foreach ($regions as $region) {
+            $kept = array_values(array_intersect(array_keys($this->departments($region)), $codes));
+            if ($kept !== []) {
+                $grouped[$region] = $kept;
+            }
+        }
+
+        return $grouped;
     }
 
     public function has(string $code): bool

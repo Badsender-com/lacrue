@@ -18,6 +18,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property list<string> $themes
  * @property list<string> $countries
  * @property list<string> $regions
+ * @property list<string>|null $subdivisions départements à privilégier, codes « FR-38 » (ADR 038)
  * @property list<string> $formats
  * @property bool $investigations_only
  * @property bool $exclude_paywalled
@@ -40,6 +41,7 @@ class SubscriberPreference extends Model
             'themes' => 'array',
             'countries' => 'array',
             'regions' => 'array',
+            'subdivisions' => 'array',
             'formats' => 'array',
             'investigations_only' => 'boolean',
             'exclude_paywalled' => 'boolean',

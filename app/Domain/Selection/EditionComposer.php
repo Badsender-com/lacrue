@@ -44,7 +44,7 @@ final class EditionComposer
     ): ComposedEdition {
         $eligible = array_values(array_filter($articles, fn (ArticleCard $a): bool => $this->passesFilters($a, $settings)));
         $sections = $this->sections($settings, $eligible, $allThemes);
-        $placed = $this->place($eligible, $sections);
+        $placed = $this->place($eligible, $sections, $settings);
         $limits = $this->allocate($placed, $settings->maxItems, $settings->priorityMediaIds, $this->picker->priorityLetterCap($settings->maxItems));
 
         $composed = [];
@@ -61,25 +61,44 @@ final class EditionComposer
             foreach ($placed[$index] as $card) {
                 $cards[$card->id] = $card;
             }
-            $picked = $this->picker->pick(
-                array_map(static fn (ArticleCard $c): Candidate => $c->candidate(), $placed[$index]),
-                $limit,
-                $section->key(),
-                $editionKey,
-                $settings->priorityMediaIds,
-                $exposures[$section->key()] ?? [],
-                $shown[$section->key()] ?? [],
-                $at,
-                $priorityLeft,
-                $priorityUsed,
-            );
-            foreach ($picked as $candidate) {
-                if (in_array($candidate->mediaId, $settings->priorityMediaIds, true)) {
-                    $priorityUsed[$candidate->mediaId] = ($priorityUsed[$candidate->mediaId] ?? 0) + 1;
+            // Rubrique locale avec des départements choisis (ADR 038) : les médias dont les zones les
+            // touchent passent d'abord, le reste de la région complète. Toujours un article par média.
+            $near = $kind === Section::REGION ? ($settings->subdivisions[$slug] ?? []) : [];
+            $groups = $near === []
+                ? [$placed[$index]]
+                : [
+                    array_values(array_filter($placed[$index], static fn (ArticleCard $c): bool => $c->mediaCovers($near))),
+                    array_values(array_filter($placed[$index], static fn (ArticleCard $c): bool => ! $c->mediaCovers($near))),
+                ];
+            $picked = [];
+            foreach ($groups as $group) {
+                $room = $limit - count($picked);
+                $taken = array_flip(array_map(static fn (Candidate $c): int => $c->mediaId, $picked));
+                $group = array_values(array_filter($group, static fn (ArticleCard $c): bool => ! isset($taken[$c->mediaId])));
+                if ($room <= 0 || $group === []) {
+                    continue;
                 }
-                if (isset($priorityLeft[$candidate->mediaId])) {
-                    $priorityLeft[$candidate->mediaId] = max(0, $priorityLeft[$candidate->mediaId] - 1);
+                $chosen = $this->picker->pick(
+                    array_map(static fn (ArticleCard $c): Candidate => $c->candidate(), $group),
+                    $room,
+                    $section->key(),
+                    $editionKey,
+                    $settings->priorityMediaIds,
+                    $exposures[$section->key()] ?? [],
+                    $shown[$section->key()] ?? [],
+                    $at,
+                    $priorityLeft,
+                    $priorityUsed,
+                );
+                foreach ($chosen as $candidate) {
+                    if (in_array($candidate->mediaId, $settings->priorityMediaIds, true)) {
+                        $priorityUsed[$candidate->mediaId] = ($priorityUsed[$candidate->mediaId] ?? 0) + 1;
+                    }
+                    if (isset($priorityLeft[$candidate->mediaId])) {
+                        $priorityLeft[$candidate->mediaId] = max(0, $priorityLeft[$candidate->mediaId] - 1);
+                    }
                 }
+                array_push($picked, ...$chosen);
             }
             $composed[] = new Section($kind, $slug, array_map(static fn (Candidate $c): ArticleCard => $cards[$c->articleId], $picked));
         }
@@ -100,14 +119,15 @@ final class EditionComposer
     }
 
     /**
-     * Un média local n'entre que si le lecteur a choisi sa région, a demandé les médias locaux d'autres
-     * régions, ou le suit en priorité (préférence déclarée, jamais déduite).
+     * Un média local n'entre que si le lecteur a choisi sa région ou l'un de ses départements, a demandé
+     * les médias locaux d'autres régions, ou le suit en priorité (préférence déclarée, jamais déduite).
      */
     private function localMediaAllowed(ArticleCard $article, ReaderSettings $settings): bool
     {
         return $article->mediaRegion === null
             || $settings->otherLocalMedia
             || in_array($article->mediaRegion, $settings->regions, true)
+            || $article->mediaCovers($settings->allSubdivisions())
             || in_array($article->mediaId, $settings->priorityMediaIds, true);
     }
 
@@ -159,12 +179,16 @@ final class EditionComposer
      * @param  list<array{0: string, 1: string}>  $sections
      * @return array<int, list<ArticleCard>> index de rubrique => articles
      */
-    private function place(array $eligible, array $sections): array
+    private function place(array $eligible, array $sections, ReaderSettings $settings): array
     {
         $placed = array_fill(0, count($sections), []);
         foreach ($eligible as $article) {
             foreach ($sections as $index => [$kind, $slug]) {
-                $fits = $kind === Section::THEME ? in_array($slug, $article->themes, true) : in_array($slug, $article->regions, true);
+                // Rubrique locale : un article qui cite la région, ou d'un média local dont les zones
+                // touchent les départements choisis dans cette région (même si le média est rangé ailleurs).
+                $fits = $kind === Section::THEME
+                    ? in_array($slug, $article->themes, true)
+                    : in_array($slug, $article->regions, true) || $article->mediaCovers($settings->subdivisions[$slug] ?? []);
                 if ($fits) {
                     $placed[$index][] = $article;
 

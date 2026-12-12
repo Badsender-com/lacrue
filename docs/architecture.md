@@ -67,7 +67,7 @@ La logique métier vit dans `app/Domain`, sans dépendre des contrôleurs : elle
 | `article_places` | régions rattachées | article_id, region |
 | `category_mappings` | correspondance par média | media_id, valeur_normalisee, theme (ou null si ignorée ou hors sélection), statut (propose, valide, rejete, hors_selection), nb_articles, valide_par, valide_le |
 | `subscribers` | un abonné | email, statut (en_attente, actif, pause, desinscrit), cle_preferences, inscrit_le, confirme_le (ADR 007), ip_inscription (purgée après N jours), consentement_clics, derniere_reconfirmation |
-| `subscriber_preferences` | réglages | subscriber_id, rythme, heures (JSON, heure locale du lecteur), jour_hebdo, fuseau (identifiant IANA, ADR 022), themes (JSON ordonné), pays (JSON), regions (JSON), formats (JSON), seulement_enquetes, exclure_payants, medias_locaux_ailleurs, volume_max |
+| `subscriber_preferences` | réglages | subscriber_id, rythme, heures (JSON, heure locale du lecteur), jour_hebdo, fuseau (identifiant IANA, ADR 022), themes (JSON ordonné), pays (JSON), regions (JSON), departements (JSON, codes « FR-38 » à privilégier dans les régions choisies, ADR 038), formats (JSON), seulement_enquetes, exclure_payants, medias_locaux_ailleurs, volume_max |
 | `subscriber_media` | médias suivis ou exclus | subscriber_id, media_id, mode (prioritaire, exclu) |
 | `editions` | un envoi composé | subscriber_id, prevu_le, periode_debut, periode_fin, statut (compose, envoye, vide, erreur), objet, nb_articles, nb_medias |
 | `edition_items` | contenu d'un envoi | edition_id, article_id, rubrique, position |
@@ -97,7 +97,7 @@ Les migrations (`database/migrations/2026_11_21_*`) et les modèles (`app/Models
 | `delivery_stats` | day (heure de Paris), hard_bounces, soft_bounces, complaints, sender_side, erased : compteurs globaux des rebonds et plaintes, rien d'individuel (T35) |
 | `subscriber_soft_bounces` | subscriber_id, day : jours de refus passager d'un abonné, effacés au-delà de 30 jours et avec lui (T35) |
 | `signup_stats` | day (heure de Paris), signups (lettres de bienvenue envoyées), confirmed, expired, welcome_unsubscribes, reconfirmed, reconfirm_paused, reconfirm_erased : compteurs globaux, rien d'individuel (ADR 007, T20, T36) |
-| `subscriber_preferences` | subscriber_id, frequency (`daily`, `twice_daily`, `weekly`), send_times, weekly_day (1 = lundi), timezone (IANA, fuseau de l'instance par défaut, T41), themes, countries, regions, formats, investigations_only, exclude_paywalled, other_local_media, max_items |
+| `subscriber_preferences` | subscriber_id, frequency (`daily`, `twice_daily`, `weekly`), send_times, weekly_day (1 = lundi), timezone (IANA, fuseau de l'instance par défaut, T41), themes, countries, regions, subdivisions (départements à privilégier, rangés par région à la lecture : `Subdivisions::byChosenRegion`, ADR 038), formats, investigations_only, exclude_paywalled, other_local_media, max_items |
 | `subscriber_media` | subscriber_id, media_id, mode (`priority`, `excluded`) |
 | `editions` | subscriber_id, scheduled_for, period_start, period_end, status (`composed`, `sent`, `empty`, `failed`), subject, items_count, media_count |
 | `edition_items` | edition_id, article_id, section, position |
@@ -195,7 +195,7 @@ Commande `lacrue:send-due`, chaque minute. Elle prend les abonnés actifs et con
 
 1. **Fenêtre de fraîcheur** (ADR 008) : articles dont la date effective (publication, à défaut collecte) date de moins de 3 jours (10 pour l'hebdomadaire). À la première lecture d'un flux, ses archives gardent leur date de publication comme date de collecte.
 2. **Candidats** : articles de la période (par `premiere_vue`) qui passent d'abord les règles de l'instance, les mêmes pour tous (`InstanceRules`, appliqué par `EditionBuilder` : langue dans `lacrue.selection.languages` ou inconnue, ni `is_sponsored` ni `in_excluded_category`, ADR 026 et 027), puis ses filtres : thèmes, pays, régions, formats, seulement enquêtes, payants exclus, médias exclus.
-3. **Rubriques** : une par thème choisi, plus une par région choisie. Un article va dans la première rubrique, dans l'ordre du lecteur, où il a sa place. Un article de média local rangé hors de la rubrique de sa région porte l'étiquette « Local », comme « Abonnés » pour un article payant ; les lecteurs d'écran entendent « Média local, » suivi de la région (`mail.partials.tag`, `ItemView::$placeLabel`, calculé par `EditionViewFactory`) : un affichage, sans effet sur la sélection.
+3. **Rubriques** : une par thème choisi, plus une par région choisie. Un article va dans la première rubrique, dans l'ordre du lecteur, où il a sa place. Une rubrique de région reçoit aussi les articles des médias locaux dont les zones (ADR 037) touchent les départements que le lecteur y a précisés, même rangés dans une autre région ; ces médias sont tirés d'abord, le reste de la région complète (ADR 038). Un article de média local rangé hors de la rubrique de sa région porte l'étiquette « Local », comme « Abonnés » pour un article payant ; les lecteurs d'écran entendent « Média local, » suivi de la région (`mail.partials.tag`, `ItemView::$placeLabel`, calculé par `EditionViewFactory`) : un affichage, sans effet sur la sélection.
 4. **Répartition du volume** : `volume_max` réparti entre rubriques au prorata des articles disponibles, avec un minimum d'un par rubrique non vide.
 5. **Règle de diversité** (`DiversityPicker`), par rubrique :
    - grouper les candidats par média ;
@@ -223,7 +223,7 @@ Commande `lacrue:preview {email|profil}` : compose sans envoyer et écrit le HTM
 
 ## Inscription et préférences
 
-- Formulaire : email, rythme et heures, thèmes, régions, médias payants, médias à écarter, consentement au comptage des clics.
+- Formulaire : email, rythme et heures, thèmes, régions et, sous chacune, départements à privilégier (repliés, ADR 038), médias payants, médias à écarter, consentement au comptage des clics.
 - Protection contre les robots : champ piège, délai minimum de remplissage, limite par IP, refus des domaines jetables (liste locale), vérification MX du domaine.
 - La lettre de bienvenue confirme l'inscription (ADR 007) : l'abonné est créé « en attente », la lettre de bienvenue, composée selon ses choix, part tout de suite avec un bouton « Confirmer mon inscription ». Aucune autre lettre tant qu'il n'a pas confirmé, par un bouton sur une page du site (POST, jamais à l'ouverture ni à la visite du lien). Sans confirmation sous 7 jours, l'abonné et ses préférences sont supprimés. Pas de seconde lettre de bienvenue avant 24 heures pour une même adresse en attente. La lettre de bienvenue reprend l'édition du dernier créneau d'envoi des réglages choisis (vide : composée à l'instant) ; rien n'est enregistré à l'envoi ; à la confirmation, ses articles sont enregistrés dans `article_exposures` pour ce créneau, jamais dans `media_exposures` (ADR 012).
 - Centre de préférences sans mot de passe via la clé ; mêmes réglages, plus pause, désinscription et suppression des données.

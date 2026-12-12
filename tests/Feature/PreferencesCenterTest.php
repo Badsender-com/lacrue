@@ -216,3 +216,25 @@ it('enregistre et réaffiche « aussi les médias locaux d’autres régions »'
     expect($this->subscriber->refresh()->readerSettings()->otherLocalMedia)->toBeTrue();
     $this->get($this->url)->assertSee('name="other_local_media" value="1" checked', false);
 });
+
+it('enregistre et réaffiche les départements à privilégier', function (): void {
+    $this->post($this->url, preferences(['regions' => ['bretagne'], 'subdivisions' => ['FR-29', 'FR-56']]));
+
+    expect($this->subscriber->refresh()->preferences->subdivisions)->toBe(['FR-29', 'FR-56']);
+    $this->get($this->url)
+        ->assertSee('En priorité : Finistère, Morbihan')
+        ->assertSee('value="FR-29" data-nom="Finistère" checked', false);
+
+    $this->post($this->url, preferences(['regions' => []]));
+    expect($this->subscriber->refresh()->preferences->subdivisions)->toBeNull();
+});
+
+it('montre d’abord les médias mis à part, et les autres dans un dépliant', function (): void {
+    $this->get($this->url)->assertSee('Tous vos médias sont en “Normal”.')->assertSee('Régler un média (2)');
+
+    $this->post($this->url, preferences(['media' => [$this->basta->id => 'priority']]));
+
+    $this->get($this->url)
+        ->assertSeeInOrder(['Vos choix (1)', 'Basta!', 'Régler un autre média (1)', 'Reporterre', 'Enregistrer mes réglages'])
+        ->assertSee('class="lc-barre-enregistrer"', false);
+});

@@ -83,7 +83,7 @@ final class EditionBuilder
         $rules = InstanceRules::fromConfig();
 
         return Article::query()
-            ->with(['themes:id,article_id,theme', 'places:id,article_id,region', 'media:id,country,region,follow_status'])
+            ->with(['themes:id,article_id,theme', 'places:id,article_id,region', 'media:id,country,region,subdivisions,follow_status'])
             ->where('first_seen_at', '>=', $from)
             ->where('first_seen_at', '<', $to)
             ->whereHas('media', fn ($q) => $q->where('follow_status', '!=', FollowStatus::Excluded->value)->orWhereNull('follow_status'))
@@ -107,6 +107,7 @@ final class EditionBuilder
                 firstSeenAt: $a->first_seen_at->toDateTimeImmutable(),
                 freshAt: $this->freshness->effectiveDate($a->published_at, $a->first_seen_at),
                 mediaRegion: $a->media?->region,
+                mediaSubdivisions: $a->media->subdivisions ?? [],
             ))
             ->filter(static fn (ArticleCard $c): bool => $c->freshAt !== null && $c->freshAt >= $from && $c->freshAt <= $to)
             ->values()

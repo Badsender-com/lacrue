@@ -29,7 +29,15 @@ final readonly class ArticleCard
         public ?DateTimeImmutable $freshAt = null,
         /** Région du média s'il est local, null pour un média national ou étranger. */
         public ?string $mediaRegion = null,
+        /** @var list<string> zones du média local (ADR 037), codes ISO 3166-2 */
+        public array $mediaSubdivisions = [],
     ) {}
+
+    /** @param  list<string>  $codes */
+    public function mediaCovers(array $codes): bool
+    {
+        return $codes !== [] && array_intersect($this->mediaSubdivisions, $codes) !== [];
+    }
 
     public function candidate(): Candidate
     {

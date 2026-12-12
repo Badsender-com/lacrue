@@ -23,7 +23,7 @@
         'weekly_day' => $error('weekly_day'),
         'timezone' => $error('timezone'),
         'themes' => $error('themes', 'themes.*'),
-        'regions' => $error('regions', 'regions.*'),
+        'regions' => $error('regions', 'regions.*', 'subdivisions', 'subdivisions.*'),
         'form' => $error('form'),
     ];
     $labels = ['email' => 'Adresse email', 'frequency' => 'Rythme', 'time_1' => 'Heure d’envoi', 'time_2' => 'Seconde heure', 'weekly_day' => 'Jour d’envoi', 'timezone' => 'Fuseau horaire', 'themes' => 'Thèmes', 'regions' => 'Régions', 'form' => 'Formulaire'];
@@ -131,15 +131,11 @@
 
                 <fieldset class="lc-groupe" id="regions" @if ($described('regions', 'regions-hint') !== '') aria-describedby="{{ $described('regions', 'regions-hint') }}" @endif>
                     <legend class="lc-label">Actualité locale <small>(facultatif)</small></legend>
-                    <p class="lc-aide" id="regions-hint">Chaque région choisie ajoute une rubrique locale à votre lettre.</p>
+                    <p class="lc-aide" id="regions-hint">Chaque région choisie ajoute une rubrique locale à votre lettre. Vous pouvez y préciser des départements : leurs médias passent en premier.</p>
                     @include('public.partials.field-error', ['id' => 'regions-error', 'message' => $fieldErrors['regions']])
                     <details class="lc-depliant" @if ($values['regions'] !== []) open @endif>
                         <summary class="lc-lien lc-lien--action">{{ $values['regions'] === [] ? 'Choisir des régions' : 'Régions choisies : '.implode(', ', array_map(fn ($r) => $regions[$r] ?? $r, $values['regions'])) }}@include('public.partials.icon', ['name' => 'chevron', 'small' => true])</summary>
-                        <div class="lc-grille-2">
-                            @foreach ($regions as $slug => $label)
-                                <label class="lc-carte"><input class="lc-coche" type="checkbox" name="regions[]" value="{{ $slug }}" {{ in_array($slug, $values['regions'], true) ? 'checked' : '' }}>{{ $label }}</label>
-                            @endforeach
-                        </div>
+                        @include('public.partials.region-choices')
                     </details>
                     <label class="lc-option"><input class="lc-coche" type="checkbox" id="other_local_media" name="other_local_media" value="1" {{ $values['other_local_media'] ? 'checked' : '' }} aria-describedby="other-local-hint"><span><strong>Aussi les médias locaux d’autres régions</strong><span id="other-local-hint">Sans cette case, un média local n’apparaît dans vos lettres que si vous avez choisi sa région.</span></span></label>
                 </fieldset>

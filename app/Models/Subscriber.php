@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Models;
 
+use App\Domain\Media\Subdivisions;
 use App\Domain\Selection\ReaderSettings;
 use App\Enums\ContentFormat;
 use App\Enums\SubscriberMediaMode;
@@ -127,6 +128,7 @@ class Subscriber extends Model
             priorityMediaIds: $ids(SubscriberMediaMode::Priority),
             excludedMediaIds: $ids(SubscriberMediaMode::Excluded),
             otherLocalMedia: $preferences->other_local_media,
+            subdivisions: app(Subdivisions::class)->byChosenRegion($preferences->subdivisions ?? [], $preferences->regions ?? []),
         );
     }
 }

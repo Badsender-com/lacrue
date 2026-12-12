@@ -116,6 +116,17 @@ code, .lc-code { font-family: var(--font-code); font-size: 0.88em; background: v
 .lc-carte:has(.lc-coche:checked), .lc-carte.est-choisi { background: var(--fond-choisi); box-shadow: inset 0 0 0 2px var(--encre); font-weight: 600; }
 .lc-carte:has(.lc-coche:focus-visible), .lc-carte.est-focus { outline: var(--focus-epaisseur) solid var(--focus); outline-offset: var(--focus-decalage); }
 
+/* Bouton d'enregistrement des préférences, toujours à portée tant que le formulaire défile */
+.lc-barre-enregistrer { position: sticky; bottom: 0; z-index: 2; margin: 0 calc(-1 * var(--espace-2)); padding: var(--espace-2); background: var(--fond); box-shadow: 0 -1px 0 var(--bord-carte); }
+/* Départements sous une région (ADR 038) */
+.lc-region { display: flex; flex-direction: column; gap: var(--espace-1); }
+.lc-region:has(.lc-affiner[open]) { grid-column: 1 / -1; }
+.lc-affiner > summary { display: flex; align-items: center; min-height: 44px; font-size: 15px; cursor: pointer; }
+.lc-affiner-liste { display: flex; flex-wrap: wrap; gap: var(--espace-1); margin: 0; padding: 0 0 var(--espace-1); border: 0; }
+.lc-affiner-liste legend { margin-bottom: var(--espace-1); padding: 0; font-size: 15px; color: var(--encre-douce); }
+.lc-pastille { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; box-sizing: border-box; padding: 0 12px; background: var(--fond); box-shadow: inset 0 0 0 1px var(--bord-carte); font-size: 15px; cursor: pointer; }
+.lc-pastille:has(.lc-coche:checked) { background: var(--fond-choisi); box-shadow: inset 0 0 0 2px var(--encre); font-weight: 600; }
+.lc-pastille:has(.lc-coche:focus-visible) { outline: var(--focus-epaisseur) solid var(--focus); outline-offset: var(--focus-decalage); }
 .lc-option { display: flex; gap: 14px; align-items: flex-start; cursor: pointer; }
 .lc-option strong { display: block; font-family: var(--font-titre); font-size: 17px; font-weight: 600; line-height: 1.3; }
 .lc-option span span { display: block; font-size: 15px; line-height: 1.5; color: var(--encre-douce); }

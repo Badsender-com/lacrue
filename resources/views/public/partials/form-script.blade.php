@@ -17,8 +17,23 @@
     });
     syncFrequency();
 
+    // Départements à privilégier : visibles sous une région cochée, résumé tenu à jour.
+    var refines = Array.prototype.slice.call(form.querySelectorAll('[data-affiner]'));
+    function syncRefine(block) {
+        var region = form.querySelector('input[name="regions[]"][value="' + block.getAttribute('data-affiner') + '"]');
+        block.hidden = !(region && region.checked);
+        var names = Array.prototype.map.call(block.querySelectorAll('input[name="subdivisions[]"]:checked'), function (i) { return i.getAttribute('data-nom'); });
+        block.querySelector('[data-affiner-resume]').textContent = names.length === 0 ? 'Toute la région · préciser des départements' : 'En priorité : ' + names.join(', ');
+    }
+    refines.forEach(syncRefine);
+    form.addEventListener('change', function (e) {
+        if (e.target.name !== 'regions[]' && e.target.name !== 'subdivisions[]') return;
+        refines.forEach(function (block) { if (block.contains(e.target) || block.getAttribute('data-affiner') === e.target.value) syncRefine(block); });
+    });
+
     // Liste des médias : seulement dans le centre de préférences.
-    var rows = Array.prototype.slice.call(form.querySelectorAll('[data-media]'));
+    var mediaList = document.getElementById('media-list');
+    var rows = mediaList ? Array.prototype.slice.call(mediaList.querySelectorAll('[data-media]')) : [];
     var filter = document.getElementById('media-filter');
     var count = document.getElementById('media-count');
     var showAll = document.getElementById('media-all');
@@ -38,7 +53,7 @@
             row.hidden = !visible;
             if (visible) shown++;
         });
-        var scope = all || (themes.length === 0 && regions.length === 0) ? ' repris' : ' dans vos thèmes et vos régions';
+        var scope = all || (themes.length === 0 && regions.length === 0) ? '' : ' dans vos thèmes et vos régions';
         count.textContent = shown === 0 ? 'Aucun média' + scope : shown + (shown > 1 ? ' médias' : ' média') + scope;
         showAll.hidden = all;
     }

@@ -66,6 +66,7 @@ final class Signup
                 'themes' => $data->themes,
                 'countries' => [],
                 'regions' => $data->regions,
+                'subdivisions' => $data->subdivisions === [] ? null : $data->subdivisions,
                 'formats' => [],
                 'investigations_only' => false,
                 'exclude_paywalled' => $data->excludePaywalled,

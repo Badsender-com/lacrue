@@ -20,6 +20,7 @@ use App\Domain\Images\ImageSlimmer;
 use App\Domain\Images\MetadataStripper;
 use App\Domain\Mail\LinkBuilder;
 use App\Domain\Mail\UtmLinkBuilder;
+use App\Domain\Media\Subdivisions;
 use App\Domain\Network\OutboundUrlGuard;
 use App\Domain\Selection\DiversityPicker;
 use App\Domain\Selection\Freshness;
@@ -56,6 +57,8 @@ class AppServiceProvider extends ServiceProvider
         // l'administration ou par le serveur MCP serve aussitôt, même dans le worker (ADR 016).
         $this->app->scoped(Dictionary::class, fn (): Dictionary => Dictionary::fromFile((string) config('lacrue.data.dictionary'), DictionaryWords::fromDatabase(), DictionaryWords::exclusionsFromDatabase()));
         $this->app->scoped(DictionaryMatcher::class, fn ($app): DictionaryMatcher => new DictionaryMatcher($app->make(Dictionary::class)));
+        // Lu une fois par requête ou par envoi : les réglages de chaque abonné en ont besoin (ADR 038).
+        $this->app->singleton(Subdivisions::class, fn (): Subdivisions => new Subdivisions);
         $this->app->singleton(RegionDirectory::class, fn (): RegionDirectory => RegionDirectory::fromFile((string) config('lacrue.data.places')));
 
         $this->app->singleton(Freshness::class, fn (): Freshness => new Freshness(

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Forms;
 
+use App\Domain\Media\Subdivisions;
 use App\Domain\Subscriptions\DisposableDomains;
 use App\Domain\Subscriptions\MailDomainChecker;
 use App\Domain\Subscriptions\Timezones;
@@ -62,6 +63,7 @@ final class SubscriptionForm
         return [
             'themes' => (array) config('lacrue.themes'),
             'regions' => (array) config('lacrue.regions'),
+            'departments' => $this->departments(),
             'countries' => array_map(static fn (array $c): string => (string) $c['label'], (array) config('lacrue.countries')),
             'formats' => $this->offeredFormats(),
             'volumes' => (array) config('lacrue.volumes'),
@@ -89,6 +91,7 @@ final class SubscriptionForm
             'timezone' => Text::of($request, 'timezone'),
             'themes' => $list($request->input('themes')),
             'regions' => $list($request->input('regions')),
+            'subdivisions' => $list($request->input('subdivisions')),
             'exclude_paywalled' => $request->boolean('exclude_paywalled'),
             'other_local_media' => $request->boolean('other_local_media'),
             'media' => is_array($media) ? array_filter($media, 'is_string') : [],
@@ -132,6 +135,8 @@ final class SubscriptionForm
             'themes.*' => ['distinct', Rule::in(array_keys((array) config('lacrue.themes')))],
             'regions' => ['array'],
             'regions.*' => ['distinct', Rule::in(array_keys((array) config('lacrue.regions')))],
+            'subdivisions' => ['array'],
+            'subdivisions.*' => ['distinct', Rule::in(array_keys(array_merge([], ...array_values($this->departments()))))],
         ];
 
         if ($preferences) {
@@ -184,6 +189,7 @@ final class SubscriptionForm
             'themes.min' => 'Choisissez au moins un thème.',
             'themes.*' => 'Choisissez des thèmes dans la liste.',
             'regions.*' => 'Choisissez des régions dans la liste.',
+            'subdivisions.*' => 'Choisissez des départements dans la liste.',
             'countries.*' => 'Choisissez des territoires dans la liste.',
             'formats.*' => 'Choisissez des formats dans la liste.',
             'max_items.*' => 'Choisissez un nombre d’articles dans la liste.',
@@ -239,6 +245,40 @@ final class SubscriptionForm
     public function regions(array $input): array
     {
         return array_values(array_intersect(array_keys((array) config('lacrue.regions')), (array) $input['regions']));
+    }
+
+    /**
+     * Départements à privilégier : seulement ceux des régions cochées (décocher une région efface
+     * ses départements), dans l'ordre du fichier des lieux.
+     *
+     * @param  array<string, mixed>  $input
+     * @return list<string>
+     */
+    public function subdivisions(array $input): array
+    {
+        $grouped = app(Subdivisions::class)->byChosenRegion((array) ($input['subdivisions'] ?? []), $this->regions($input));
+
+        return array_merge([], ...array_values($grouped));
+    }
+
+    /**
+     * Départements proposés sous chaque région qui en compte plusieurs (une région d'outre-mer
+     * n'en a qu'un : rien à préciser).
+     *
+     * @return array<string, array<string, string>> région => (code => nom)
+     */
+    public function departments(): array
+    {
+        $subdivisions = app(Subdivisions::class);
+        $departments = [];
+        foreach (array_keys((array) config('lacrue.regions')) as $region) {
+            $list = $subdivisions->departments((string) $region);
+            if (count($list) > 1) {
+                $departments[(string) $region] = $list;
+            }
+        }
+
+        return $departments;
     }
 
     /**

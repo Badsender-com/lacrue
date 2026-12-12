@@ -22,6 +22,7 @@ final readonly class ReaderSettings
      * @param  list<int>  $priorityMediaIds
      * @param  list<int>  $excludedMediaIds
      * @param  bool  $otherLocalMedia  médias locaux d'autres régions que les siennes aussi (sinon : seulement ceux de ses régions)
+     * @param  array<string, list<string>>  $subdivisions  région choisie => départements à privilégier dans sa rubrique (ADR 038)
      */
     public function __construct(
         public Frequency $frequency,
@@ -35,7 +36,14 @@ final readonly class ReaderSettings
         public array $priorityMediaIds = [],
         public array $excludedMediaIds = [],
         public bool $otherLocalMedia = false,
+        public array $subdivisions = [],
     ) {}
+
+    /** @return list<string> tous les départements à privilégier */
+    public function allSubdivisions(): array
+    {
+        return array_merge([], ...array_values($this->subdivisions));
+    }
 
     /**
      * Réglages d'un profil de test (data/profils-exemple.json), écrit avec les mots français du relevé.
@@ -74,6 +82,7 @@ final readonly class ReaderSettings
             priorityMediaIds: $ids('medias_prioritaires'),
             excludedMediaIds: $ids('medias_exclus'),
             otherLocalMedia: (bool) ($profile['medias_locaux_ailleurs'] ?? false),
+            subdivisions: array_map(static fn (mixed $codes): array => array_values((array) $codes), (array) ($profile['departements'] ?? [])),
         );
     }
 }

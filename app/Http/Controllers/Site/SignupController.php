@@ -66,6 +66,7 @@ final class SignupController extends Controller
             otherLocalMedia: $input['other_local_media'],
             clicksConsent: $input['clicks_consent'],
             timezone: $this->form->timezone($input),
+            subdivisions: $this->form->subdivisions($input),
         ));
 
         if ($subscriber !== null) {
@@ -99,7 +100,7 @@ final class SignupController extends Controller
 
         return [
             'email' => '', 'frequency' => Frequency::Daily->value, 'time_1' => $first, 'time_2' => $second,
-            'weekly_day' => (string) config('lacrue.signup.default_weekly_day'), 'timezone' => '', 'themes' => [], 'regions' => [],
+            'weekly_day' => (string) config('lacrue.signup.default_weekly_day'), 'timezone' => '', 'themes' => [], 'regions' => [], 'subdivisions' => [],
             'exclude_paywalled' => false, 'other_local_media' => false, 'media' => [], 'clicks_consent' => false,
         ];
     }

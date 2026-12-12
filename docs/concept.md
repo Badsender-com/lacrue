@@ -25,7 +25,7 @@ Elles priment sur toute considération technique. Si une tâche semble demander 
 |---|---|
 | Rythme | une fois par jour, deux fois par jour, une fois par semaine. Heures (et jour pour l'hebdo) choisies dès l'inscription, dans le fuseau horaire du lecteur (choisi dans une liste, proposé d'après la région d'outre-mer ou le pays cochés, Paris sinon ; jamais deviné de l'adresse IP ou de l'appareil). Le fuseau ne change que l'heure d'envoi et les dates de la lettre, pas la sélection |
 | Thèmes | au moins un parmi les 14 thèmes (voir `data/dictionnaire.json`) |
-| Territoires | pays (France, Belgique, Suisse, Québec, Maghreb) ; en France, une ou plusieurs régions, chacune ajoute une rubrique locale |
+| Territoires | pays (France, Belgique, Suisse, Québec, Maghreb) ; en France, une ou plusieurs régions, chacune ajoute une rubrique locale ; sous une région, des départements à privilégier : les médias locaux qui y publient passent d'abord dans la rubrique |
 | Formats | articles, vidéos, podcasts et radio, revues ; option « seulement les enquêtes » |
 | Articles réservés aux abonnés | inclus par défaut avec la mention « Réservé aux abonnés », ou retirés |
 | Médias | tous par défaut ; certains en priorité, d'autres exclus |
