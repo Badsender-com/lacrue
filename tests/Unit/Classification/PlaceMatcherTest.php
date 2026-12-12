@@ -122,7 +122,38 @@ it('ne prend pas une réunion pour La Réunion', function (string $text, array $
     'réunion d’information' => ['Réunion d’information des parents d’élèves', []],
     'l’île' => ['Cyclone : alerte rouge à La Réunion', ['la-reunion']],
     'l’île, sans article' => ['Grève générale en Guadeloupe et à la Réunion', ['la-reunion', 'guadeloupe']],
+    'la réunion, sans majuscule' => ['La réunion de bureau a été reportée', []],
+    'réunion en début de titre' => ['Réunion ouverte du Comité de Soutien à la Palestine 31', []],
+    'réunion suivie d’un adjectif' => ['Réunion antispéciste mardi soir', []],
+    'l’île, avec l’article en minuscule' => ['Cyclone : la Réunion en alerte rouge', ['la-reunion']],
+    'l’île, son nom long' => ['Sur l’île de La Réunion, la grève continue', ['la-reunion']],
 ]);
+
+it('ne donne pas de département à une réunion', function (): void {
+    expect($this->places->subdivisions('La réunion de bureau a été reportée'))->toBe([])
+        ->and($this->places->subdivisions('Grève des enseignants à La Réunion'))->toBe(['FR-974']);
+});
+
+it('exige la majuscule du mot courant dans un nom composé', function (string $text, array $expected): void {
+    expect($this->places->regions($text))->toBe($expected);
+})->with([
+    'Loir-et-Cher' => ['Une usine ferme dans le Loir-et-Cher', ['centre-val-de-loire']],
+    'Lot-et-Garonne' => ['Les agriculteurs du Lot-et-Garonne', ['nouvelle-aquitaine']],
+    'Notre-Dame-des-Landes' => ['Dix ans après Notre-Dame-des-Landes', ['pays-de-la-loire']],
+]);
+
+it('ne prend pas une personne pour un lieu', function (string $text, array $expected): void {
+    expect($this->places->regions($text))->toBe($expected)
+        ->and($this->places->subdivisions($text))->toBe([]);
+})->with([
+    'Aude Lancelin' => ['« Extrême droite » avec Laurent Joly et Aude Lancelin', []],
+    'Lucas Digne' => ['Lucas Digne signe à Aston Villa', []],
+]);
+
+it('reconnaît encore l’Aude et Digne quand ce sont des lieux', function (): void {
+    expect($this->places->regions('Inondations dans l’Aude'))->toBe(['occitanie'])
+        ->and($this->places->regions('Manifestation à Digne'))->toBe(['provence-alpes-cote-d-azur']);
+});
 
 it('reconnaît les départements cités, par leur nom ou leur préfecture (ADR 038)', function (string $text, array $expected): void {
     expect($this->places->subdivisions($text))->toEqualCanonicalizing($expected);

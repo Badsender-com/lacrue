@@ -10,7 +10,8 @@ namespace App\Domain\Classification;
  * Les noms se reconnaissent en mots entiers, dans l'ordre, le plus long d'abord : une fois
  * « Pays de la Loire » reconnu, ses mots ne servent plus, et « Loire » (le département,
  * en Auvergne-Rhône-Alpes) ne se déclenche pas. Les noms qui sont aussi des mots courants
- * doivent garder leur majuscule (« Tours », mais pas « des tours »).
+ * doivent garder leur majuscule (« Tours », mais pas « des tours »), y compris dans un nom de
+ * plusieurs mots (« la Réunion », mais pas « la réunion de bureau »).
  *
  * Certains noms courts ne valent que seuls, pas liés à un autre mot par un trait d'union
  * (data/lieux.json, « hors_noms_composes ») : « Nord » est le département, mais « Nord-Kivu »
@@ -19,13 +20,13 @@ namespace App\Domain\Classification;
  */
 final class PlaceMatcher
 {
-    /** @var list<array{0: string, 1: ?string, 2: ?string, 3: bool}> nom normalisé, région (null : expression neutralisée), graphie exigée ; les plus longs d'abord */
+    /** @var list<array{0: string, 1: ?string, 2: list<string>, 3: bool}> nom normalisé, région (null : expression neutralisée), mots dont la majuscule est exigée ; les plus longs d'abord */
     private array $regionNames = [];
 
-    /** @var list<array{0: string, 1: ?string, 2: ?string, 3: bool}> nom normalisé, code pays (null : expression neutralisée), graphie exigée */
+    /** @var list<array{0: string, 1: ?string, 2: list<string>, 3: bool}> nom normalisé, code pays (null : expression neutralisée), mots dont la majuscule est exigée */
     private array $countryNames = [];
 
-    /** @var list<array{0: string, 1: ?string, 2: ?string, 3: bool}> nom normalisé, code de département (null : autre lieu, ou expression neutralisée), graphie exigée */
+    /** @var list<array{0: string, 1: ?string, 2: list<string>, 3: bool}> nom normalisé, code de département (null : autre lieu, ou expression neutralisée), mots dont la majuscule est exigée */
     private array $subdivisionNames = [];
 
     public function __construct(RegionDirectory $directory, private readonly Normalizer $normalizer = new Normalizer)
@@ -55,7 +56,7 @@ final class PlaceMatcher
     }
 
     /**
-     * @param  list<array{0: string, 1: ?string, 2: ?string, 3: bool}>  $names
+     * @param  list<array{0: string, 1: ?string, 2: list<string>, 3: bool}>  $names
      * @return list<string>
      */
     private function find(array $names, string $text): array
@@ -68,7 +69,7 @@ final class PlaceMatcher
         $haystack = ' '.$normalized.' ';
         $joined = null;
         $found = [];
-        foreach ($names as [$name, $target, $spelling, $standalone]) {
+        foreach ($names as [$name, $target, $spellings, $standalone]) {
             $needle = ' '.$name.' ';
             if (! str_contains($haystack, $needle)) {
                 continue;
@@ -80,8 +81,10 @@ final class PlaceMatcher
                     continue;
                 }
             }
-            if ($spelling !== null && preg_match('/(?<![\p{L}\p{N}])'.preg_quote($spelling, '/').'(?![\p{L}\p{N}])/u', $text) !== 1) {
-                continue;
+            foreach ($spellings as $spelling) {
+                if (preg_match('/(?<![\p{L}\p{N}])'.preg_quote($spelling, '/').'(?![\p{L}\p{N}])/u', $text) !== 1) {
+                    continue 2;
+                }
             }
             if ($target !== null) {
                 $found[$target] = true;
@@ -95,13 +98,13 @@ final class PlaceMatcher
 
     /**
      * @param  array<string, ?string>  $names  nom normalisé => cible (null : expression neutralisée)
-     * @return list<array{0: string, 1: ?string, 2: ?string, 3: bool}>
+     * @return list<array{0: string, 1: ?string, 2: list<string>, 3: bool}>
      */
     private function prepare(array $names, RegionDirectory $directory): array
     {
         $prepared = [];
         foreach ($names as $name => $target) {
-            $prepared[] = [(string) $name, $target, $target === null ? null : $directory->caseSensitiveSpelling((string) $name), $target !== null && $directory->isStandaloneOnly((string) $name)];
+            $prepared[] = [(string) $name, $target, $target === null ? [] : $directory->caseSensitiveSpellings((string) $name), $target !== null && $directory->isStandaloneOnly((string) $name)];
         }
         usort($prepared, static fn (array $a, array $b): int => substr_count($b[0], ' ') <=> substr_count($a[0], ' ') ?: strlen($b[0]) <=> strlen($a[0]));
 

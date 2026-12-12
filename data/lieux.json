@@ -1,6 +1,6 @@
 {
   "_note": "Lieux reconnus dans les articles (T11) et dans la colonne pays de medias.csv (T04). Liste maison : 18 régions, leurs départements et préfectures, des villes et des territoires (alias), et les pays proposés au lecteur. Les noms sont comparés après normalisation (minuscules, sans accents, ponctuation en espaces), en mots entiers ; le nom le plus long l'emporte (« Pays de la Loire » n'est pas le département de la Loire).",
-  "_note_casse": "Noms qui sont aussi des mots courants (« des tours », « la manche », « en berne ») : reconnus seulement écrits avec leur majuscule.",
+  "_note_casse": "Noms qui sont aussi des mots courants (« des tours », « la manche », « en berne ») : reconnus seulement écrits avec leur majuscule, y compris dans un nom de plusieurs mots (« la Réunion » est l'île, « la réunion de bureau » n'est pas un lieu). La Réunion n'a pas d'alias « Réunion » seul : un titre qui commence par « Réunion » parle presque toujours d'une réunion.",
   "sensibles_a_la_casse": [
     "Tours",
     "Nice",
@@ -40,7 +40,7 @@
     "Agde",
     "Réunion"
   ],
-  "_note_ignores": "Noms et expressions qui ne désignent pas un lieu français, retirés du texte avant la recherche : noms trop ambigus seuls (Vienne : département, ville de l'Isère et capitale de l'Autriche ; Saint-Denis : Seine-Saint-Denis et préfecture de La Réunion ; Valence : aussi en Espagne ; Loire : le fleuve plus souvent que le département), et expressions où un nom de département n'est pas un lieu (« Nord-Sud », « Corée du Nord »). Les formes longues restent reconnues (Haute-Vienne, Seine-Saint-Denis, Loire-Atlantique).",
+  "_note_ignores": "Noms et expressions qui ne désignent pas un lieu français, retirés du texte avant la recherche : noms trop ambigus seuls (Vienne : département, ville de l'Isère et capitale de l'Autriche ; Saint-Denis : Seine-Saint-Denis et préfecture de La Réunion ; Valence : aussi en Espagne ; Loire : le fleuve plus souvent que le département), expressions où un nom de département n'est pas un lieu (« Nord-Sud », « Corée du Nord »), et personnes citées souvent dont le nom est un lieu (« Aude Lancelin », « Lucas Digne »). Les formes longues restent reconnues (Haute-Vienne, Seine-Saint-Denis, Loire-Atlantique).",
   "ignores": [
     "Vienne",
     "Saint-Denis",
@@ -66,7 +66,9 @@
     "Réunion du",
     "Réunion de",
     "Réunion des",
-    "Réunion d'"
+    "Réunion d'",
+    "Aude Lancelin",
+    "Lucas Digne"
   ],
   "_note_composes": "Noms reconnus seulement seuls, pas liés à un autre mot par un trait d'union : « Nord » est le département, mais « Nord-Kivu » (RDC), « Rhénanie-du-Nord » ou « Nord-Ouest » ne sont pas en France. Les noms composés de la liste (« Nord-Pas-de-Calais ») restent reconnus.",
   "hors_noms_composes": [
@@ -902,7 +904,6 @@
         "Le Tampon"
       ],
       "alias": [
-        "Réunion",
         "île de La Réunion"
       ]
     },

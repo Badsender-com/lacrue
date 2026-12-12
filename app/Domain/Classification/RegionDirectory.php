@@ -30,6 +30,9 @@ final class RegionDirectory
     /** @var array<string, string> nom normalisé => nom tel qu'écrit, pour les noms sensibles à la casse */
     private array $caseSensitive = [];
 
+    /** @var array<string, string> nom normalisé => nom tel qu'écrit dans data/lieux.json (le premier vu) */
+    private array $spellings = [];
+
     /** @var list<string> expressions normalisées qui ne désignent pas un lieu (« nord sud », « coree du nord ») */
     private array $ignored = [];
 
@@ -78,6 +81,7 @@ final class RegionDirectory
                 $normalized = $this->normalizer->normalize($name);
                 if ($normalized !== '' && ! isset($skip[$normalized])) {
                     $this->regionsByName[$normalized] ??= $region['slug'];
+                    $this->spellings[$normalized] ??= $name;
                 }
             }
         }
@@ -88,6 +92,7 @@ final class RegionDirectory
                 $normalized = $this->normalizer->normalize($name);
                 if ($normalized !== '' && ! isset($skip[$normalized])) {
                     $this->countriesByName[$normalized] ??= $country['code'];
+                    $this->spellings[$normalized] ??= $name;
                 }
             }
         }
@@ -165,10 +170,32 @@ final class RegionDirectory
         return isset($this->standalone[$normalizedName]);
     }
 
-    /** Nom tel qu'il doit être écrit, si ce lieu est aussi un mot courant ; null sinon. */
-    public function caseSensitiveSpelling(string $normalizedName): ?string
+    /**
+     * Mots qui doivent garder leur majuscule pour que ce lieu soit reconnu : le nom entier s'il
+     * est aussi un mot courant (« Tours »), ou, dans un nom de plusieurs mots, chaque mot courant
+     * qu'il écrit avec une majuscule (« Réunion » dans « La Réunion », « Cher » dans
+     * « Loir-et-Cher »). Ainsi « la Réunion » reste l'île, mais « la réunion de bureau » n'est
+     * pas un lieu. Un mot écrit en minuscule dans le nom (« Catalogne nord ») n'est pas exigé.
+     *
+     * @return list<string>
+     */
+    public function caseSensitiveSpellings(string $normalizedName): array
     {
-        return $this->caseSensitive[$normalizedName] ?? null;
+        if (isset($this->caseSensitive[$normalizedName])) {
+            return [$this->caseSensitive[$normalizedName]];
+        }
+        if (! str_contains($normalizedName, ' ') || ! isset($this->spellings[$normalizedName])) {
+            return [];
+        }
+
+        $required = [];
+        foreach (preg_split('/[\s\x{2010}\x{2011}\x{2013}\'’-]+/u', $this->spellings[$normalizedName], flags: PREG_SPLIT_NO_EMPTY) ?: [] as $word) {
+            if (isset($this->caseSensitive[$this->normalizer->normalize($word)]) && preg_match('/^\p{Lu}/u', $word) === 1) {
+                $required[] = $word;
+            }
+        }
+
+        return $required;
     }
 
     /** Région d'un nom de lieu exact (« Grenoble », « Isère », « Île-de-France »), ou null. */
