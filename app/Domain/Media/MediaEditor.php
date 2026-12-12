@@ -27,10 +27,10 @@ use Illuminate\Validation\ValidationException;
 final class MediaEditor
 {
     /** Champs modifiables directement ; le reste a son chemin (thèmes, flux, suivi). */
-    public const FIELDS = ['name', 'website_url', 'country', 'network', 'has_newsletter', 'newsletter_url', 'mastodon_url', 'social_links', 'donation_url', 'subscription_url', 'logo_url', 'favicon_url', 'description', 'team_note', 'last_contacted_at', 'independence_status', 'independence_checked_at', 'reviewed_at', 'subdivisions'];
+    public const FIELDS = ['name', 'website_url', 'country', 'network', 'has_newsletter', 'newsletter_url', 'mastodon_url', 'social_links', 'donation_url', 'subscription_url', 'logo_url', 'favicon_url', 'description', 'team_note', 'outreach_note', 'contact_url', 'last_contacted_at', 'independence_status', 'independence_checked_at', 'reviewed_at', 'subdivisions'];
 
     /** Suivi interne de l'équipe, jamais publié : aucune page publique ni aucun export ne les montre. */
-    public const INTERNAL_FIELDS = ['team_note', 'last_contacted_at', 'independence_status', 'independence_checked_at', 'reviewed_at'];
+    public const INTERNAL_FIELDS = ['team_note', 'outreach_note', 'contact_url', 'last_contacted_at', 'independence_status', 'independence_checked_at', 'reviewed_at'];
 
     public function __construct(
         private readonly AdminJournal $journal,
@@ -64,6 +64,9 @@ final class MediaEditor
 
         if (array_key_exists('social_links', $valid)) {
             $valid['social_links'] = SocialLinks::clean((array) $valid['social_links']) ?: null;
+        }
+        if (array_key_exists('contact_url', $valid)) {
+            $valid['contact_url'] = self::contact($valid['contact_url']);
         }
         $media = Media::create([
             'slug' => $this->uniqueSlug((string) $valid['name']),
@@ -106,6 +109,9 @@ final class MediaEditor
             }
             if ($field === 'subdivisions') {
                 $value = Subdivisions::clean(is_array($value) ? $value : null);
+            }
+            if ($field === 'contact_url') {
+                $value = self::contact($value);
             }
             $media->setAttribute($field, is_string($value) ? (trim($value) === '' ? null : trim($value)) : $value);
         }
@@ -192,6 +198,17 @@ final class MediaEditor
         return $media;
     }
 
+    /** Adresse email seule : écrite mailto:, pour qu'elle s'ouvre d'un clic. Vide : null. */
+    private static function contact(mixed $value): ?string
+    {
+        $value = trim((string) $value);
+        if ($value === '') {
+            return null;
+        }
+
+        return filter_var($value, FILTER_VALIDATE_EMAIL) !== false ? 'mailto:'.$value : $value;
+    }
+
     /** @return array<string, mixed> */
     public function snapshot(Media $media): array
     {
@@ -228,6 +245,15 @@ final class MediaEditor
             'favicon_url' => ['nullable', 'url:http,https', 'max:2048'],
             'description' => ['nullable', 'string', 'max:300'],
             'team_note' => ['nullable', 'string', 'max:5000'],
+            // Prise de contact (jamais publiée) : ce qu'on veut dire au média, et comment le joindre.
+            'outreach_note' => ['nullable', 'string', 'max:5000'],
+            'contact_url' => ['nullable', 'string', 'max:2048', static function (string $attribute, mixed $value, \Closure $fail): void {
+                $value = trim((string) $value);
+                $email = preg_replace('/^mailto:/i', '', $value);
+                if ($value !== '' && ! Str::isUrl($value, ['http', 'https']) && filter_var($email, FILTER_VALIDATE_EMAIL) === false) {
+                    $fail('Le contact est l’adresse http(s) d’une page de contact, ou l’adresse email générique que publie le média.');
+                }
+            }],
             'last_contacted_at' => ['nullable', 'date', 'before_or_equal:today'],
             // Suivi interne des revues de fiche (jamais publié) ; le détail va dans team_note.
             'independence_status' => ['nullable', Rule::enum(IndependenceStatus::class)],

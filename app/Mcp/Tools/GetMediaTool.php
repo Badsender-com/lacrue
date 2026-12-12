@@ -69,6 +69,9 @@ final class GetMediaTool extends AdminTool
             'excluded_reason' => $media->excluded_reason,
             'diagnostic' => $reason === null ? 'aucun problème bloquant' : "{$reason['label']} : {$reason['text']}",
             'team_note' => $media->team_note,
+            // Prise de contact, jamais publiée (mêmes noms que les paramètres d'update-media).
+            'outreach_note' => $media->outreach_note,
+            'contact_url' => $media->contact_url,
             'last_contacted_at' => $media->last_contacted_at?->format('Y-m-d'),
             // Suivi interne des revues, jamais publié (mêmes noms que les paramètres d'update-media).
             'independence_status' => $media->independence_status?->value,

@@ -73,7 +73,7 @@ final class FollowUpController extends Controller
                 return;
             }
             fwrite($out, "\u{FEFF}");
-            fputcsv($out, ['Média', 'Site', 'Statut de suivi', 'Diagnostic', 'Score qualité', 'Raison principale', 'Points à améliorer', 'Fiche publique', 'Infolettre', 'Dernier contact', 'Note de l’équipe'], ';', '"', '');
+            fputcsv($out, ['Média', 'Site', 'Statut de suivi', 'Diagnostic', 'Score qualité', 'Raison principale', 'Points à améliorer', 'Fiche publique', 'Infolettre', 'Dernier contact', 'Note de l’équipe', 'Contact', 'À leur dire'], ';', '"', '');
 
             foreach ($media as $item) {
                 $result = $diagnostic->diagnose($item);
@@ -92,6 +92,8 @@ final class FollowUpController extends Controller
                     $item->newsletter_url ?? ($item->has_newsletter ? 'oui' : 'non'),
                     $item->last_contacted_at?->format('d/m/Y') ?? '',
                     (string) $item->team_note,
+                    (string) $item->contact_url,
+                    (string) $item->outreach_note,
                 ]), ';', '"', '');
             }
             fclose($out);
@@ -116,6 +118,8 @@ final class FollowUpController extends Controller
             'favicon_url' => ['nullable', 'url:http,https', 'max:2048'],
             'newsletter_url' => ['nullable', 'url:http,https', 'max:2048'],
             'team_note' => ['nullable', 'string', 'max:5000'],
+            'outreach_note' => ['nullable', 'string', 'max:5000'],
+            'contact_url' => ['nullable', 'string', 'max:2048'],
             'last_contacted_at' => ['nullable', 'date', 'before_or_equal:today'],
             'independence_status' => ['nullable', Rule::enum(IndependenceStatus::class)],
             'independence_checked_at' => ['nullable', 'date_format:Y-m-d', 'before_or_equal:today'],
@@ -150,6 +154,8 @@ final class FollowUpController extends Controller
             'favicon_url' => $data['favicon_url'] ?? null,
             'newsletter_url' => $data['newsletter_url'] ?? null,
             'team_note' => $data['team_note'] ?? null,
+            'outreach_note' => $data['outreach_note'] ?? null,
+            'contact_url' => $data['contact_url'] ?? null,
             'last_contacted_at' => $data['last_contacted_at'] ?? null,
             'independence_status' => $data['independence_status'] ?? null,
             'independence_checked_at' => $data['independence_checked_at'] ?? null,

@@ -23,6 +23,8 @@ use Illuminate\Support\Carbon;
  * @property IndependenceStatus|null $independence_status interne, jamais publié
  * @property Carbon|null $independence_checked_at
  * @property Carbon|null $reviewed_at
+ * @property string|null $outreach_note interne : ce qu'on veut dire au média en priorité
+ * @property string|null $contact_url interne : page de contact ou adresse générique publiée par le média (mailto:)
  * @property list<string>|null $social_links
  * @property list<string>|null $subdivisions zones d'un média local, codes ISO 3166-2 (ADR 037)
  */

@@ -201,6 +201,17 @@
                             <small id="note-hint-{{ $item->id }}">Ne nommez personne : écrivez « la rédaction », « la personne chargée des partenariats »… (registre vie privée).</small>
                             <textarea id="note-{{ $item->id }}" name="team_note" aria-describedby="note-hint-{{ $item->id }}">{{ old('team_note', $item->team_note) }}</textarea>
                         </label>
+                        <fieldset class="internal">
+                            <legend>Prise de contact (non publiée)</legend>
+                            <label for="outreach-{{ $item->id }}">À leur dire
+                                <small id="outreach-hint-{{ $item->id }}">Ce qu’on veut dire au média quand on lui écrira, le plus important d’abord : améliorations de son flux, lien cassé, point d’accroche. Ne nommez personne.</small>
+                                <textarea id="outreach-{{ $item->id }}" name="outreach_note" rows="4" aria-describedby="outreach-hint-{{ $item->id }}">{{ old('outreach_note', $item->outreach_note) }}</textarea>
+                            </label>
+                            <label for="contact-url-{{ $item->id }}">Page de contact du média
+                                <small id="contact-url-hint-{{ $item->id }}">Adresse de sa page de contact, ou adresse email générique qu’il publie (contact@…). Jamais l’adresse d’une personne : les contacts nominatifs restent hors de La Crue.</small>
+                                <input type="text" id="contact-url-{{ $item->id }}" name="contact_url" value="{{ old('contact_url', $item->contact_url) }}" aria-describedby="contact-url-hint-{{ $item->id }}">
+                            </label>
+                        </fieldset>
                         <label for="contact-{{ $item->id }}">Dernier contact avec le média
                             <input type="date" id="contact-{{ $item->id }}" name="last_contacted_at" value="{{ $item->last_contacted_at?->format('Y-m-d') }}" max="{{ now()->format('Y-m-d') }}">
                         </label>

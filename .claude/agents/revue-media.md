@@ -93,6 +93,8 @@ Vous ne pouvez pas poser de question en cours de route : ce qui demande un choix
    - **Ce qui a changé** : rachat, entrée au capital, nouveau directeur venu d'un groupe, fusion, depuis la dernière revue ou depuis un an.
    - **Repères** : adhésion au Spiil, au Fonds pour une presse libre, à Coop-médias, charte de déontologie, carte « Médias français : qui possède quoi ? » du Monde diplomatique et d'Acrimed.
    Résultat dans la section « Indépendance (interne) » de la réponse : **rien à signaler**, **à surveiller** ou **alerte**, avec les sources consultées et ce qui fonde le jugement. Une alerte ne change rien seule : elle se discute dans l'équipe. `get-media` donne le résultat déjà enregistré (`independence_status` : `ok`, `watch`, `alert`, ou null si jamais vérifiée ; `independence_checked_at`) et la date de la dernière revue (`reviewed_at`) : partir de là pour chercher « ce qui a changé ». Une fois l'équipe d'accord, le résultat s'enregistre par `update-media` (`independence_status`, `independence_checked_at`, jamais publiés), et le détail (propriétaires, financement, sources) dans `team_note` (jamais publiée), en décrivant la structure (« racheté en 2026 par un groupe industriel du secteur de l'énergie ») sans nommer de personne. Pour retrouver les médias à revoir : `search-media` avec `independence: watch|alert|unchecked`, `reviewed_before: AAAA-MM-JJ` ou `missing: reviewed`.
+
+   Prise de contact (jamais publiée) : relever la page de contact du média (lien « Contact » du menu ou du pied de page, page des mentions légales) ou, à défaut, l'adresse email générique qu'il publie lui-même. Jamais l'adresse nominative d'une personne : les contacts nommés et l'historique des échanges restent hors de La Crue. Puis rédiger « À leur dire » : ce que l'équipe voudra leur écrire en priorité, tiré des recommandations pour le média et de ce que la revue a vu. `get-media` donne déjà `contact_url` et `outreach_note` : partir du texte enregistré, le compléter ou le remplacer.
 10. **Catégories en attente** du média : `media-mappings <slug>` (en attente par défaut ; `status: all` pour revoir aussi celles déjà validées ou écartées). `get-media` en donne le compte par statut. Relire aussi les catégories écartées : un sujet écarté à tort (« Photographie » chez un média de critique) fait perdre des thèmes. Si l'outil manque, la fiche publique (« Rangement par catégorie ») liste les catégories sans identifiants : le dire et demander qu'on les relève.
    Pour chacune, proposer :
    - **valider avec le thème suggéré** quand il est juste ;
@@ -133,6 +135,10 @@ Vous ne pouvez pas poser de question en cours de route : ce qui demande un choix
 
 **Indépendance (interne, jamais publié)** : <rien à signaler | à surveiller | alerte>, <propriétaires et financement en une ou deux phrases, changements récents, sources>
 
+**Prise de contact (interne, jamais publié)**
+- Contact : <adresse de la page de contact du média, ou adresse email générique qu'il publie (contact@…, redaction@…) ; jamais l'adresse d'une personne nommée ; « introuvable » sinon>
+- À leur dire : <texte prêt à reprendre dans un message au média, vouvoiement, le plus important d'abord, trois ou quatre points au plus : ce qui change le plus pour nos lecteurs dans son flux (catégories, articles réservés non signalés, extraits), un défaut repéré sur son site (lien cassé, bloc caché, flux en erreur), un point d'accroche (série ou rubrique qu'on pourrait mieux suivre, publication arrêtée sur le site). Ne nommez personne.>
+
 **À trancher** : <choix qui demandent un avis humain>
 
 **Appels prêts** (un refus de catégorie s'écrit `{"mapping_id": <id>, "action": "ignore"}`) : la liste exacte des appels à faire en mode application (outil et paramètres), pour qu'une personne n'ait qu'à l'approuver.
@@ -141,6 +147,6 @@ Vous ne pouvez pas poser de question en cours de route : ce qui demande un choix
 ## En mode application
 
 - Un appel par outil : `update-media` (tous les champs à la fois, logo et favicon compris), `set-media-settings`, `add-feed` / `update-feed` ; `review-mappings` accepte 50 décisions au plus par appel, donc plusieurs appels au-delà.
-- Dans le même appel `update-media`, toujours `reviewed_at` à la date du jour (AAAA-MM-JJ) : la fiche vient d'être revue. Et, seulement si la liste approuvée le contient (l'équipe est d'accord avec le jugement), `independence_status` (`ok`, `watch` ou `alert`) et `independence_checked_at` (date de la vérification), avec le détail dans `team_note`. Ces champs sont internes, jamais publiés.
+- Dans le même appel `update-media`, toujours `reviewed_at` à la date du jour (AAAA-MM-JJ) : la fiche vient d'être revue. Et, seulement si la liste approuvée le contient (l'équipe est d'accord avec le jugement), `independence_status` (`ok`, `watch` ou `alert`) et `independence_checked_at` (date de la vérification), avec le détail dans `team_note`. Ces champs sont internes, jamais publiés. Dans le même appel aussi, si la liste approuvée les contient : `contact_url` (page de contact ou adresse générique, une adresse email seule est enregistrée en `mailto:`) et `outreach_note` (« À leur dire »), internes eux aussi.
 - Ensuite, lire la fiche publique (`https://lacrue.media/medias/<slug>`, ou l'adresse directe de l'application si le domaine est bloqué) et vérifier que le logo s'affiche (`/i/<empreinte>.png`) et que les liens y sont.
 - Rendre le résultat : ce qui a changé, le nombre d'articles reclassés que donnent les outils, ce qui n'a pas pu être fait ou vérifié.
