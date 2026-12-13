@@ -31,27 +31,35 @@ use App\Models\Media;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Cache;
 
 /** Pages publiques : la liste des médias et la fiche de chacun (T31). */
 final class MediaDirectoryController extends Controller
 {
     public function index(Request $request, MediaDirectory $directory, DiagnosticPresenter $presenter, Dictionary $dictionary): View
     {
-        $media = $directory->all();
         $themes = $dictionary->themeLabels();
         $regions = (array) config('lacrue.regions');
 
-        $reasons = [];
-        foreach ($media->where('follow_status', FollowStatus::ToFollow) as $item) {
-            $reason = $directory->diagnose($item)->mainReason;
-            if ($reason !== null) {
-                $criterion = $presenter->criterion($reason);
-                // Minuscule après les deux-points (typographie française).
-                $reasons[$item->id] = $criterion['label'].' : '.mb_strtolower(mb_substr($criterion['text'], 0, 1)).mb_substr($criterion['text'], 1);
+        // Les entrées (et le diagnostic des médias pas encore repris) coûtent cher : elles sont gardées
+        // en cache, vidé après chaque collecte et à chaque fiche modifiée (MediaDirectory::forgetCache).
+        // Rangées en tableaux : le cache ne désérialise aucun objet (config cache.serializable_classes).
+        /** @var list<array<string, mixed>> $cached */
+        $cached = Cache::remember(MediaDirectory::CACHE_KEY, MediaDirectory::CACHE_SECONDS, function () use ($directory, $presenter, $themes, $regions): array {
+            $media = $directory->all();
+            $reasons = [];
+            foreach ($media->where('follow_status', FollowStatus::ToFollow) as $item) {
+                $reason = $directory->diagnose($item)->mainReason;
+                if ($reason !== null) {
+                    $criterion = $presenter->criterion($reason);
+                    // Minuscule après les deux-points (typographie française).
+                    $reasons[$item->id] = $criterion['label'].' : '.mb_strtolower(mb_substr($criterion['text'], 0, 1)).mb_substr($criterion['text'], 1);
+                }
             }
-        }
 
-        $entries = $directory->entries($media, $themes, $regions, $reasons);
+            return array_map(static fn (DirectoryEntry $e): array => $e->toArray(), $directory->entries($media, $themes, $regions, $reasons));
+        });
+        $entries = array_map(DirectoryEntry::fromArray(...), $cached);
         $filters = DirectoryFilters::fromInput(
             $request->query(),
             array_keys($themes),

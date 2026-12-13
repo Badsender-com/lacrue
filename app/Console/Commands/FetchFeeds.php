@@ -8,6 +8,7 @@ use App\Domain\Classification\CategoryMappingCounter;
 use App\Domain\Feeds\FeedCollector;
 use App\Domain\Feeds\FetchStatus;
 use App\Domain\Media\FollowUp;
+use App\Domain\Media\MediaDirectory;
 use App\Enums\FollowStatus;
 use App\Models\Feed;
 use Illuminate\Console\Command;
@@ -67,6 +68,8 @@ final class FetchFeeds extends Command
             $feeds->count(), microtime(true) - $started,
             $totals['ok'], $totals['not_modified'], $totals['error'], $totals['new'],
         ));
+
+        MediaDirectory::forgetCache();
 
         return self::SUCCESS;
     }

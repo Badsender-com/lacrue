@@ -136,12 +136,17 @@ final class DiagnosticInputFactory
 
         $since = $now->subDays(30);
         $recent = fn () => DB::table('articles')->where('first_seen_at', '>=', $since)->groupBy('feed_id')->selectRaw('feed_id, count(*) as n');
-        // Une catégorie de l'article, rapprochée de la correspondance du même média.
-        $mapped = fn ($q) => $q->from('article_categories')
+        // Articles portant une catégorie stable du flux, rapprochée de la correspondance du même média.
+        // Écrit en jointures (et non en EXISTS corrélé, 30 fois plus lent sur les grosses tables).
+        $mapped = fn () => DB::table('articles')
+            ->join('article_categories', fn ($j) => $j->on('article_categories.article_id', '=', 'articles.id')
+                ->where('article_categories.origin', ArticleCategory::ORIGIN_FEED)) // le diagnostic juge le flux, pas les adresses
             ->join('category_mappings', fn ($j) => $j->on('category_mappings.normalized_value', '=', 'article_categories.normalized_value')
                 ->whereColumn('category_mappings.media_id', 'articles.media_id'))
-            ->where('article_categories.origin', ArticleCategory::ORIGIN_FEED) // le diagnostic juge le flux, pas les adresses
-            ->whereColumn('article_categories.article_id', 'articles.id');
+            ->where('articles.first_seen_at', '>=', $since)
+            ->where('category_mappings.articles_count', '>=', FeedDiagnostic::STABLE_CATEGORY_ARTICLES)
+            ->groupBy('articles.feed_id')
+            ->selectRaw('articles.feed_id, count(distinct articles.id) as n');
 
         $articles = $recent()->pluck('n', 'feed_id');
         $investigations = $recent()->where('is_investigation', true)->pluck('n', 'feed_id');
@@ -151,15 +156,10 @@ final class DiagnosticInputFactory
         $withCategory = $recent()
             ->whereExists(fn ($q) => $q->from('article_categories')->where('article_categories.origin', ArticleCategory::ORIGIN_FEED)->whereColumn('article_categories.article_id', 'articles.id'))
             ->pluck('n', 'feed_id');
-        $stable = $recent()
-            ->whereExists(fn ($q) => $mapped($q)->where('category_mappings.articles_count', '>=', FeedDiagnostic::STABLE_CATEGORY_ARTICLES))
-            ->pluck('n', 'feed_id');
+        $stable = $mapped()->pluck('n', 'feed_id');
         // Un article n'est « relu » que si aucune de ses catégories stables n'attend encore de relecture :
         // une rubrique large déjà ignorée (« Actualités ») ne doit pas cacher une rubrique précise en attente.
-        $pending = $recent()
-            ->whereExists(fn ($q) => $mapped($q)->where('category_mappings.articles_count', '>=', FeedDiagnostic::STABLE_CATEGORY_ARTICLES)
-                ->where('category_mappings.status', MappingStatus::Proposed->value))
-            ->pluck('n', 'feed_id');
+        $pending = $mapped()->where('category_mappings.status', MappingStatus::Proposed->value)->pluck('n', 'feed_id');
 
         $this->recent = [];
         foreach ($articles as $feedId => $count) {

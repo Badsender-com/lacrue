@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Models;
 
+use App\Domain\Media\MediaDirectory;
 use App\Enums\FollowStatus;
 use App\Enums\IndependenceStatus;
 use App\Enums\PaywallStatus;
@@ -30,6 +31,13 @@ use Illuminate\Support\Carbon;
  */
 class Media extends Model
 {
+    protected static function booted(): void
+    {
+        // L'annuaire public est en cache : une fiche modifiée le vide.
+        static::saved(static fn () => MediaDirectory::forgetCache());
+        static::deleted(static fn () => MediaDirectory::forgetCache());
+    }
+
     protected $table = 'media';
 
     protected $guarded = ['id'];

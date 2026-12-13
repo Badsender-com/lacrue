@@ -13,6 +13,7 @@ use App\Models\Feed;
 use App\Models\Media;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Cache;
 
 /** Données des pages publiques des médias (T31) : repris, pas encore repris, diagnostic de chacun. */
 final class MediaDirectory
@@ -37,6 +38,17 @@ final class MediaDirectory
         }
 
         return $last->copy()->timezone((string) config('lacrue.timezone'))->locale('fr')->isoFormat('MMMM YYYY');
+    }
+
+    /** Clé du cache de l'annuaire public (entrées et raisons), vidé après chaque collecte. */
+    public const CACHE_KEY = 'media-directory.entries';
+
+    /** Durée de vie du cache de l'annuaire, en secondes. */
+    public const CACHE_SECONDS = 600;
+
+    public static function forgetCache(): void
+    {
+        Cache::forget(self::CACHE_KEY);
     }
 
     public function __construct(

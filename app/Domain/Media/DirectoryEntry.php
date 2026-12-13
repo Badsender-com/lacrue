@@ -36,6 +36,25 @@ final readonly class DirectoryEntry
     ) {}
 
     /** Au moins un flux lu par l'instance : articles, podcast ou vidéo. */
+    /**
+     * Valeurs simples, pour le cache de l'annuaire : le cache ne désérialise aucun objet
+     * (config cache.serializable_classes), on y range donc des tableaux.
+     *
+     * @return array<string, mixed>
+     */
+    public function toArray(): array
+    {
+        return ['paywall' => $this->paywall?->value] + get_object_vars($this);
+    }
+
+    /** @param  array<string, mixed>  $data  sortie de toArray() */
+    public static function fromArray(array $data): self
+    {
+        $data['paywall'] = $data['paywall'] === null ? null : PaywallStatus::from($data['paywall']);
+
+        return new self(...$data);
+    }
+
     public function hasFeed(): bool
     {
         return $this->feedUrl !== null || $this->podcastUrl !== null || $this->videoUrl !== null;

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Models;
 
+use App\Domain\Media\MediaDirectory;
 use App\Enums\AuditStatus;
 use App\Enums\ContentFormat;
 use App\Enums\FetchPace;
@@ -37,6 +38,14 @@ use Illuminate\Support\Carbon;
  */
 class Feed extends Model
 {
+    protected static function booted(): void
+    {
+        // Un flux ajouté ou retiré change l'annuaire public (en cache). Les mises à jour de la
+        // collecte, très fréquentes, le vident seulement en fin de passe (FetchFeeds).
+        static::created(static fn () => MediaDirectory::forgetCache());
+        static::deleted(static fn () => MediaDirectory::forgetCache());
+    }
+
     /** Genres qu'un flux de rubrique peut déclarer (ADR 029), avec leur libellé. */
     public const GENRES = ['enquete' => 'Enquêtes et reportages'];
 
