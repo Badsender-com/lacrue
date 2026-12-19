@@ -38,6 +38,9 @@ final class DictionaryMatcher
     /** @var list<list<string>> */
     private array $paywallRoots = [];
 
+    /** @var list<list<string>> mentions d'accès réservé lues dans l'extrait (ADR 042) */
+    private array $paywallMentions = [];
+
     /** @var list<list<string>> marqueurs de contenu sponsorisé (ADR 027) */
     private array $sponsoredRoots = [];
 
@@ -77,6 +80,7 @@ final class DictionaryMatcher
             $this->genreExclusions[$genre] = array_map(Dictionary::pattern(...), $patterns);
         }
         $this->paywallRoots = $this->split($dictionary->paywallMarkers);
+        $this->paywallMentions = $this->split($dictionary->paywallMentions);
         $this->sponsoredRoots = $this->split($dictionary->sponsoredMarkers);
         $this->sponsoredOpenings = $this->split($dictionary->sponsoredOpenings);
         foreach ($this->split($dictionary->elsewhereSections) as $section) {
@@ -181,6 +185,12 @@ final class DictionaryMatcher
     public function hasPaywallMarker(string $text): bool
     {
         return $this->matchingRoots($this->paywallRoots, $this->words($text)) !== [];
+    }
+
+    /** L'extrait dit-il que l'article est réservé (« Cet article est disponible pour les abonné·es ») ? ADR 042. */
+    public function hasPaywallMention(string $excerpt): bool
+    {
+        return $this->paywallMentions !== [] && $this->matchingRoots($this->paywallMentions, $this->words($excerpt)) !== [];
     }
 
     /**

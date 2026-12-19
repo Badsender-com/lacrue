@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Domain\Feeds;
 
 use App\Enums\ContentFormat;
+use App\Enums\Paywalled;
 use DateTimeImmutable;
 
 /** Un article prêt à enregistrer : textes décodés et sans balises, lien nettoyé, extrait coupé. */
@@ -26,5 +27,7 @@ final readonly class NormalizedArticle
         public ?string $audioUrl = null,
         /** Auteurs déclarés par le flux, noms seulement (ADR 040). */
         public ?string $author = null,
+        /** Statut payant que l'élément déclare (ADR 042). */
+        public ?Paywalled $paywalled = null,
     ) {}
 }

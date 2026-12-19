@@ -6,6 +6,7 @@ use App\Domain\Feeds\FeedParser;
 use App\Domain\Feeds\InvalidFeedException;
 use App\Domain\Feeds\ParsedFeed;
 use App\Enums\ContentFormat;
+use App\Enums\Paywalled;
 
 function parseFixture(string $name): ParsedFeed
 {
@@ -365,6 +366,15 @@ describe('Auteurs (ADR 040)', function (): void {
 
         expect((new FeedParser)->parse($xml)->items[0]->author)->toBe('Reuters');
     });
+});
+
+it('lit le statut payant que déclare l’élément (accessPermission, Politis)', function (): void {
+    $xml = '<rss version="2.0"><channel><title>P</title><link>https://p.example/</link>'
+        .'<item><title>Un</title><link>https://p.example/1</link><accessPermission>editorSubscribers</accessPermission></item>'
+        .'<item><title>Deux</title><link>https://p.example/2</link><accessPermission>free</accessPermission></item>'
+        .'<item><title>Trois</title><link>https://p.example/3</link></item></channel></rss>';
+
+    expect(array_map(fn ($i) => $i->paywalled, (new FeedParser)->parse($xml)->items))->toBe([Paywalled::Yes, Paywalled::No, null]);
 });
 
 describe('Lien vide', function (): void {

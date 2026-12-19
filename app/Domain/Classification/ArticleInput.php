@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Domain\Classification;
 
 use App\Enums\ContentFormat;
+use App\Enums\Paywalled;
 use App\Enums\PaywallStatus;
 
 /** Ce que le classement sait d'un article et de son média. Aucune donnée sur les lecteurs. */
@@ -34,5 +35,7 @@ final readonly class ArticleInput
         public ?string $declaredGenre = null,
         /** Auteurs déclarés par le flux, noms seulement (ADR 040). */
         public ?string $author = null,
+        /** Statut payant déclaré par l'élément du flux ou par son flux (ADR 042). */
+        public ?Paywalled $declaredPaywalled = null,
     ) {}
 }

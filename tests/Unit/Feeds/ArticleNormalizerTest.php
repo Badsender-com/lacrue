@@ -7,6 +7,7 @@ use App\Domain\Feeds\Enclosure;
 use App\Domain\Feeds\FeedItem;
 use App\Domain\Feeds\FeedParser;
 use App\Enums\ContentFormat;
+use App\Enums\Paywalled;
 
 function item(array $overrides = []): FeedItem
 {
@@ -118,6 +119,14 @@ describe('Extrait', function (): void {
         'domaine réservé' => ['Le sport a longtemps été un domaine réservé aux hommes.'],
         'au milieu du texte' => ['Un article réservé aux abonnés du Monde a fuité. La direction dément toute responsabilité dans cette affaire.'],
     ]);
+
+    it('déclare réservé un article dont l’extrait se termine par le message d’accès réservé (ADR 042)', function (): void {
+        $reserved = $this->normalizer->normalize(item(['summary' => 'Après neuf jours de grève. Article réservé aux abonnés fakir ! Connectez-vous sur log in']));
+        $free = $this->normalizer->normalize(item(['summary' => 'Un article réservé aux abonnés du Monde a fuité. La direction dément toute responsabilité.']));
+
+        expect($reserved->paywalled)->toBe(Paywalled::Yes)
+            ->and($free->paywalled)->toBeNull();
+    });
 
     it('ne retire pas une mention qui n’est pas à la fin', function (): void {
         $summary = 'Lire la suite des événements est devenu difficile. Les salariés continuent la grève depuis neuf jours.';

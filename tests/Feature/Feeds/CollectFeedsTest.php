@@ -10,6 +10,7 @@ use App\Domain\Feeds\FetchStatus;
 use App\Enums\ContentFormat;
 use App\Enums\FetchPace;
 use App\Enums\FollowStatus;
+use App\Enums\Paywalled;
 use App\Models\Article;
 use App\Models\CategoryMapping;
 use App\Models\Feed;
@@ -587,4 +588,25 @@ it('garde le format d’un flux du site qu’on passe hors lettres, même avec u
 
     expect($updated->outside_letters)->toBeTrue()
         ->and($updated->default_format)->toBeNull();
+});
+
+it('pose le statut payant déclaré par l’élément, sinon par le flux, et le complète pour un article connu (ADR 042)', function (): void {
+    $feed = makeFeed();
+    $media = $feed->media;
+    $media->update(['paywall_status' => 'mixed']);
+    $rss = fn (string $items): string => '<?xml version="1.0"?><rss version="2.0"><channel><title>C</title><link>https://courrier-vallees.example/</link>'.$items.'</channel></rss>';
+    $item = fn (string $guid, string $extra = ''): string => "<item><title>Article {$guid}</title><link>https://courrier-vallees.example/{$guid}</link><guid>{$guid}</guid><pubDate>Sat, 21 Nov 2026 08:00:00 +0000</pubDate><description>Un résumé.</description>{$extra}</item>";
+    Http::fake([WP_URL => Http::response($rss($item('a', '<accessPermission>editorSubscribers</accessPermission>').$item('b')))]);
+
+    app(FeedCollector::class)->collect($feed);
+    expect(Article::where('guid', 'a')->sole()->paywalled)->toBe(Paywalled::Yes)
+        ->and(Article::where('guid', 'b')->sole()->paywalled)->toBe(Paywalled::Unknown);
+
+    // Le flux des brèves libres : déclaré « libre », il complète l'article déjà connu.
+    $briefs = app(FeedEditor::class)->add($media, 'https://courrier-vallees.example/bref/feed/', paywalled: Paywalled::No);
+    Http::fake(['https://courrier-vallees.example/bref/feed/' => Http::response($rss($item('b')))]);
+    app(FeedCollector::class)->collect($briefs->refresh());
+
+    expect(Article::where('guid', 'b')->sole()->declared_paywalled)->toBe(Paywalled::No)
+        ->and(Article::where('guid', 'b')->sole()->paywalled)->toBe(Paywalled::No);
 });

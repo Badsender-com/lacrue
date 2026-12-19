@@ -142,7 +142,7 @@ final class Classifier
             regions: array_values(array_unique($regions)),
             isInvestigation: $input->declaredGenre === 'enquete'
                 || $this->matcher->hasGenre('enquete', $input->title.' '.$this->urlSections->slug($input->url), [...$useful, ...$sections]),
-            paywalled: $this->paywalled($input->mediaPaywall, $input->categories),
+            paywalled: $this->paywalled($input),
             format: $this->format($input->format, implode(' ', [...$sections, ...$input->categories]), $input->title), // « Podcast » est du bruit pour les thèmes, pas pour le format
             proposedMappings: array_values($proposed),
             isSponsored: $this->matcher->hasSponsoredMarker(implode(' ', [$input->title, ...$input->categories]))
@@ -233,18 +233,21 @@ final class Classifier
     }
 
     /**
-     * Les marqueurs d'accès réservé se lisent dans les catégories du flux seulement : dans un titre,
-     * « abonnés » ou « payant » parle presque toujours d'autre chose (« 288 000 abonnés sur Instagram »).
-     *
-     * @param  list<string>  $categories
+     * Les marqueurs d'accès réservé se lisent dans les catégories du flux : dans un titre, « abonnés »
+     * ou « payant » parle presque toujours d'autre chose (« 288 000 abonnés sur Instagram »). Pour un
+     * média mixte viennent ensuite le statut déclaré par l'élément ou par son flux, puis une mention
+     * d'accès réservé dans l'extrait (ADR 042). Sinon l'article reste « inconnu », et n'est pas envoyé
+     * aux lecteurs qui ne veulent que du libre.
      */
-    private function paywalled(?PaywallStatus $status, array $categories): Paywalled
+    private function paywalled(ArticleInput $input): Paywalled
     {
         return match (true) {
-            $status === PaywallStatus::Paid => Paywalled::Yes,
-            $status === PaywallStatus::Free => Paywalled::No,
-            $this->matcher->hasPaywallMarker(implode(' ', $categories)) => Paywalled::Yes,
-            $this->matcher->hasFreeMarker($categories) => Paywalled::No,
+            $input->mediaPaywall === PaywallStatus::Paid => Paywalled::Yes,
+            $input->mediaPaywall === PaywallStatus::Free => Paywalled::No,
+            $this->matcher->hasPaywallMarker(implode(' ', $input->categories)) => Paywalled::Yes,
+            $this->matcher->hasFreeMarker($input->categories) => Paywalled::No,
+            $input->declaredPaywalled === Paywalled::Yes || $input->declaredPaywalled === Paywalled::No => $input->declaredPaywalled,
+            $this->matcher->hasPaywallMention($input->excerpt) => Paywalled::Yes,
             default => Paywalled::Unknown,
         };
     }

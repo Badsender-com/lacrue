@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Domain\Feeds;
 
 use App\Domain\Network\OutboundUrlGuard;
+use App\Enums\Paywalled;
 use DateTimeImmutable;
 use SimplePie\Category;
 use SimplePie\Enclosure as SimplePieEnclosure;
@@ -144,6 +145,7 @@ final class FeedParser
             hasGuid: $this->hasGuid($item),
             language: $this->itemLanguage($item),
             author: $this->authors($item),
+            paywalled: $this->accessPermission($item),
         );
     }
 
@@ -172,6 +174,24 @@ final class FeedParser
         }
 
         return $names === [] ? null : mb_substr(implode(', ', $names), 0, 255);
+    }
+
+    /**
+     * Statut payant que l'élément déclare lui-même : balise `accessPermission` sans espace de noms des
+     * flux faits pour les applications (Politis : « free » ou « editorSubscribers », ADR 042).
+     */
+    private function accessPermission(Item $item): ?Paywalled
+    {
+        $value = $item->get_item_tags('', 'accessPermission')[0]['data'] ?? null;
+        if (! is_string($value)) {
+            return null;
+        }
+
+        return match (strtolower(trim($value))) {
+            'free', 'public' => Paywalled::No,
+            'editorsubscribers', 'subscribers', 'subscriber', 'premium', 'paid' => Paywalled::Yes,
+            default => null,
+        };
     }
 
     /**

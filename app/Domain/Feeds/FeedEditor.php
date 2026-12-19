@@ -9,6 +9,7 @@ use App\Domain\Media\FollowUp;
 use App\Domain\Network\BlockedUrl;
 use App\Domain\Network\OutboundUrlGuard;
 use App\Enums\ContentFormat;
+use App\Enums\Paywalled;
 use App\Models\Feed;
 use App\Models\Media;
 use Illuminate\Validation\ValidationException;
@@ -38,7 +39,7 @@ final class FeedEditor
      * @param  bool  $outsideLetters  hors lettres : reprend les articles du site sur une plateforme, montré sur la fiche sans créer d'article (ADR 035)
      * @param  ?int  $maxSizeMb  taille maximale accordée à ce flux, en Mo (ADR 034) ; null : la limite commune
      */
-    public function add(Media $media, string $url, ?ContentFormat $format = null, bool $active = true, string|array|null $excludedPaths = null, ?string $genre = null, bool $outsideMediaRegion = false, bool $outsideLetters = false, ?int $maxSizeMb = null): Feed
+    public function add(Media $media, string $url, ?ContentFormat $format = null, bool $active = true, string|array|null $excludedPaths = null, ?string $genre = null, bool $outsideMediaRegion = false, bool $outsideLetters = false, ?int $maxSizeMb = null, ?Paywalled $paywalled = null): Feed
     {
         $url = $this->checkUrl($url);
         $maxSizeMb = self::maxSizeMb($maxSizeMb);
@@ -54,6 +55,7 @@ final class FeedEditor
             'is_active' => $active,
             'excluded_paths' => $excluded->toStored(),
             'default_genre' => $genre,
+            'default_paywalled' => $paywalled,
             'outside_media_region' => $outsideMediaRegion,
             'outside_letters' => $outsideLetters,
             'max_size_mb' => $maxSizeMb,
@@ -65,7 +67,7 @@ final class FeedEditor
         return $feed;
     }
 
-    /** @param  array{url?: string, default_format?: ?ContentFormat, is_active?: bool, excluded_paths?: string|list<string>|null, default_genre?: ?string, outside_media_region?: bool, outside_letters?: bool, max_size_mb?: ?int}  $changes */
+    /** @param  array{url?: string, default_format?: ?ContentFormat, is_active?: bool, excluded_paths?: string|list<string>|null, default_genre?: ?string, default_paywalled?: ?Paywalled, outside_media_region?: bool, outside_letters?: bool, max_size_mb?: ?int}  $changes */
     public function update(Feed $feed, array $changes): Feed
     {
         $before = self::snapshot($feed);
@@ -87,6 +89,10 @@ final class FeedEditor
         }
         if (array_key_exists('default_genre', $changes)) {
             $feed->default_genre = self::genre($changes['default_genre']);
+        }
+        if (array_key_exists('default_paywalled', $changes)) {
+            // Vaut pour les articles qui arrivent ou réapparaissent ensuite dans ce flux (ADR 042).
+            $feed->default_paywalled = $changes['default_paywalled'];
         }
         if (array_key_exists('outside_letters', $changes)) {
             // Le format reste tel quel : un flux du site passé hors lettres n'en devient pas un podcast
@@ -163,7 +169,7 @@ final class FeedEditor
     /** @return array<string, mixed> */
     public static function snapshot(Feed $feed): array
     {
-        return ['url' => $feed->url, 'default_format' => $feed->default_format?->value, 'is_active' => (bool) $feed->is_active, 'excluded_paths' => $feed->excluded_paths ?? [], 'default_genre' => $feed->default_genre, 'outside_media_region' => (bool) $feed->outside_media_region, 'outside_letters' => (bool) $feed->outside_letters, 'max_size_mb' => $feed->max_size_mb];
+        return ['url' => $feed->url, 'default_format' => $feed->default_format?->value, 'is_active' => (bool) $feed->is_active, 'excluded_paths' => $feed->excluded_paths ?? [], 'default_genre' => $feed->default_genre, 'default_paywalled' => $feed->default_paywalled?->value, 'outside_media_region' => (bool) $feed->outside_media_region, 'outside_letters' => (bool) $feed->outside_letters, 'max_size_mb' => $feed->max_size_mb];
     }
 
     /** Genre d'un flux de rubrique : une clé de Feed::GENRES, ou null (« aucun », chaîne vide). */

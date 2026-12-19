@@ -127,6 +127,13 @@
                                             @foreach ($genres as $value => $label)<option value="{{ $value }}" @selected(($feed->default_genre ?? '') === $value)>{{ $label }}</option>@endforeach
                                         </select>
                                     </label>
+                                    <label for="feed-paywalled-{{ $feed->id }}">Statut payant de ses articles quand le flux ne le dit pas (média mixte)
+                                        <select id="feed-paywalled-{{ $feed->id }}" name="default_paywalled">
+                                            <option value="" @selected($feed->default_paywalled === null)>Rien de déclaré</option>
+                                            <option value="yes" @selected($feed->default_paywalled?->value === 'yes')>Réservés aux abonnés</option>
+                                            <option value="no" @selected($feed->default_paywalled?->value === 'no')>En accès libre</option>
+                                        </select>
+                                    </label>
                                     <label for="feed-excluded-{{ $feed->id }}">Adresses à ne pas collecter (débuts de chemin, séparés par des virgules, par exemple “/en/”)
                                         <input type="text" id="feed-excluded-{{ $feed->id }}" name="excluded_paths" value="{{ implode(', ', $feed->excluded_paths ?? []) }}" placeholder="/en/" autocomplete="off" spellcheck="false" maxlength="1010">
                                     </label>

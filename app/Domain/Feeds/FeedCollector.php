@@ -267,6 +267,7 @@ final class FeedCollector
                     'published_at' => $article->publishedAt,
                     'language' => $article->language,
                     'declared_genre' => $feed->default_genre,
+                    'declared_paywalled' => $article->paywalled ?? $feed->default_paywalled,
                     'outside_media_region' => (bool) $feed->outside_media_region,
                     'audio_url' => $article->audioUrl,
                     'author' => $article->author,
@@ -557,8 +558,8 @@ final class FeedCollector
     }
 
     /**
-     * Ce que le flux donne à un article déjà connu qui ne l'a pas encore : l'auteur, et le fichier son
-     * (avec le format podcast pour un simple article). Les articles collectés avant la lecture de ces
+     * Ce que le flux donne à un article déjà connu qui ne l'a pas encore : l'auteur, le statut payant
+     * déclaré (ADR 042), et le fichier son (avec le format podcast pour un simple article). Les articles collectés avant la lecture de ces
      * champs, ou par un autre flux du média sous le même guid (le flux du site, puis son flux podcast),
      * les reçoivent tant qu'ils sont dans le flux. Rien de connu n'est remplacé ; un flux vidéo ne
      * donne pas de son (certains déclarent leurs MP4 comme du son).
@@ -576,6 +577,7 @@ final class FeedCollector
                 continue;
             }
             $model->author ??= $article->author;
+            $model->declared_paywalled ??= $article->paywalled ?? $feed->default_paywalled;
             if ($article->audioUrl !== null && $feed->default_format !== ContentFormat::Video) {
                 $model->audio_url ??= $article->audioUrl;
                 if ($model->format === ContentFormat::Article) {

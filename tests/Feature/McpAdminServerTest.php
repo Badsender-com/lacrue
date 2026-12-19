@@ -160,6 +160,17 @@ describe('les outils', function (): void {
             ->assertSee('demande un format');
     });
 
+    it('règle le statut payant d’un flux, puis le retire', function (): void {
+        $feed = Feed::whereHas('media', fn ($q) => $q->where('slug', 'alpha'))->firstOrFail();
+
+        AdminServer::actingAs($this->admin)->tool(Tools\UpdateFeedTool::class, ['feed_id' => $feed->id, 'paywalled' => 'yes', 'apply' => true])
+            ->assertOk()->assertSee('"paywalled":"yes"');
+        expect($feed->fresh()->default_paywalled?->value)->toBe('yes');
+
+        AdminServer::actingAs($this->admin)->tool(Tools\UpdateFeedTool::class, ['feed_id' => $feed->id, 'paywalled' => 'none', 'apply' => true])->assertOk();
+        expect($feed->fresh()->default_paywalled)->toBeNull();
+    });
+
     it('liste les articles d’un média avec ce que l’instance en a compris', function (): void {
         $feed = Feed::whereHas('media', fn ($q) => $q->where('slug', 'alpha'))->firstOrFail();
         $enquete = Article::create(['media_id' => $feed->media_id, 'feed_id' => $feed->id, 'guid' => 'e', 'url' => 'https://alpha.example/e', 'title' => 'Enquête sur la Loire', 'is_investigation' => true, 'published_at' => now(), 'first_seen_at' => now()]);

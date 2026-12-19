@@ -18,6 +18,7 @@ use Illuminate\Support\Carbon;
  * @property list<string>|null $subdivisions départements cités, codes ISO 3166-2 (ADR 038)
  * @property Carbon|null $published_at
  * @property string|null $declared_genre genre déclaré par un flux de rubrique du média (ADR 029)
+ * @property Paywalled|null $declared_paywalled statut payant déclaré par l'élément du flux ou par son flux (ADR 042)
  * @property string|null $audio_url fichier son de l'article (flux qui l'a collecté, ou flux d'écoute, ADR 033)
  * @property bool $outside_media_region vu dans un flux de rubrique « Ailleurs » du média : pas de région du média (ADR 032)
  * @property Carbon $first_seen_at
@@ -43,6 +44,7 @@ class Article extends Model
             'published_at' => 'datetime',
             'first_seen_at' => 'datetime',
             'paywalled' => Paywalled::class,
+            'declared_paywalled' => Paywalled::class,
             'is_investigation' => 'boolean',
             'is_sponsored' => 'boolean',
             'outside_media_region' => 'boolean',

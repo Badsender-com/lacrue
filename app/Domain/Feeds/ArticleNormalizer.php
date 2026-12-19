@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Domain\Feeds;
 
 use App\Enums\ContentFormat;
+use App\Enums\Paywalled;
 
 /**
  * Nettoie un article lu dans un flux, pour qu'il ne reste dans la lettre qu'un titre,
@@ -41,8 +42,15 @@ final class ArticleNormalizer
         '/\s*(?:L[\'’]article|Cet article|Le billet|La publication)\s+.{1,300}?\s+est apparue? en premier sur\s+.{1,150}$/isu',
         '/\s*,?\s*un article de\s+.{1,80}?\s+disponible sur\s+.{1,100}$/isu',
         '/\s*[\[(«]?\s*(?:lire la suite|continuer la lecture|lire plus|read more|continue reading)\b[^.!?]{0,40}$/iu',
-        // Message d'accès réservé (WooCommerce Memberships et autres) : « Article réservé aux abonnés fakir ! Connectez-vous… »
-        // Seulement en début de phrase et suivi de quelques mots : « un article réservé aux abonnés du Monde a fuité » reste.
+    ];
+
+    /**
+     * Message d'accès réservé en fin d'extrait (WooCommerce Memberships et autres) : « Article réservé aux
+     * abonnés fakir ! Connectez-vous… ». Retiré comme les autres mentions, il dit aussi que l'article est
+     * réservé (ADR 042). Seulement en début de phrase et suivi de quelques mots : « un article réservé aux
+     * abonnés du Monde a fuité » reste.
+     */
+    private const PAYWALL_MENTIONS = [
         '/(?:^|(?<=[.!?…]))\s*(?:(?:ce|cet|l[\'’])\s*)?(?:article|contenu)\s+(?:est\s+)?réservée?\s+aux\s+(?:abonné|membre|adhérent)e?s\b.{0,60}$/isu',
         '/(?:^|(?<=[.!?…]))\s*(?:ce contenu n[\'’]est disponible que pour les (?:abonné|membre|adhérent)e?s|this content is only available to members)\b.{0,60}$/isu',
     ];
@@ -68,6 +76,7 @@ final class ArticleNormalizer
             language: $this->language->resolve($item->language, $feedLanguage, $url),
             audioUrl: $this->audioUrl($item),
             author: $item->author === null ? null : (($author = $this->text($item->author)) === '' ? null : $author),
+            paywalled: $item->paywalled ?? ($this->announcesReserved($item) ? Paywalled::Yes : null),
         );
     }
 
@@ -243,13 +252,28 @@ final class ArticleNormalizer
         return (string) preg_replace('/\[\((?:[^)|\]]*)\|texte_backend\)\],?/u', ' ', $html);
     }
 
+    /** Le résumé ou le texte se termine-t-il par un message d'accès réservé (PAYWALL_MENTIONS) ? */
+    private function announcesReserved(FeedItem $item): bool
+    {
+        foreach ([$item->summary, $item->content] as $source) {
+            $text = $this->text($this->removeSpipNoise((string) $source));
+            foreach (self::PAYWALL_MENTIONS as $pattern) {
+                if ($text !== '' && preg_match($pattern, $text) === 1) {
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    }
+
     private function removeTrailingMentions(string $text, string $title, ?string $feedTitle): string
     {
         $previous = null;
         while ($previous !== $text) {
             $previous = $text;
 
-            foreach (self::TRAILING_MENTIONS as $pattern) {
+            foreach ([...self::TRAILING_MENTIONS, ...self::PAYWALL_MENTIONS] as $pattern) {
                 $text = (string) preg_replace($pattern, '', $text);
             }
 

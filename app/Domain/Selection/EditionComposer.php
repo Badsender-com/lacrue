@@ -141,7 +141,9 @@ final class EditionComposer
                 || in_array($article->mediaCountry, ReaderSettings::ALWAYS_COUNTRIES, true))
             && ($settings->formats === [] || in_array($article->format, $settings->formats, true))
             && (! $settings->investigationsOnly || $article->isInvestigation)
-            && (! $settings->excludePaywalled || $article->paywalled !== Paywalled::Yes);
+            // Sans payant : seulement ce qu'on sait libre. Un article d'un média mixte dont le flux ne dit
+            // rien reste « inconnu » et n'est pas envoyé (règle prudente, ADR 042).
+            && (! $settings->excludePaywalled || $article->paywalled === Paywalled::No);
     }
 
     /**

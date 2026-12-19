@@ -83,6 +83,7 @@ final class GetMediaTool extends AdminTool
                 'url' => $f->url,
                 'default_format' => $f->default_format?->value,
                 'default_genre' => $f->default_genre,
+                'default_paywalled' => $f->default_paywalled?->value,
                 'outside_media_region' => (bool) $f->outside_media_region,
                 'outside_letters' => (bool) $f->outside_letters,
                 'platform_links' => (bool) $f->platform_links,

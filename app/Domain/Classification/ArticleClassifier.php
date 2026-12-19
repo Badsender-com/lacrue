@@ -74,6 +74,7 @@ final class ArticleClassifier
                     excludedMappings: $context['excluded'],
                     declaredGenre: $article->declared_genre,
                     author: $article->author,
+                    declaredPaywalled: $article->declared_paywalled,
                 ));
 
                 foreach ($result->themes as $assignment) {

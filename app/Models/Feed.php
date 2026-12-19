@@ -8,6 +8,7 @@ use App\Domain\Media\MediaDirectory;
 use App\Enums\AuditStatus;
 use App\Enums\ContentFormat;
 use App\Enums\FetchPace;
+use App\Enums\Paywalled;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -31,6 +32,7 @@ use Illuminate\Support\Carbon;
  * @property Carbon|null $observed_at
  * @property list<string>|null $excluded_paths débuts de chemin non collectés (ADR 028)
  * @property string|null $default_genre genre déclaré par un flux de rubrique (« enquete », ADR 029)
+ * @property Paywalled|null $default_paywalled statut payant de ses articles quand l'élément ne dit rien (ADR 042)
  * @property bool $outside_letters hors lettres : reprend les articles du site (doublon sur une plateforme), montré sur la fiche sans créer d'article (ADR 035)
  * @property bool $platform_links ses éléments renvoient vers une plateforme (YouTube, Ausha…) plutôt que vers le site du média, tenu par la collecte (ADR 035)
  * @property int|null $max_size_mb taille maximale accordée à ce flux, en Mo (ADR 034)
@@ -73,6 +75,7 @@ class Feed extends Model
     {
         return [
             'default_format' => ContentFormat::class,
+            'default_paywalled' => Paywalled::class,
             'audit_status' => AuditStatus::class,
             'is_active' => 'boolean',
             'outside_media_region' => 'boolean',

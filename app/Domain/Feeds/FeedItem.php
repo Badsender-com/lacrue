@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Domain\Feeds;
 
 use App\Enums\ContentFormat;
+use App\Enums\Paywalled;
 use DateTimeImmutable;
 
 /**
@@ -35,6 +36,8 @@ final readonly class FeedItem
         public ?string $language = null,
         /** Auteurs déclarés par le flux (dc:creator, author, itunes:author), noms seulement, séparés par des virgules. */
         public ?string $author = null,
+        /** Statut payant que l'élément déclare lui-même (balise accessPermission, ADR 042) ; null : il ne dit rien. */
+        public ?Paywalled $paywalled = null,
     ) {}
 
     /** Format déduit des fichiers joints : podcast pour un son, vidéo pour une vidéo. */

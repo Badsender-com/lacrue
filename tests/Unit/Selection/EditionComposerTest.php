@@ -145,6 +145,13 @@ describe('profil 3 : hebdomadaire, tous les thèmes, sans payants', function ():
         expect($this->all)->not->toContain(4)->not->toContain(5);
     });
 
+    it('écarte aussi un article dont on ne sait pas s’il est libre (média mixte sans marqueur)', function (): void {
+        $articles = [...fixedArticles(), card(50, 16, ['international'], ['paywalled' => Paywalled::Unknown])];
+        $edition = compose(profile(2), $articles);
+
+        expect(array_merge(...array_values(sectionIds($edition))))->not->toContain(50);
+    });
+
     it('garde les pays choisis et les médias internationaux, pas les autres', function (): void {
         expect($this->all)->toContain(30)->toContain(32)->not->toContain(31);
     });

@@ -8,6 +8,7 @@ use App\Domain\Feeds\ExcludedPaths;
 use App\Domain\Feeds\FeedEditor;
 use App\Domain\Feeds\FeedTester;
 use App\Enums\ContentFormat;
+use App\Enums\Paywalled;
 use App\Http\Controllers\Controller;
 use App\Models\Feed;
 use App\Models\Media;
@@ -50,6 +51,7 @@ final class FeedController extends Controller
             'default_format' => ['nullable', Rule::enum(ContentFormat::class)],
             'excluded_paths' => ['nullable', 'string', 'max:'.self::EXCLUDED_PATHS_MAX],
             'default_genre' => ['nullable', Rule::in(array_keys(Feed::GENRES))],
+            'default_paywalled' => ['nullable', Rule::in(['yes', 'no'])],
             'max_size_mb' => ['nullable', 'integer', 'min:0', 'max:'.Feed::MAX_SIZE_MB_CEILING],
         ]);
 
@@ -59,6 +61,7 @@ final class FeedController extends Controller
             'is_active' => $request->boolean('is_active'),
             'excluded_paths' => $data['excluded_paths'] ?? null,
             'default_genre' => $data['default_genre'] ?? null,
+            'default_paywalled' => Paywalled::tryFrom((string) ($data['default_paywalled'] ?? '')),
             'outside_media_region' => $request->boolean('outside_media_region'),
             'outside_letters' => $request->boolean('outside_letters'),
             'max_size_mb' => isset($data['max_size_mb']) ? (int) $data['max_size_mb'] : null,

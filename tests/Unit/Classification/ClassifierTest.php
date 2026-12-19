@@ -278,6 +278,17 @@ it('déduit le statut payant du média, puis des marqueurs', function (?PaywallS
     'inconnu' => [null, [], Paywalled::Unknown],
 ]);
 
+it('lit, pour un média mixte, le statut déclaré puis une mention de l’extrait (ADR 042)', function (array $overrides, Paywalled $expected): void {
+    expect($this->classifier->classify(input(['mediaPaywall' => PaywallStatus::Mixed] + $overrides))->paywalled)->toBe($expected);
+})->with([
+    'déclaré réservé' => [['declaredPaywalled' => Paywalled::Yes], Paywalled::Yes],
+    'déclaré libre' => [['declaredPaywalled' => Paywalled::No], Paywalled::No],
+    'catégorie avant déclaration' => [['declaredPaywalled' => Paywalled::No, 'categories' => ['Réservé aux abonnés']], Paywalled::Yes],
+    'mention dans l’extrait' => [['excerpt' => 'Une plongée dans les comptes de la ville. Cet article est disponible pour les abonné·es.'], Paywalled::Yes],
+    'abonnés d’un réseau dans l’extrait' => [['excerpt' => 'La paysanne compte 288 000 abonnés sur Instagram.'], Paywalled::Unknown],
+    'libre déclaré, même avec mention' => [['declaredPaywalled' => Paywalled::No, 'excerpt' => 'Article réservé aux abonnés'], Paywalled::No],
+]);
+
 it('ne lit pas l’accès abonnés dans le titre', function (string $title): void {
     expect($this->classifier->classify(input(['title' => $title, 'mediaPaywall' => null]))->paywalled)->toBe(Paywalled::Unknown);
 })->with([

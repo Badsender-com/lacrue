@@ -120,7 +120,7 @@ describe('les réglages', function (): void {
 
     it('change la lettre suivante : la prévisualisation suit les nouveaux réglages', function (): void {
         $feed = $this->reporterre->feeds()->first();
-        $article = Article::create(['media_id' => $this->reporterre->id, 'feed_id' => $feed->id, 'guid' => 'x', 'url' => 'https://reporterre.example/x', 'title' => 'La sécheresse gagne le Sud', 'published_at' => '2026-11-21 06:00:00', 'first_seen_at' => '2026-11-21 06:30:00']);
+        $article = Article::create(['media_id' => $this->reporterre->id, 'feed_id' => $feed->id, 'guid' => 'x', 'url' => 'https://reporterre.example/x', 'title' => 'La sécheresse gagne le Sud', 'published_at' => '2026-11-21 06:00:00', 'first_seen_at' => '2026-11-21 06:30:00', 'paywalled' => 'no']); // média libre
         $article->themes()->create(['theme' => 'ecologie-et-climat', 'source' => ThemeSource::MediaDefault, 'weight' => 1]);
         $dir = sys_get_temp_dir().'/lacrue-pref-'.uniqid();
 
