@@ -8,7 +8,7 @@ Une fiche média ne connaît qu'un pays et, pour la France, une région. Pour pr
 
 ## Décision
 
-- **Une liste de zones par média** (`media.subdivisions`, JSON) : un média peut couvrir plusieurs départements (Télé Millevaches), voire plusieurs régions. Vide pour un média national ou thématique.
+- **Une liste de zones par média** (`media.subdivisions`, JSON) : un média peut couvrir plusieurs départements (Télé Millevaches), voire plusieurs régions. Vide pour un média national ou thématique. Trente zones au plus (`Subdivisions::MAX`, douze jusqu'au 19 décembre 2026 : L'Empaillé en vise 21), de quoi couvrir une grande région entière.
 - **Codes ISO 3166-2**, les mêmes pour tous les pays : `FR-38` (Isère), `FR-2A`, `FR-974`, `BE-WLG` (province de Liège), `CH-GE` (Genève). Le Québec n'ayant pas de code ISO pour ses régions administratives, on prend leur numéro officiel : `QC-06` (Montréal).
 - **Référentiel dans `data/lieux.json`** (`App\Domain\Media\Subdivisions`) : les départements français viennent de la liste des régions déjà présente ; les autres pays de la clé `subdivisions` (Belgique : 10 provinces et Bruxelles-Capitale ; Suisse : 26 cantons ; Québec : 17 régions). Un code absent du référentiel est refusé.
 - **Autres pays francophones** (Luxembourg, Maghreb, Afrique…) : leurs découpages s'ajoutent au fichier, au plus tard quand on ajoute un média local de ce pays, et alors en entier (tous les découpages du pays, pas seulement celui du média).

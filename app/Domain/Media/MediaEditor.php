@@ -284,7 +284,7 @@ final class MediaEditor
             'mastodon_url.url' => 'Le compte Mastodon doit être une adresse https://…',
             'social_links.*.url' => 'Chaque compte de réseau social doit être une adresse https://…',
             'social_links.max' => 'Dix comptes de réseaux sociaux au plus.',
-            'subdivisions.max' => 'Douze zones au plus pour un média local.',
+            'subdivisions.max' => 'Trente zones au plus pour un média local.',
             'donation_url.url' => 'La page de don doit être une adresse http:// ou https://.',
             'subscription_url.url' => 'La page d’abonnement doit être une adresse http:// ou https://.',
             'logo_url.url' => 'Le logo doit être une adresse d’image http:// ou https://.',

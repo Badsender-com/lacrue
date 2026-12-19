@@ -14,7 +14,8 @@ La collecte ne lisait pas l'auteur déclaré par les flux : c'est pourtant le se
 2. **Une liste `agences` dans `data/dictionnaire.json`** : AFP, Agence France Presse, Reuters, Associated Press, AP, Belga, ATS, Keystone-ATS, ANSA, DPA, EFE. Comme `sponsorise`, elle vit dans le fichier (ADR 016 ne met en base que les mots des thèmes). Les noms se comparent **mot pour mot**, sans racine : « ap » ne doit pas attraper « Apolline ».
 3. **Une dépêche est repérée au classement** (`DictionaryMatcher::isWire`, résultat `articles.is_wire`) quand :
    - un des auteurs déclarés est une agence, ou que le nom d'une agence est entre parenthèses dans l'auteur (« Agence France Presse (AFP) », « Camille Martin, AFP ») ;
-   - ou que l'extrait commence par une ligne de dépêche : un lieu, l'agence entre parenthèses, puis un tiret (« Madrid (AFP) – », « Paris (AFP/Reuters) - »).
+   - ou que l'extrait commence par une ligne de dépêche : un lieu, l'agence entre parenthèses, puis un tiret (« Madrid (AFP) – », « Paris (AFP/Reuters) - ») ;
+   - ou, depuis le 19 décembre 2026, que l'auteur est « La rédaction avec » une agence, sans autre signature (L'Humanité : 38 articles en 60 jours). Une personne nommée « avec AFP » signe son propre travail, complété par l'agence : ce n'est pas une dépêche.
 4. **Une dépêche n'entre dans aucune lettre** (`InstanceRules::admits`, comme les contenus sponsorisés, ADR 027) : La Crue renvoie vers le travail propre des médias, et une dépêche se lit partout. Elle reste en base, marquée, avec ses thèmes et ses régions.
 
 ## Conséquences

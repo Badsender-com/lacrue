@@ -13,7 +13,7 @@ namespace App\Domain\Media;
 final class Subdivisions
 {
     /** Zones au plus par média. */
-    public const MAX = 12;
+    public const MAX = 30;
 
     /** @var array<string, array{label: string, country: string, type: string}>|null */
     private ?array $all = null;

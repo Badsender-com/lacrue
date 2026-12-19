@@ -399,6 +399,12 @@ it('repère les dépêches d’agence par l’auteur ou la ligne de dépêche (A
     'crédit photo' => [null, 'Le 7 décembre 2026 | photographie Kenzo TRIBOUILLARD / AFP En séance', false],
     'AFP citée plus loin' => [null, 'Les salariés de l’Agence France Presse étaient en grève (AFP) lundi.', false],
     'sigle sans tiret' => [null, 'Une étude (AP-HP) - suite', false],
+    // Chantier 8 du relevé : « La rédaction avec AFP » est une dépêche réécrite ; une personne nommée signe son travail.
+    'rédaction avec AFP' => ['La rédaction avec AFP', '', true],
+    'Rédaction avec l’AFP' => ['Rédaction avec l’AFP', '', true],
+    'journaliste nommé avec AFP' => ['La rédaction avec AFP,Caroline Constant', '', false],
+    'personne avec l’AFP' => ["Tris Acatrinei - Avec l'AFP", '', false],
+    'rédaction avec un autre média' => ['Rue89 Strasbourg avec RBS', '', false],
 ]);
 
 it('ne donne pas la région du média à un article de sa rubrique « ailleurs » (ADR 032)', function (array $categories, string $url, array $expected): void {

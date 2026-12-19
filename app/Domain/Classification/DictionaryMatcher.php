@@ -254,12 +254,18 @@ final class DictionaryMatcher
      * L'article est-il une dépêche d'agence (ADR 040) ? Oui quand un des auteurs déclarés par le flux
      * est une agence, ou que son nom figure entre parenthèses dans l'auteur (« Agence France Presse
      * (AFP) »), ou que l'extrait commence par une ligne de dépêche : un lieu puis l'agence entre
-     * parenthèses et un tiret (« Madrid (AFP) – »). Les noms se comparent mot pour mot, sans racine.
+     * parenthèses et un tiret (« Madrid (AFP) – »), ou que l'auteur est « La rédaction avec » une agence,
+     * sans autre signature. Les noms se comparent mot pour mot, sans racine.
      */
     public function isWire(?string $author, string $excerpt): bool
     {
         if ($this->agencies === []) {
             return false;
+        }
+        // « La rédaction avec AFP » : dépêche réécrite par la rédaction, sans signature d'une personne.
+        if (preg_match('/^\s*(?:la\s+)?r[ée]daction\s+avec\s+(?:l[\'’]\s*)?([^,;&]{1,40}?)\s*$/iu', (string) $author, $m) === 1
+            && isset($this->agencies[$this->normalizer->normalize($m[1])])) {
+            return true;
         }
         foreach (preg_split('/\s*[,;&]\s*|\s+(?:et|and)\s+|[()]/u', (string) $author, flags: PREG_SPLIT_NO_EMPTY) ?: [] as $part) {
             if (isset($this->agencies[$this->normalizer->normalize($part)])) {
