@@ -61,6 +61,10 @@ return [
                 'text' => 'Nos dernières lectures ont échoué (:errors de suite). Cela peut venir d’une panne passagère de votre site.',
                 'advice' => 'Si cela dure, vérifiez que l’adresse de votre flux s’ouvre bien dans un navigateur.',
             ],
+            'bot_wall' => [
+                'text' => 'Une protection anti-robots (Anubis, Cloudflare ou celle de votre hébergeur) répond à la place de votre flux par une page de vérification. Nous ne pouvons pas en lire les articles, et les applications de lecture de flux non plus.',
+                'advice' => 'Pour les personnes qui gèrent votre site : laissez passer l’adresse du flux (et les fichiers .xml ou /feed/) dans les réglages de la protection. Un flux est fait pour être lu par des programmes.',
+            ],
             'html_page' => [
                 'text' => 'L’adresse de votre flux renvoie une page web, et non un flux RSS. Nous ne pouvons pas en lire les articles.',
                 'advice' => 'Le flux a sans doute changé d’adresse, ou une extension (cache, sécurité, page de consentement) s’interpose. Ouvrez l’adresse dans un navigateur : vous devez voir une liste d’articles en XML. Envoyez-nous la bonne adresse si elle a changé.',
@@ -162,6 +166,10 @@ return [
                 'text' => 'Seulement :with articles sur :items portent une rubrique ou une catégorie.',
                 'advice' => 'Donnez une rubrique à chaque article : c’est ce qui nous permet de le proposer aux lecteurs intéressés par ce thème.',
             ],
+            'low_volume' => [
+                'text' => 'Vous publiez peu d’articles : vos rubriques n’ont pas encore eu le temps de revenir assez souvent pour nous servir à les ranger. Nous les rangeons d’après leurs mots en attendant.',
+                'advice' => '',
+            ],
             'scattered' => [
                 'text' => 'Vos articles portent surtout des mots-clés qui ne reviennent presque jamais : seulement :stable % d’entre eux ont une rubrique présente sur au moins trois articles. Des mots-clés aussi variés ne peuvent pas servir à les ranger, nous les rangeons d’après leurs mots.',
                 'advice' => 'Gardez des mots-clés si vous voulez, mais ajoutez à chaque article une rubrique stable, choisie dans une courte liste (par exemple « Écologie », « Social », « Culture »).',
@@ -223,6 +231,30 @@ return [
             ],
         ],
 
+        'xml_start' => [
+            'label' => 'Début du flux',
+            'space' => [
+                'text' => 'Votre flux commence par une ligne vide avant la déclaration « <?xml ». Nous le lisons quand même, mais des lecteurs de flux plus stricts le refusent.',
+                'advice' => 'Pour les personnes qui gèrent votre site : cherchez un espace ou une ligne vide avant « <?php » ou après « ?> » dans un fichier du thème ou d’une extension (souvent functions.php).',
+            ],
+        ],
+
+        'moved' => [
+            'label' => 'Adresse du flux',
+            'permanent' => [
+                'text' => 'L’adresse de votre flux renvoie vers une nouvelle adresse (redirection permanente). Nous la suivons, et notre équipe mettra à jour l’adresse que nous lisons. Pensez à donner la nouvelle là où votre flux est annoncé.',
+                'advice' => '',
+            ],
+        ],
+
+        'enclosures' => [
+            'label' => 'Fichiers joints',
+            'mismatch' => [
+                'text' => ':count fichiers joints déclarent un type qui ne correspond pas à leur extension (un son annoncé pour une vidéo, par exemple) : les applications de podcast peuvent mal les lire.',
+                'advice' => 'Vérifiez le type (« audio/mpeg », « video/mp4 »…) donné à chaque fichier joint du flux (balise « enclosure »).',
+            ],
+        ],
+
         'tracking' => [
             'label' => 'Liens vers les articles',
             'ok' => ['text' => 'Les liens de vos articles sont propres.', 'advice' => ''],
@@ -239,9 +271,17 @@ return [
                 'text' => 'Votre flux indique quels articles sont réservés aux abonnés (:paid) et lesquels sont en accès libre (:free) : nous le signalons dans la lettre et respectons le choix des lecteurs qui ne veulent pas d’articles réservés aux abonnés.',
                 'advice' => '',
             ],
+            'feed_paid' => [
+                'text' => 'Ce flux ne donne que vos articles réservés aux abonnés : la lettre les signale comme tels.',
+                'advice' => '',
+            ],
+            'feed_free' => [
+                'text' => 'Ce flux ne donne que vos articles en accès libre : nous les proposons aussi aux lecteurs qui ne veulent pas d’articles réservés aux abonnés.',
+                'advice' => '',
+            ],
             'mixed_unmarked' => [
                 'text' => 'Certains de vos articles sont réservés aux abonnés, mais le flux ne dit pas lesquels. Nous ne pouvons ni prévenir les lecteurs, ni respecter le choix de ceux qui ne veulent pas d’articles réservés aux abonnés.',
-                'advice' => 'Ajoutez une catégorie « Réservé aux abonnés » aux articles concernés, ou « Accès libre » aux autres. Une seule des deux suffit, à condition d’être systématique.',
+                'advice' => 'Ajoutez une catégorie « Réservé aux abonnés » aux articles concernés, ou « Accès libre » aux autres. Une seule des deux suffit, à condition d’être systématique. Un flux à part pour les articles réservés (ou pour les libres) convient aussi : dites-le-nous.',
             ],
             'paid_media' => [
                 'text' => 'Tous vos articles sont réservés aux abonnés : la lettre les signale comme tels.',

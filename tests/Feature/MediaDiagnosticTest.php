@@ -96,7 +96,8 @@ it('mesure en base l’usage réel des rubriques : en attente, puis utilisées u
 
 it('voit des mots-clés éparpillés quand aucune rubrique ne revient', function (): void {
     $feed = $this->media->feeds()->create(['url' => 'https://multi.example/feed', 'is_active' => true, 'last_fetched_at' => now(), 'last_published_at' => now()->subDay(), 'observation' => healthyObservation()]);
-    foreach (range(1, 4) as $i) {
+    // Dix articles au moins : en dessous, des rubriques dispersées ne se jugent pas (FeedDiagnostic::LOW_VOLUME).
+    foreach (range(1, 10) as $i) {
         $a = Article::create(['media_id' => $this->media->id, 'feed_id' => $feed->id, 'guid' => "g{$i}", 'url' => "https://multi.example/{$i}", 'title' => "Article {$i}", 'first_seen_at' => now()->subDays($i)]);
         $a->categories()->create(['value' => "Mot {$i}", 'normalized_value' => "mot {$i}"]);
         CategoryMapping::create(['media_id' => $this->media->id, 'value' => "Mot {$i}", 'normalized_value' => "mot {$i}", 'status' => MappingStatus::Proposed, 'articles_count' => 1]);

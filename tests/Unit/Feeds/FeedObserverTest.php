@@ -90,3 +90,18 @@ it('compte les articles dans une autre langue et les contenus sponsorisés', fun
         ->and($obs->sponsored)->toBe(2)
         ->and(FeedObservation::fromArray($obs->toArray()))->toEqual($obs);
 });
+
+it('repère une ligne vide avant la déclaration XML, une redirection permanente et des fichiers joints mal typés', function (): void {
+    $rss = '<?xml version="1.0"?><rss version="2.0"><channel><title>T</title><link>https://m.example/</link>'
+        .'<item><title>Un</title><link>https://m.example/1</link><enclosure url="https://m.example/1.mp4" type="audio/mpeg" length="1"/></item>'
+        .'<item><title>Deux</title><link>https://m.example/2</link><enclosure url="https://m.example/2.mp3" type="audio/mpeg" length="1"/></item>'
+        .'</channel></rss>';
+    $body = "\n".$rss;
+    $fetch = new FetchResult(FetchStatus::Ok, 200, 10, body: $body, movedTo: 'https://m.example/feed/');
+    $obs = $this->observer->observe((new FeedParser)->parse($body), $fetch, $this->now);
+
+    expect($obs->spaceBeforeXml)->toBeTrue()
+        ->and($obs->movedPermanently)->toBeTrue()
+        ->and($obs->mismatchedEnclosures)->toBe(1)
+        ->and($this->observer->observe((new FeedParser)->parse($rss), new FetchResult(FetchStatus::Ok, 200, 10, body: $rss), $this->now)->spaceBeforeXml)->toBeFalse();
+});

@@ -7,6 +7,7 @@ namespace App\Domain\Feeds;
 use App\Domain\Classification\DictionaryMatcher;
 use App\Domain\Selection\InstanceRules;
 use App\Enums\ContentFormat;
+use App\Enums\Paywalled;
 use DateTimeImmutable;
 
 /** Mesure la qualité d'un flux lu (T29), sans base de données. */
@@ -24,7 +25,7 @@ final class FeedObserver
 
     public function observe(ParsedFeed $feed, ?FetchResult $fetch, DateTimeImmutable $now): FeedObservation
     {
-        $stats = array_fill_keys(['emptyExcerpts', 'fullTexts', 'withCategories', 'withImage', 'withGuid', 'trackingLinks', 'missingDates', 'futureDates', 'outOfOrder', 'paywallMarked', 'freeMarked', 'audio', 'video', 'otherLanguage', 'sponsored'], 0);
+        $stats = array_fill_keys(['emptyExcerpts', 'fullTexts', 'withCategories', 'withImage', 'withGuid', 'trackingLinks', 'missingDates', 'futureDates', 'outOfOrder', 'paywallMarked', 'freeMarked', 'audio', 'video', 'otherLanguage', 'sponsored', 'mismatchedEnclosures'], 0);
         $rules = $this->rules ?? InstanceRules::fromConfig();
         $categories = [];
         $dates = [];
@@ -40,11 +41,17 @@ final class FeedObserver
             $stats['withImage'] += $item->imageUrl === null ? 0 : 1;
             $stats['withGuid'] += $item->hasGuid ? 1 : 0;
             $stats['trackingLinks'] += $this->normalizer->cleanUrl($item->link) !== trim(html_entity_decode($item->link, ENT_QUOTES | ENT_HTML5, 'UTF-8')) ? 1 : 0;
-            $stats['paywallMarked'] += $this->matcher->hasPaywallMarker(implode(' ', $categoryValues)) ? 1 : 0;
-            $stats['freeMarked'] += $this->matcher->hasFreeMarker($categoryValues) ? 1 : 0;
+            // Comme à la collecte (ADR 042) : catégorie, indication propre à l'élément, message d'accès réservé.
+            $stats['paywallMarked'] += $this->matcher->hasPaywallMarker(implode(' ', $categoryValues)) || $item->paywalled === Paywalled::Yes
+                || $this->normalizer->normalize($item)->paywalled === Paywalled::Yes ? 1 : 0;
+            $stats['freeMarked'] += $this->matcher->hasFreeMarker($categoryValues) || $item->paywalled === Paywalled::No ? 1 : 0;
             $stats['sponsored'] += $this->matcher->hasSponsoredMarker($this->normalizer->text($item->title).' '.implode(' ', $categoryValues)) ? 1 : 0;
             // Comme à la collecte : xml:lang de l'article, puis l'adresse ; jamais la langue déclarée du flux (ADR 026).
             $stats['otherLanguage'] += $rules->admitsLanguage($this->language->resolve($item->language, null, $item->link)) ? 0 : 1;
+
+            foreach ($item->enclosures as $enclosure) {
+                $stats['mismatchedEnclosures'] += self::mismatched($enclosure) ? 1 : 0;
+            }
 
             $format = $item->formatFromEnclosures();
             $stats['audio'] += $format === ContentFormat::Podcast ? 1 : 0;
@@ -95,7 +102,27 @@ final class FeedObserver
             otherLanguage: $stats['otherLanguage'],
             sponsored: $stats['sponsored'],
             volatileLastModified: $this->volatile($fetch?->lastModified, $now),
+            spaceBeforeXml: $fetch?->body !== null && preg_match('/^\s+<\?xml/', $fetch->body) === 1,
+            movedPermanently: $fetch?->movedTo !== null,
+            mismatchedEnclosures: $stats['mismatchedEnclosures'],
         );
+    }
+
+    /** Familles de fichiers par extension, pour comparer au type déclaré. */
+    private const EXTENSION_KINDS = [
+        'mp3' => 'audio', 'm4a' => 'audio', 'ogg' => 'audio', 'oga' => 'audio', 'opus' => 'audio', 'wav' => 'audio', 'aac' => 'audio', 'flac' => 'audio',
+        'mp4' => 'video', 'm4v' => 'video', 'webm' => 'video', 'mov' => 'video',
+        'jpg' => 'image', 'jpeg' => 'image', 'png' => 'image', 'gif' => 'image', 'webp' => 'image', 'avif' => 'image',
+    ];
+
+    /** Type MIME déclaré (audio, vidéo, image) qui contredit l'extension du fichier. */
+    private static function mismatched(Enclosure $enclosure): bool
+    {
+        $declared = explode('/', strtolower(trim((string) $enclosure->type)))[0];
+        $path = parse_url($enclosure->url, PHP_URL_PATH);
+        $byExtension = self::EXTENSION_KINDS[strtolower(pathinfo(is_string($path) ? $path : '', PATHINFO_EXTENSION))] ?? null;
+
+        return in_array($declared, ['audio', 'video', 'image'], true) && $byExtension !== null && $byExtension !== $declared;
     }
 
     /**

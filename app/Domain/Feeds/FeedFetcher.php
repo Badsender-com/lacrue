@@ -51,6 +51,7 @@ final class FeedFetcher
 
         // Redirections suivies à la main : chaque étape passe le garde-fou, et la connexion se fait
         // à l'adresse IP vérifiée (pas de nouvelle résolution DNS entre la vérification et l'appel).
+        $movedTo = null;
         for ($hop = 0; ; $hop++) {
             try {
                 $checked = $guard->check($url);
@@ -90,16 +91,18 @@ final class FeedFetcher
 
             $location = $response->header('Location');
             if (! $response->redirect() || $location === '') {
-                return $this->toResult($response, $started, $maxBytes ?? $this->maxBytes);
+                return $this->toResult($response, $started, $maxBytes ?? $this->maxBytes, $movedTo);
             }
             if ($hop >= $this->maxRedirects) {
                 return $this->error($response->status(), $started, 'Trop de redirections');
             }
             $url = (string) UriResolver::resolve(new Uri($url), new Uri($location));
+            // Déménagement déclaré (StreetPress) : seulement si toutes les étapes sont permanentes.
+            $movedTo = in_array($response->status(), [301, 308], true) && ($hop === 0 || $movedTo !== null) ? $url : null;
         }
     }
 
-    private function toResult(Response $response, int $started, int $maxBytes): FetchResult
+    private function toResult(Response $response, int $started, int $maxBytes, ?string $movedTo = null): FetchResult
     {
         $status = $response->status();
 
@@ -125,6 +128,7 @@ final class FeedFetcher
             contentType: $this->header($response, 'Content-Type'),
             etag: $this->header($response, 'ETag'),
             lastModified: $this->header($response, 'Last-Modified'),
+            movedTo: $movedTo,
         );
     }
 

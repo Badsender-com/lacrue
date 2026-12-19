@@ -18,6 +18,8 @@ final readonly class FetchResult
         public ?string $error = null,
         /** Attente demandée par le serveur (en-tête Retry-After d'une réponse 429 ou 503), en secondes. */
         public ?int $retryAfterSeconds = null,
+        /** Adresse vers laquelle le flux a déménagé (redirection permanente 301 ou 308), sinon null. */
+        public ?string $movedTo = null,
     ) {}
 
     public function isOk(): bool

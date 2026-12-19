@@ -6,6 +6,7 @@ namespace App\Domain\Feeds\Diagnostic;
 
 use App\Domain\Feeds\FeedObservation;
 use App\Enums\AuditStatus;
+use App\Enums\Paywalled;
 use App\Enums\PaywallStatus;
 use DateTimeInterface;
 
@@ -59,5 +60,7 @@ final readonly class DiagnosticInput
         public ?bool $notModifiedSeen = null,
         /** Articles du flux publiés ces 30 derniers jours, par date de publication (pas de collecte). */
         public ?int $publishedLast30Days = null,
+        /** Statut payant que l'équipe a déclaré pour tout le flux (flux des articles réservés, ADR 042). */
+        public ?Paywalled $feedPaywalled = null,
     ) {}
 }

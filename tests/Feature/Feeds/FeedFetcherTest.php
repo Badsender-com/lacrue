@@ -129,7 +129,19 @@ it('suit une redirection vers une adresse publique', function (): void {
         'https://ancien.example/nouveau' => Http::response('<rss/>', 200, ['Content-Type' => 'application/rss+xml']),
     ]);
 
-    expect(app(FeedFetcher::class)->fetch('https://ancien.example/feed')->body)->toBe('<rss/>');
+    $result = app(FeedFetcher::class)->fetch('https://ancien.example/feed');
+    expect($result->body)->toBe('<rss/>')
+        // Redirection permanente : l'adresse à jour est gardée, pour le diagnostic.
+        ->and($result->movedTo)->toBe('https://ancien.example/nouveau');
+});
+
+it('ne retient pas une redirection temporaire comme un déménagement', function (): void {
+    Http::fake([
+        'https://ancien.example/feed' => Http::response('', 302, ['Location' => '/nouveau']),
+        'https://ancien.example/nouveau' => Http::response('<rss/>', 200, ['Content-Type' => 'application/rss+xml']),
+    ]);
+
+    expect(app(FeedFetcher::class)->fetch('https://ancien.example/feed')->movedTo)->toBeNull();
 });
 
 it('lit un flux avec le vrai client cURL, sans réseau : l’option refusée se voit à l’appel', function (): void {

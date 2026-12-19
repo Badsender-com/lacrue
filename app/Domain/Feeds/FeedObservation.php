@@ -38,6 +38,12 @@ final readonly class FeedObservation
         public int $sponsored = 0,
         /** « Last-Modified » à l'heure de la requête : le serveur ne peut jamais répondre 304. */
         public bool $volatileLastModified = false,
+        /** Blancs avant la déclaration « <?xml » : un lecteur strict refuse le flux (Pyrénées Magazine). */
+        public bool $spaceBeforeXml = false,
+        /** Le flux répond par une redirection permanente (StreetPress). */
+        public bool $movedPermanently = false,
+        /** Fichiers joints dont le type déclaré contredit l'extension (« audio/mpeg » pour un .mp4). */
+        public int $mismatchedEnclosures = 0,
     ) {}
 
     /** @return array<string, int|bool> */
@@ -57,7 +63,7 @@ final readonly class FeedObservation
             $int('withImage'), $int('withGuid'), $int('trackingLinks'), $int('missingDates'), $int('futureDates'),
             $int('outOfOrder'), $int('largestSameDate'), $int('paywallMarked'), $int('freeMarked'), $int('audio'), $int('video'),
             $bool('hasEtag'), $bool('hasLastModified'), $bool('hasLogo'), $bool('packedKeywords'), $int('otherLanguage'), $int('sponsored'),
-            $bool('volatileLastModified'),
+            $bool('volatileLastModified'), $bool('spaceBeforeXml'), $bool('movedPermanently'), $int('mismatchedEnclosures'),
         );
     }
 }

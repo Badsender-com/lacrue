@@ -407,3 +407,10 @@ describe('Lien vide', function (): void {
             ->and($parsed->itemsWithoutLink)->toBe(0);
     });
 });
+
+it('reconnaît une page anti-robots servie à la place du flux', function (string $page): void {
+    expect(fn () => (new FeedParser)->parse($page))->toThrow(InvalidFeedException::class, 'Page anti-robots');
+})->with([
+    'Anubis' => ['<!doctype html><html><head><title>Making sure you&#39;re not a bot!</title></head><body><script src="/.within.website/x/cmd/anubis/static/js/main.mjs"></script></body></html>'],
+    'Cloudflare' => ['<!DOCTYPE html><html><head><title>Just a moment...</title></head><body><div id="challenge-platform"></div></body></html>'],
+]);

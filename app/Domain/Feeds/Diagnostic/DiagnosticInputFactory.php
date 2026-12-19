@@ -64,6 +64,7 @@ final class DiagnosticInputFactory
             busyDays: count(array_filter($perDay, static fn (int $n): bool => $n > (int) ($feed?->observation['items'] ?? PHP_INT_MAX))),
             notModifiedSeen: $feed === null ? null : $this->notModifiedSeen($feed, $now),
             publishedLast30Days: $feed === null ? null : array_sum($perDay),
+            feedPaywalled: $feed?->default_paywalled,
         );
     }
 

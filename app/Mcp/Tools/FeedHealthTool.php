@@ -14,14 +14,14 @@ use Laravel\Mcp\Server\Attributes\Name;
 use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
 
 #[Name('feed-health')]
-#[Description('Flux à surveiller : en erreur, muets (rien publié depuis 60 jours) ou désactivés. Au plus 50, les plus en difficulté d’abord.')]
+#[Description('Flux à surveiller : en erreur, muets (rien publié depuis 60 jours), désactivés, ou qui ont déménagé (redirection permanente : test-feed donne la nouvelle adresse, à poser par update-feed url). Au plus 50, les plus en difficulté d’abord.')]
 #[IsReadOnly]
 final class FeedHealthTool extends AdminTool
 {
     public function handle(Request $request): Response
     {
         $data = $request->validate([
-            'problem' => ['nullable', 'in:errors,dormant,inactive'],
+            'problem' => ['nullable', 'in:errors,dormant,inactive,moved'],
             'limit' => ['nullable', 'integer', 'min:1', 'max:50'],
         ]);
         $problem = $data['problem'] ?? 'errors';
@@ -30,8 +30,11 @@ final class FeedHealthTool extends AdminTool
             ->when($problem === 'errors', fn ($q) => $q->where('is_active', true)->where('consecutive_errors', '>', 0)->orderByDesc('consecutive_errors'))
             ->when($problem === 'dormant', fn ($q) => $q->where('is_active', true)->where(fn ($w) => $w->whereNull('last_published_at')->orWhere('last_published_at', '<', now()->subDays(60)))->orderBy('last_published_at'))
             ->when($problem === 'inactive', fn ($q) => $q->where('is_active', false)->orderBy('id'))
-            ->limit((int) ($data['limit'] ?? 30))
-            ->get();
+            // Flux qui répondent par une redirection permanente : leur adresse est à mettre à jour (test-feed donne la nouvelle).
+            ->when($problem === 'moved', fn ($q) => $q->where('is_active', true)->orderBy('id'))
+            ->get()
+            ->when($problem === 'moved', fn ($c) => $c->filter(fn (Feed $f): bool => (bool) ($f->observation['movedPermanently'] ?? false))->values())
+            ->take((int) ($data['limit'] ?? 30));
 
         return $this->json([
             'problem' => $problem,
@@ -57,7 +60,7 @@ final class FeedHealthTool extends AdminTool
     public function schema(JsonSchema $schema): array
     {
         return [
-            'problem' => $schema->string()->enum(['errors', 'dormant', 'inactive'])->description('errors : lectures en échec ; dormant : rien de neuf depuis 60 jours ; inactive : flux désactivés.')->default('errors'),
+            'problem' => $schema->string()->enum(['errors', 'dormant', 'inactive', 'moved'])->description('errors : lectures en échec ; dormant : rien de neuf depuis 60 jours ; inactive : flux désactivés ; moved : redirection permanente.')->default('errors'),
             'limit' => $schema->integer()->default(30),
         ];
     }

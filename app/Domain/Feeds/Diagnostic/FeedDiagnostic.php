@@ -6,6 +6,7 @@ namespace App\Domain\Feeds\Diagnostic;
 
 use App\Domain\Feeds\FeedObservation;
 use App\Enums\AuditStatus;
+use App\Enums\Paywalled;
 use App\Enums\PaywallStatus;
 
 /**
@@ -22,6 +23,9 @@ final class FeedDiagnostic
     /** Une catégorie « stable » revient sur au moins ce nombre d'articles du média. */
     public const STABLE_CATEGORY_ARTICLES = 3;
 
+    /** En dessous de ce nombre d'articles en 30 jours, des rubriques dispersées ne se jugent pas. */
+    public const LOW_VOLUME = 10;
+
     /** Critères qui dépendent de l'outil qui fabrique le flux, pas du média, quand c'est une plateforme. */
     /**
      * Part d'articles sans résumé à partir de laquelle le résumé est « à améliorer » : un article sur
@@ -32,7 +36,7 @@ final class FeedDiagnostic
     /** Jours sur 30 où le média publie plus que son flux n'en montre, avant de le lui signaler (ADR 036). */
     public const BUSY_DAYS = 2;
 
-    public const PLATFORM_KEYS = ['depth', 'excerpt', 'categories', 'dates', 'guid', 'tracking', 'conditional'];
+    public const PLATFORM_KEYS = ['depth', 'excerpt', 'categories', 'dates', 'guid', 'tracking', 'conditional', 'xml_start', 'enclosures'];
 
     public function diagnose(DiagnosticInput $in): Diagnostic
     {
@@ -59,6 +63,7 @@ final class FeedDiagnostic
 
         $criteria = [
             $this->readable($in),
+            ...($obs === null ? [] : $this->delivery($obs)),
             ...$this->inactive($in),
             $this->alive($in),
             $obs === null ? $this->notObserved('depth') : $this->depth($obs, $in),
@@ -69,10 +74,11 @@ final class FeedDiagnostic
             ...$this->investigation($in),
             ...$this->platforms($in),
             $obs === null ? $this->notObserved('image') : $this->image($obs),
+            ...($obs === null || $obs->mismatchedEnclosures === 0 ? [] : [new Criterion('enclosures', DiagnosticLevel::Improve, 'mismatch', ['count' => $obs->mismatchedEnclosures])]),
             $obs === null ? $this->notObserved('dates') : $this->dates($obs),
             $obs === null ? $this->notObserved('guid') : $this->guid($obs),
             $obs === null ? $this->notObserved('tracking') : $this->tracking($obs),
-            $this->paywall($in->mediaPaywall, $obs),
+            $this->paywall($in->mediaPaywall, $obs, $in->feedPaywalled),
             $obs === null ? $this->notObserved('conditional') : $this->conditional($obs, $in->notModifiedSeen),
             new Criterion('newsletter', $in->hasNewsletter ? DiagnosticLevel::Good : DiagnosticLevel::Info, $in->hasNewsletter ? 'ok' : 'none'),
         ];
@@ -158,6 +164,7 @@ final class FeedDiagnostic
         $error = (string) $error;
 
         return match (true) {
+            str_contains($error, 'anti-robots') => 'bot_wall',
             str_contains($error, 'HTML') => 'html_page',
             in_array($status, [404, 410], true) || str_contains($error, 'HTTP 404') || str_contains($error, 'HTTP 410') => 'not_found',
             str_contains($error, 'Flux vide') => 'empty_body',
@@ -166,6 +173,20 @@ final class FeedDiagnostic
             str_contains($error, 'Connexion impossible') || ($status !== null && $status >= 500) => 'unreachable',
             default => 'other',
         };
+    }
+
+    /**
+     * Ce que montre la réponse du serveur : des blancs avant « <?xml » (un lecteur strict refuse le flux),
+     * une redirection permanente (le flux a déménagé ; nous suivons, d'autres lecteurs non).
+     *
+     * @return list<Criterion>
+     */
+    private function delivery(FeedObservation $obs): array
+    {
+        return [
+            ...($obs->spaceBeforeXml ? [new Criterion('xml_start', DiagnosticLevel::Improve, 'space')] : []),
+            ...($obs->movedPermanently ? [new Criterion('moved', DiagnosticLevel::Info, 'permanent')] : []),
+        ];
     }
 
     private function alive(DiagnosticInput $in): Criterion
@@ -243,6 +264,8 @@ final class FeedDiagnostic
             $obs->distinctCategories === 1 && $obs->items > 1 => new Criterion('categories', DiagnosticLevel::Improve, 'single', $params),
             // Pas d'article à catégorie ces 30 jours : rien pour juger de l'usage.
             $in->categoryStableShare === null => new Criterion('categories', DiagnosticLevel::Info, 'no_recent', $params),
+            // Peu d'articles : une rubrique n'a pas le temps d'être vue trois fois (STABLE_CATEGORY_ARTICLES).
+            $in->categoryStableShare < 50 && $in->articlesLast30Days < self::LOW_VOLUME => new Criterion('categories', DiagnosticLevel::Info, 'low_volume', $params),
             $in->categoryStableShare < 50 => new Criterion('categories', DiagnosticLevel::Improve, 'scattered', $params),
             ($in->categoryClassifiedShare ?? 0) >= 50 => new Criterion('categories', DiagnosticLevel::Good, 'ok', $params),
             ($in->categoryReviewedShare ?? 0) < 50 => new Criterion('categories', DiagnosticLevel::Info, 'pending_review', $params),
@@ -374,7 +397,7 @@ final class FeedDiagnostic
      * abonnés ou en accès libre ; c'est ce qui permet de respecter le choix des lecteurs qui
      * ne veulent pas d'articles réservés aux abonnés.
      */
-    private function paywall(?PaywallStatus $status, ?FeedObservation $obs): Criterion
+    private function paywall(?PaywallStatus $status, ?FeedObservation $obs, ?Paywalled $feedPaywalled = null): Criterion
     {
         $paid = $obs === null ? 0 : $obs->paywallMarked;
         $free = $obs === null ? 0 : $obs->freeMarked;
@@ -382,6 +405,9 @@ final class FeedDiagnostic
 
         return match (true) {
             $status === PaywallStatus::Free => new Criterion('paywall', DiagnosticLevel::Good, 'free_media'),
+            // Flux des seuls articles réservés, ou des seuls libres, désigné par l'équipe (ADR 042).
+            $feedPaywalled === Paywalled::Yes => new Criterion('paywall', DiagnosticLevel::Good, 'feed_paid'),
+            $feedPaywalled === Paywalled::No => new Criterion('paywall', DiagnosticLevel::Good, 'feed_free'),
             $obs === null => $this->notObserved('paywall'),
             $paid + $free > 0 => new Criterion('paywall', DiagnosticLevel::Good, 'marked', $params),
             $status === PaywallStatus::Mixed => new Criterion('paywall', DiagnosticLevel::Improve, 'mixed_unmarked', $params),

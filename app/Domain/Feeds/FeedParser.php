@@ -102,6 +102,9 @@ final class FeedParser
         return (string) preg_replace('/[\x00-\x08\x0B\x0C\x0E-\x1F]/', '', $body);
     }
 
+    /** Marques des pages de vérification anti-robots : Anubis, Cloudflare, Sucuri, DDoS-Guard, hébergeurs. */
+    private const BOT_WALL = '/anubis|within\\.website|challenge-platform|cf-chl-|just a moment\\.\\.\\.|checking your browser|sucuri website firewall|ddos-guard|making sure you(?:&#39;|\'|’)re not a bot/i';
+
     private function assertLooksLikeAFeed(string $body): void
     {
         $start = strtolower(ltrim(substr($body, 0, 512), " \t\n\r\0\x0B\u{FEFF}"));
@@ -110,6 +113,10 @@ final class FeedParser
             throw new InvalidFeedException('Flux vide');
         }
         if (str_starts_with($start, '<!doctype html') || str_starts_with($start, '<html')) {
+            // Page de vérification d'une protection anti-robots (Anubis, Cloudflare…) à la place du flux.
+            if (preg_match(self::BOT_WALL, substr($body, 0, 20000)) === 1) {
+                throw new InvalidFeedException('Page anti-robots, pas un flux');
+            }
             throw new InvalidFeedException('Réponse HTML, pas un flux');
         }
     }

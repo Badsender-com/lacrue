@@ -10,6 +10,7 @@ use App\Domain\Feeds\Diagnostic\QualityScore;
 use App\Domain\Feeds\FeedObservation;
 use App\Domain\Feeds\FeedPlatform;
 use App\Enums\AuditStatus;
+use App\Enums\Paywalled;
 use App\Enums\PaywallStatus;
 
 function observation(array $overrides = []): FeedObservation
@@ -298,4 +299,22 @@ it('compte les publications récentes par date de publication', function (): voi
     $criterion = collect((new FeedDiagnostic)->diagnose(diagnosticInput(['publishedLast30Days' => 12]))->criteria)->firstWhere('key', 'alive');
 
     expect($criterion->params['count'])->toBe(12);
+});
+
+it('signale les nouveaux défauts du flux', function (): void {
+    expect(outcome(['observation' => observation(['spaceBeforeXml' => true])], 'xml_start'))->toBe([DiagnosticLevel::Improve, 'space'])
+        ->and(outcome(['observation' => observation(['movedPermanently' => true])], 'moved'))->toBe([DiagnosticLevel::Info, 'permanent'])
+        ->and(outcome(['observation' => observation(['mismatchedEnclosures' => 2])], 'enclosures'))->toBe([DiagnosticLevel::Improve, 'mismatch'])
+        ->and(outcome(['consecutiveErrors' => 3, 'lastError' => 'Page anti-robots, pas un flux'], 'readable'))->toBe([DiagnosticLevel::Blocking, 'bot_wall']);
+});
+
+it('reconnaît le statut payant déclaré pour tout le flux', function (): void {
+    expect(outcome(['mediaPaywall' => PaywallStatus::Mixed, 'feedPaywalled' => Paywalled::Yes], 'paywall'))->toBe([DiagnosticLevel::Good, 'feed_paid'])
+        ->and(outcome(['mediaPaywall' => PaywallStatus::Mixed, 'feedPaywalled' => Paywalled::No], 'paywall'))->toBe([DiagnosticLevel::Good, 'feed_free'])
+        ->and(outcome(['mediaPaywall' => PaywallStatus::Mixed], 'paywall'))->toBe([DiagnosticLevel::Improve, 'mixed_unmarked']);
+});
+
+it('ne reproche pas des mots-clés dispersés à un média qui publie peu', function (): void {
+    expect(outcome(['categoryStableShare' => 20, 'articlesLast30Days' => 6], 'categories'))->toBe([DiagnosticLevel::Info, 'low_volume'])
+        ->and(outcome(['categoryStableShare' => 20, 'articlesLast30Days' => 40], 'categories'))->toBe([DiagnosticLevel::Improve, 'scattered']);
 });

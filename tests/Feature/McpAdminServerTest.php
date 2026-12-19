@@ -191,6 +191,14 @@ describe('les outils', function (): void {
             ->and(AdminChange::where('action', 'article.language')->exists())->toBeTrue();
     });
 
+    it('liste les flux qui ont déménagé', function (): void {
+        $feed = Feed::whereHas('media', fn ($q) => $q->where('slug', 'alpha'))->firstOrFail();
+        $feed->update(['is_active' => true, 'observation' => ['items' => 3, 'movedPermanently' => true]]);
+
+        AdminServer::actingAs($this->admin)->tool(Tools\FeedHealthTool::class, ['problem' => 'moved'])
+            ->assertOk()->assertSee('"feed_id":'.$feed->id);
+    });
+
     it('compte à l’essai les articles qu’apporte seul un flux qu’on désactive', function (): void {
         $feed = Feed::whereHas('media', fn ($q) => $q->where('slug', 'alpha'))->firstOrFail();
         $feed->update(['is_active' => true]);
