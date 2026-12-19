@@ -26,6 +26,7 @@ Les corrections propres à un média (fiche, flux, catégories) s'appliquent pen
 - **Balados sans fichier audio** : des épisodes rangés podcast par leur catégorie (« Balado » chez Pivot, NCS) n'ont pas d'`enclosure`, donc pas de son dans la lettre. Aucun critère de l'audit ne le signale.
 - **Buzzsprout** : les épisodes sans `<link>` ne créent rien, alors que la page d'épisode se déduit de l'adresse du fichier son (`buzzsprout.com/<show>/episodes/<id>`). Exemple : lundimatin.
 - **Langue dans une catégorie** : « En Català » pourrait marquer la langue d'un article (Made in Perpignan). Aucun mécanisme ne lit la langue dans une catégorie.
+- **Lot 8** : flux de rubrique ou de type de contenu plus riche que le flux suivi (Splann! `/feed/` au lieu d'`integral-fr`, Visionscarto `?lang=fr`, Topo `post_type` multiples) ; rubriques SPIP « À lire ailleurs » et « Infos globales » suivies à part en `outside_media_region` faute de rubrique dans le flux principal (Vallées en lutte, Trognon) ; podcast en breton à langue vide passé hors lettres (Splann!) et articles anglais sans marqueur de langue (The Conversation, Visionscarto, Stuut « [EN] ») : il manque un outil pour régler la langue d'un article et un signal des flux en langue étrangère ; MP3 placé dans le texte et non en `enclosure` (sites Mutu, Trognon : lecteurs Arte Radio ou SoundCloud) ; pages anti-robots qui servent l'agent de l'instance (Trognon, Vallées en lutte) ou non (Stuut, logo et favicon pris sur Mastodon et dans l'archive) ; favicon ICO en BMP refusé (Visionscarto, Tv Bruits, Village Magazine) ; flux limité à 12 ou 17 éléments pour des publications plus nombreuses (Tchak!, Stuut).
 
 ## Catégories
 
@@ -50,6 +51,7 @@ Les corrections propres à un média (fiche, flux, catégories) s'appliquent pen
 - **Thème par défaut par flux** : utile pour les flux d'émission d'une radio (Micros Rebelles : `cette-semaine-au-cine` en culture, `lecocide-capitaliste` en écologie).
 - **Deux thèmes par défaut** : un épisode sans mot reconnu reçoit les deux, ce qui envoyait des émissions musicales en Médias et numérique (Radio Cause Commune, réglé en gardant un seul thème). Piste : n'appliquer que le thème principal.
 - **Lot 7** : sections d'adresse prises pour des catégories : section Ausha (Reporterre, 59 articles), segments des numéros de Silence, adresses Spotify des épisodes (« /pod/ », « /show/ », « /episodes/ », Rue89 Strasbourg, `UrlSections`). « Transports » suggéré en féminismes (Rue89 Lyon, Silence). « les articles » à ajouter à `bruit` (Ricochets).
+- **Lot 8** : codes d'emplacement de page d'accueil pris pour des catégories (Télé Millevaches « A1 », « C3 » : motif `^[a-z]\d$` à mettre au bruit) ; « newsfeed » (Synth) et segments Castopod ou Spotify (Splann!, Tikographie) à mettre au bruit ; identifiants d'adresse Kessel pris pour des catégories (TechTrash : ajouter `kessel.media` à `FeedPlatform`) ; « Médias » sur Stuut et « médiacité(s) » sur Tv Bruits marquent des reprises ou un nom de média, pas un sujet ; thème suggéré peu fiable sur une catégorie vue une seule fois (« Transnistrie » proposée en féminismes, Voxeurop).
 
 ## Classement
 
@@ -67,6 +69,7 @@ Les corrections propres à un média (fiche, flux, catégories) s'appliquent pen
 - **Aucun thème pour les transports et mobilités** (Rue89 Lyon, Silence, Rue89 Bordeaux : « Transports », « Vélo », « TBM » refusés faute de thème).
 - **Thème par défaut par flux** : une plateforme organisée en séries (Spectre, 25 à 35 flux au sujet stable) gagnerait un `default_themes` par flux (add-feed, update-feed, `Classifier`) ; le thème unique du média tombe à côté pour près d'un épisode sur trois.
 - **Thème du média appliqué à tout** : chez Rue89 Bordeaux, `luttes-et-mouvements` rangeait le sport, la culture et les faits divers ; remplacé par deux thèmes. Même constat que « Deux thèmes par défaut » (lot 6).
+- **Lot 8** : racines trop larges : `expo` (« exposé », STUP, Tchak!, StreetPress, Voxeurop), `livre` (« livre le lait »), `vivant` (nom du média Vivant), `agricult` (ne reconnaît pas « agricole »), `science` (« Sciences Po »), `culture` (« cultures » agricoles), `constitution` (« constitution du comité »), `europe` (« Fonds social européen »), `international` (« championnat international » dans une adresse), `media` (« Médiacités »), `film`, `histoire`, `hôpital` ; le mot entier « rn » manque à l'extrême droite (StreetPress) ; un mot du titre ne pèse pas plus qu'un mot de l'extrait ; un média sur un seul sujet perd son thème par un mot ; extraits WordPress « est apparu en premier sur ».
 
 ## Genre enquête
 
@@ -78,6 +81,7 @@ Les corrections propres à un média (fiche, flux, catégories) s'appliquent pen
 - **Catégorie qui donne toujours le genre** sans passer par `genres_exclusions` : « enquête sociale » (une procédure pénale, Paris-luttes) marque l'article comme enquête. Piste : appliquer les exclusions aux catégories, ou `\benquetes? sociales?( rapides?)?\b`. Même cas avec l'étiquette « Commission d'enquête » de Projet Arcadie (`DictionaryMatcher::hasGenre`, l. 145-152) : `\bcommissions? d enquetes?\b` appliqué aux catégories.
 - **Suites et demandes d'enquête** : « réclament une enquête », « répond / réagit à notre enquête » (Pivot, quatre faux positifs en un mois), autres faux positifs chez NCS.
 - **Lot 7** : « après les révélations de », « les dessous de l'enquête » (Reporterre) ; « éléments d'enquêtes visant » (Ricochets) ; « Enquête sur X – avec Y » et « Entretien avec » autour d'un livre (Spectre). Média qui parle du journalisme (Rembobine) : presque chaque titre contient « enquête » ; il faudrait un réglage par média pour couper le genre déduit des mots.
+- **Lot 8** : catégorie « Enquêter » (axe éditorial de Terrestres) lue comme genre : le motif d'exclusion n'est comparé qu'au titre, pas aux catégories ; « Enquête Lecteur 2026 » (questionnaire, Village Magazine) ; « journalisme d'investigation » (The Conversation) ; « reportage » sur des captations de manifestations (Tv Bruits, conforme à la règle) ; flux de rubrique `genre: enquete` ajoutés faute de marqueur dans le flux principal (Tchak!, Voxeurop, Splann!).
 
 ## Dépêches et contenus de marque
 
@@ -86,6 +90,7 @@ Les corrections propres à un média (fiche, flux, catégories) s'appliquent pen
 - **Autopromotion sans catégorie** : offre d'abonnement (Politique, Politis) ou agenda du média (Politis, une dizaine d'éléments sur 200) arrivent comme des articles, sans rien qui permette de les écarter.
 - Liste `sponsorise` : ajouter « infos partenaires », « article partenaire » (pas « partenaires » seul ; catégorie de Pioche!, 132 articles jusqu'en 2025). « [Article Partenaire] » est en tête du `content:encoded`, pas de l'extrait : `sponsorise_debut_extrait` pourrait lire aussi les 200 premiers caractères du texte (Mediatico).
 - Appels aux dons sur YouTube sans catégorie : impossibles à mettre hors sélection par `exclude`. Repérer des débuts de titre (« Sans le soutien de ses lecteurs… ») comme `sponsorise_debut_extrait` (Made in Perpignan).
+- **Lot 8** : partenariats rémunérés insérés dans les lettres du média (TechTrash), publi-reportages vendus aux acteurs couverts (Village Magazine), studio vidéo lié qui vend du contenu de marque visant l'audience (StreetPress) : rien de tout cela n'est repérable dans le flux.
 
 ## Lieux et zones
 
@@ -98,6 +103,7 @@ Les corrections propres à un média (fiche, flux, catégories) s'appliquent pen
 - **Podcasts repris d'ailleurs** sur un site Mutu (Arte Radio chez Rabasse) reçoivent la région du média. Une catégorie « Podcasts » sans catégorie de lieu pourrait ne pas la donner : à étudier.
 - **Provinces belges** non lues (`data/lieux.json`, clé `subdivisions` ; `PlaceMatcher`) : Médor étiquette ses articles par province. Cas ambigus : « Luxembourg » (province ou pays) et « Flandre » (région).
 - **Lot 7** : « gare de Lyon » donne Auvergne-Rhône-Alpes, « Paris » dans un titre donne l'Île-de-France (So Sweet Planet), « Condé-sur-Sarthe » (Orne) donne la Sarthe (Ricochets). Cantons suisses non reconnus (solidaritéS, Renversé : la Suisse romande compte comme national). Média sur deux régions (Rural : 11 départements de Bretagne, Pays de la Loire et Centre-Val de Loire).
+- **Lot 8** : libellés en double dans `data/lieux.json` (« Luxembourg (province) (province) », « Jura (canton) (canton) ») et BE-BRU décrit comme une province ; « Grande-Bretagne » donne la Bretagne (à mettre dans `ignores`) ; « passage de la Manche » donne la Normandie ; « perdre le Nord » donne les Hauts-de-France ; villes normandes absentes (Vire, Avranches, Argentan, Bernay, L'Aigle, Mortagne, Bellême, Granville) ; lieux non lus dans le slug de l'adresse ; analyses générales sans lieu qui reçoivent la région du média ; rubrique « Hors Puy-de-Dôme » à prévoir pour la sélection par département (Tikographie).
 
 ## Payant
 
@@ -111,6 +117,7 @@ Les corrections propres à un média (fiche, flux, catégories) s'appliquent pen
 - **Liste `payant`** : ajouter « reserve aux membres » et « membres » (Médor).
 - **Marqueurs perdus** : le marqueur payant « A » d'Off Investigation tombe dans `bruit` ; `<accessPermission>` (`free` / `editorSubscribers`) du flux d'application de Politis n'est pas lu par `FeedParser` (60 articles réservés sur 200). D'autres titres servis par le même éditeur d'applications ont peut-être la même balise.
 - **Lot 7** : texte intégral des articles réservés donné dans le flux (Socialter), à signaler par le diagnostic. Articles libres sans marqueur d'un média `mixed` qui restent en statut « inconnu » (Rue89 Strasbourg : brèves et annonces écartées des lecteurs qui ne veulent que du libre). Silence : chapeau seul tant que le numéro est en vente, sans marqueur.
+- **Lot 8** : deuxième cas de texte réservé donné en entier dans le flux, sans marqueur d'article réservé (Tchak!).
 
 ## Audit des flux
 
@@ -134,6 +141,7 @@ Les corrections propres à un média (fiche, flux, catégories) s'appliquent pen
 - **Enquêtes comptées** avec leurs faux positifs (Mediacités : 26 sur 76) ; taxonomie de genre présente dans `/wp-json/wp/v2/taxonomies` mais absente du flux (Marsactu, 5 reportages tus).
 - **Fichiers joints** : signaler une `enclosure` dont le type ne correspond pas à l'extension, ou de taille 0 (Marcelle) ; un logo de flux (`<image>`) qui renvoie du HTML (page anti-robots de Manif'Est).
 - **Lot 7** : « Publications récentes » gardé après 61 jours sans article (Rural) ; extraits Yoast « L'article … est apparu en premier sur … » (Rural) et « The post … appeared first on » (Rue89 Bordeaux) à retirer ; extrait qui commence par le nom du site ; type de contenu WordPress absent du flux suivi, visible par `/wp-json/wp/v2/types` (solidaritéS : `/feed/` ne donne que les communiqués du parti) ; page anti-robots devant le site mais pas le flux (Ricochets, Renversé, Sciences critiques : logos à prendre ailleurs) ; cache d'hébergeur qui sert la page d'un autre média (Rue89 Strasbourg a reçu l'accueil de Rue89 Lyon) ; « / Podcast » et « une émission de … » dans les titres ne donnent pas le format (Renversé). Désactiver un flux principal peut faire perdre des séries sans rien signaler (Spectre, trois séries perdues le 1er décembre) : l'essai à blanc de `update-feed is_active false` devrait compter les éléments des 60 derniers jours qu'aucun autre flux actif ne contient.
+- **Lot 8** : l'audit ne signale pas un média d'investigation sans aucune enquête reconnue (Spotlighted, StreetPress 1 sur 53), ni les types de contenu WordPress hors du flux suivi (ZIN TV, Topo), ni les flux qui répondent en 301 (StreetPress) ; « lectures économes » noté bon sans aucune réponse 304 (Tikographie) et serveur Mutu à classer « volatile » ; diagnostic « même date et même heure » déclenché par la mise en ligne d'un numéro entier (Tchak!) ; compte du texte intégral faux (Stuut, 11 sur 17) ; annonces du média qui arrivent comme articles (Village Magazine, « Bulletins d'info » de Télé Millevaches mis hors sélection).
 
 ## Fiche publique
 
@@ -146,3 +154,4 @@ Les corrections propres à un média (fiche, flux, catégories) s'appliquent pen
 - 2026-12-19 : lot 5, d'Observ'ER à Pratiques, avec les médias de Motus à NCS revus après le relevé du lot 4. Communiqués payés de collectivités (Parallèle Sud) et liens par redirection (Politis) comme cas nouveaux.
 - 2026-12-19 : lot 6, de La lettre à Lulu à Regards. Cas nouveaux : flux figé par un cache (Regards), préfixes entre crochets dans les titres, médias transfrontaliers (Pyrénées Magazine), deux thèmes par défaut.
 - 2026-12-19 : lot 7, de Rembobine à Spectre. Cas nouveaux : thème par défaut par flux de série (Spectre), aucun thème pour les transports, texte réservé donné dans le flux (Socialter), type de contenu WordPress hors du flux suivi (solidaritéS), cache d'hébergeur partagé entre deux médias (Rue89).
+- 2026-12-19 : lot 8, de Splann! à ZIN TV (23 médias, fin de la revue). Cas nouveaux : codes d'emplacement en catégories, langue étrangère sans outil pour la corriger, contenus de marque hors du flux (TechTrash, Village Magazine, StreetPress), pages anti-robots qui servent l'agent de l'instance.
