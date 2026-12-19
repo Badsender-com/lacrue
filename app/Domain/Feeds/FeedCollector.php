@@ -43,6 +43,9 @@ final class FeedCollector
     /** Une première page qui couvre moins de ces heures fait lire la suivante (ADR 036). */
     public const SHORT_FEED_HOURS = 48;
 
+    /** Longueur minimale d'une clé de titre pour fusionner (« Édito », « Teaser » ne suffisent pas). */
+    private const TITLE_KEY_MIN = 15;
+
     public function __construct(
         private readonly FeedFetcher $fetcher,
         private readonly FeedParser $parser,
@@ -203,7 +206,7 @@ final class FeedCollector
         $excluded = ExcludedPaths::fromStored($feed->excluded_paths);
         $articles = [];
         foreach ($parsed->items as $item) {
-            $article = $this->normalizer->normalize($item, $parsed->title, $feed->default_format, $parsed->language);
+            $article = $this->normalizer->normalize($item, $parsed->title, $feed->default_format, $feed->default_language ?? $parsed->language);
             if ($excluded->matches($article->url)) {
                 continue;
             }
@@ -315,9 +318,6 @@ final class FeedCollector
                 $byPage[self::pageKey($article->url)] ??= $article;
             }
         }
-        if ($byPage === []) {
-            return [$new, []];
-        }
 
         $remaining = [];
         $changed = [];
@@ -328,20 +328,114 @@ final class FeedCollector
 
                 continue;
             }
-            $known->put($item->guid, $article);
-            if ($item->audioUrl !== null && $feed->default_format !== ContentFormat::Video) {
-                $article->audio_url ??= $item->audioUrl;
-                if ($article->format === ContentFormat::Article) {
-                    $article->format = ContentFormat::Podcast;
+            $this->absorb($feed, $item, $article, $known, $changed);
+        }
+
+        // Même titre, à un jour près, dans un autre flux du média (ADR 044) : l'épisode d'une
+        // plateforme (Acast, Ausha, Spreaker) renvoie vers la plateforme, pas vers la page du site.
+        $sameTitle = $this->sameTitleCandidates($feed, $remaining);
+        $still = [];
+        foreach ($remaining as $item) {
+            $key = self::titleKey($item->title);
+            $at = $item->publishedAt?->getTimestamp();
+            $match = null;
+            foreach ($sameTitle as $i => [$candidateKey, $candidateAt, $candidate]) {
+                if ($at !== null && $candidateKey === $key && abs($candidateAt - $at) <= 86400) {
+                    $match = $candidate;
+                    unset($sameTitle[$i]);
+
+                    break;
                 }
             }
-            if ($article->isDirty()) {
-                $article->save();
-                $changed[$article->id] = $article;
+            if ($match === null) {
+                $still[] = $item;
+
+                continue;
+            }
+            $this->absorb($feed, $item, $match, $known, $changed);
+        }
+
+        return [$still, array_values($changed)];
+    }
+
+    /**
+     * Ajoute un élément du flux à un article connu du média (ADR 035, 044) : son fichier son, le format
+     * podcast pour un simple article, et l'adresse du site quand l'article n'avait que celle d'une plateforme.
+     *
+     * @param  Collection<string, Article>  $known
+     * @param  array<int, Article>  $changed
+     */
+    private function absorb(Feed $feed, NormalizedArticle $item, Article $article, Collection $known, array &$changed): void
+    {
+        $known->put($item->guid, $article);
+        if ($item->audioUrl !== null && $feed->default_format !== ContentFormat::Video) {
+            $article->audio_url ??= $item->audioUrl;
+            if ($article->format === ContentFormat::Article) {
+                $article->format = ContentFormat::Podcast;
+            }
+        }
+        $site = self::host($feed->media?->website_url);
+        if ($site !== '' && self::host($article->url) !== $site && self::host($item->url) === $site) {
+            $article->url = $item->url;
+        }
+        if ($article->isDirty()) {
+            $article->save();
+            $changed[$article->id] = $article;
+        }
+    }
+
+    /**
+     * Articles des autres flux du média publiés autour des éléments, avec la clé de leur titre.
+     *
+     * @param  list<NormalizedArticle>  $items
+     * @return list<array{0: string, 1: int, 2: Article}>
+     */
+    private function sameTitleCandidates(Feed $feed, array $items): array
+    {
+        $moments = [];
+        foreach ($items as $item) {
+            if ($item->publishedAt !== null && mb_strlen(self::titleKey($item->title)) >= self::TITLE_KEY_MIN) {
+                $moments[] = $item->publishedAt->getTimestamp();
+            }
+        }
+        if ($moments === []) {
+            return [];
+        }
+
+        $candidates = [];
+        $articles = Article::query()
+            ->where('media_id', $feed->media_id)
+            ->where('feed_id', '!=', $feed->id)
+            ->whereBetween('published_at', [CarbonImmutable::createFromTimestamp(min($moments) - 86400), CarbonImmutable::createFromTimestamp(max($moments) + 86400)])
+            ->orderBy('id')
+            ->get();
+        foreach ($articles as $article) {
+            $key = self::titleKey($article->title);
+            if ($article->published_at !== null && mb_strlen($key) >= self::TITLE_KEY_MIN) {
+                $candidates[] = [$key, $article->published_at->getTimestamp(), $article];
             }
         }
 
-        return [$remaining, array_values($changed)];
+        return $candidates;
+    }
+
+    /**
+     * Clé d'un titre pour la fusion (ADR 044) : en minuscules, sans numéro d'épisode en tête
+     * (« S06E03 - », « #126 – », « Épisode 4 : ») ni ponctuation ni espaces.
+     */
+    public static function titleKey(string $title): string
+    {
+        $key = mb_strtolower($title);
+        $key = (string) preg_replace('/^\s*(?:s\d{1,2}\s*[-.]?\s*e\d{1,3}|#\d+|épisode\s+\d+|ep\.?\s*\d+)\s*[-–—:|.]?\s*/u', '', $key);
+
+        return (string) preg_replace('/[^\p{L}\p{N}]+/u', '', $key);
+    }
+
+    private static function host(?string $url): string
+    {
+        $host = $url === null ? null : parse_url($url, PHP_URL_HOST);
+
+        return is_string($host) ? (string) preg_replace('/^www\./', '', strtolower($host)) : '';
     }
 
     /**

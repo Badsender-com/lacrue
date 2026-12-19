@@ -172,6 +172,24 @@ describe('les outils', function (): void {
             ->assertHasErrors();
     });
 
+    it('règle la langue d’un flux et corrige celle d’un article (ADR 044)', function (): void {
+        $feed = Feed::whereHas('media', fn ($q) => $q->where('slug', 'alpha'))->firstOrFail();
+        $sans = Article::create(['media_id' => $feed->media_id, 'feed_id' => $feed->id, 'guid' => 'br', 'url' => 'https://alpha.example/br', 'title' => 'Pennad', 'first_seen_at' => now()]);
+        $fr = Article::create(['media_id' => $feed->media_id, 'feed_id' => $feed->id, 'guid' => 'fr', 'url' => 'https://alpha.example/fr', 'title' => 'Article', 'language' => 'fr', 'first_seen_at' => now()]);
+
+        AdminServer::actingAs($this->admin)->tool(Tools\UpdateFeedTool::class, ['feed_id' => $feed->id, 'language' => 'br', 'apply' => true])
+            ->assertOk()->assertSee('"language":"br"');
+        expect($sans->fresh()->language)->toBe('br')->and($fr->fresh()->language)->toBe('fr');
+        AdminServer::actingAs($this->admin)->tool(Tools\UpdateFeedTool::class, ['feed_id' => $feed->id, 'language' => 'breton', 'apply' => true])
+            ->assertHasErrors();
+
+        AdminServer::actingAs($this->admin)->tool(Tools\SetArticleLanguageTool::class, ['article' => 'https://alpha.example/fr', 'language' => 'en'])->assertOk();
+        expect($fr->fresh()->language)->toBe('fr');
+        AdminServer::actingAs($this->admin)->tool(Tools\SetArticleLanguageTool::class, ['article' => (string) $fr->id, 'language' => 'en', 'apply' => true])->assertOk();
+        expect($fr->fresh()->language)->toBe('en')
+            ->and(AdminChange::where('action', 'article.language')->exists())->toBeTrue();
+    });
+
     it('règle un média sur un seul sujet (ADR 043)', function (): void {
         AdminServer::actingAs($this->admin)->tool(Tools\SetMediaSettingsTool::class, ['media' => 'alpha', 'single_subject' => true, 'apply' => true])->assertOk();
 
@@ -275,7 +293,7 @@ it('répond en HTTP : initialisation, liste des outils, appel', function (): voi
         ->assertOk()->assertSee('LaCrue · administration', false);
 
     $tools = $this->postJson('/mcp/admin', ['jsonrpc' => '2.0', 'id' => 2, 'method' => 'tools/list'], $headers)->assertOk()->json('result.tools');
-    expect(collect($tools)->pluck('name')->all())->toContain('search-media', 'create-media', 'change-dictionary-words', 'media-mappings', 'media-articles')->toHaveCount(18);
+    expect(collect($tools)->pluck('name')->all())->toContain('search-media', 'create-media', 'change-dictionary-words', 'media-mappings', 'media-articles')->toHaveCount(19);
 
     $this->postJson('/mcp/admin', ['jsonrpc' => '2.0', 'id' => 3, 'method' => 'tools/call', 'params' => ['name' => 'get-media', 'arguments' => ['media' => 'alpha']]], $headers)
         ->assertOk()->assertSee('alpha.example');

@@ -9,7 +9,8 @@ namespace App\Domain\Feeds;
  * lettres (« fr », « en »), ou null quand rien ne la dit.
  *
  * Ordre, du plus précis au plus général :
- * 1. l'attribut xml:lang de l'élément de l'article ;
+ * 1. l'attribut xml:lang de l'élément de l'article, à défaut un marqueur en tête de son titre (« [EN] »)
+ *    ou une catégorie comme « En Català » (lus par ArticleNormalizer, ADR 044) ;
  * 2. un segment de langue en tête du chemin de son adresse (« /en/… », « /es-mx/… ») ;
  * 3. la langue déclarée par le flux (`language`, `dc:language`, xml:lang du flux).
  *
@@ -76,6 +77,29 @@ final class ArticleLanguage
         }
 
         return isset(self::URL_LANGUAGES[$m[1]]) ? $m[1] : null;
+    }
+
+    /**
+     * Catégories qui disent la langue de l'article (ADR 044), comparées en minuscules : « En Català »
+     * (Made in Perpignan). Un nom de langue seul (« Occitan ») peut être un sujet : seules ces formes comptent.
+     */
+    public const CATEGORY_LANGUAGES = [
+        'en català' => 'ca', 'in english' => 'en', 'english version' => 'en', 'en anglais' => 'en',
+        'en español' => 'es', 'en castellano' => 'es', 'e brezhoneg' => 'br', 'en breton' => 'br',
+        'en occitan' => 'oc', 'en òc' => 'oc', 'auf deutsch' => 'de', 'in italiano' => 'it',
+    ];
+
+    /** @param  list<string>  $categories  Langue donnée par une catégorie (CATEGORY_LANGUAGES), sinon null. */
+    public static function fromCategories(array $categories): ?string
+    {
+        foreach ($categories as $category) {
+            $code = self::CATEGORY_LANGUAGES[mb_strtolower(trim($category))] ?? null;
+            if ($code !== null) {
+                return $code;
+            }
+        }
+
+        return null;
     }
 
     /** Nom d'une langue pour les pages publiques (« français ») ; le code s'il n'est pas connu. */

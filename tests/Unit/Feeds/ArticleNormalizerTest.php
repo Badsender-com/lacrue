@@ -247,3 +247,56 @@ it('coupe l’extrait sans casser une lettre accentuée en fin de coupe', functi
 
     expect(mb_check_encoding($cut, 'UTF-8'))->toBeTrue()->and($cut)->toEndWith('…');
 })->with(['À', 'É', 'Ô', '«', '’', '—']);
+
+describe('Début de l’extrait (ADR 044)', function (): void {
+    it('retire ce qui répète le titre ou signe l’article avant le texte', function (string $title, string $summary, ?string $expected): void {
+        expect($this->normalizer->normalize(item(['title' => $title, 'summary' => $summary]))->excerpt)->toBe($expected);
+    })->with([
+        'titre répété' => ['Gilets jaunes de campagne : huit ans d’un combat', 'Gilets jaunes de campagne : huit ans d’un combat Peu connue pour son militantisme, la commune d’Ancenis…', 'Peu connue pour son militantisme, la commune d’Ancenis…'],
+        'chapô et date' => ['Arcom, lycées fliqués et citoyens forestiers', 'L’Arcom en roue libre, les profs jouent aux flics – 26/11/26 Cette semaine, deux bonnes nouvelles côté justice.', 'Cette semaine, deux bonnes nouvelles côté justice.'],
+        'titre, auteur et site seuls' => ['Budget 2027 de l’Occitanie', 'Budget 2027 de l’Occitanie par Philippe Becker Sur MADE IN PERPIGNAN - Site information et actualité…', null],
+        'signature en capitales' => ['Un titre', 'PAR LAÏLA Quand quitterons-nous enfin cette grande ère aseptisée ?', 'Quand quitterons-nous enfin cette grande ère aseptisée ?'],
+        'signature et puce' => ['Un titre', 'David Raccaud • Il existe désormais une catégorie de personnes.', 'Il existe désormais une catégorie de personnes.'],
+        'légende de photo' => ['Un titre', 'Jean Dupont, directeur général. | Photographie Xose Bouzas / Hans Lucas via AFP La mise en place du pôle a pris du retard.', 'La mise en place du pôle a pris du retard.'],
+        'rubrique en capitales' => ['Un titre', 'KWAFÉ ZORDI ! Alors que les enquêtes d’opinion se multiplient.', 'Alors que les enquêtes d’opinion se multiplient.'],
+        'un « Par » qui commence une phrase reste' => ['Un titre', 'Par une ordonnance du 18 novembre, le tribunal a rejeté le référé.', 'Par une ordonnance du 18 novembre, le tribunal a rejeté le référé.'],
+        'un sigle en tête reste' => ['Un titre', 'CGT : la grève continue dans les entrepôts.', 'CGT : la grève continue dans les entrepôts.'],
+    ]);
+
+    it('retire « Abonnez-vous pour voir ce contenu » et en déduit l’accès réservé', function (): void {
+        $article = $this->normalizer->normalize(item(['summary' => 'Le début de l’enquête. Abonnez-vous pour voir ce contenu']));
+
+        expect($article->excerpt)->toBe('Le début de l’enquête.')->and($article->paywalled)->toBe(Paywalled::Yes);
+    });
+});
+
+describe('Préfixes entre crochets du titre (ADR 044)', function (): void {
+    it('retire un marqueur de format et en tire le format', function (string $title, string $expected, ContentFormat $format): void {
+        $article = $this->normalizer->normalize(item(['title' => $title, 'summary' => 'Un résumé.']));
+
+        expect($article->title)->toBe($expected)->and($article->format)->toBe($format);
+    })->with([
+        ['[Podcast] #266 – Cybernétique', '#266 – Cybernétique', ContentFormat::Podcast],
+        ['[Émission] Les luttes du jour', 'Les luttes du jour', ContentFormat::Podcast],
+        ['[Vidéo] POST-17 : revenir sur la séquence', 'POST-17 : revenir sur la séquence', ContentFormat::Video],
+        ['[Journal] Le numéro 12 est sorti', 'Le numéro 12 est sorti', ContentFormat::Magazine],
+        ['[Nancy] Rassemblement samedi', '[Nancy] Rassemblement samedi', ContentFormat::Article],
+    ]);
+
+    it('lit la langue d’un marqueur « [EN] » et le retire', function (): void {
+        $article = $this->normalizer->normalize(item(['title' => '[EN] Solidarity with Rigaer94', 'summary' => 'Text.']), null, null, 'fr');
+
+        expect($article->title)->toBe('Solidarity with Rigaer94')->and($article->language)->toBe('en');
+    });
+
+    it('lit la langue dans une catégorie', function (): void {
+        $article = $this->normalizer->normalize(item(['categories' => ['Societat', 'En Català'], 'summary' => 'Text.']), null, null, 'fr');
+
+        expect($article->language)->toBe('ca');
+    });
+
+    it('retire le balisage typographique de SPIP échappé dans le titre', function (): void {
+        expect($this->normalizer->normalize(item(['title' => 'Le XIX&lt;sup class=&quot;typo_exposants&quot;&gt;e&lt;/sup&gt; siècle et la &lt;span class=&quot;caps&quot;&gt;CGT&lt;/span&gt;']))->title)
+            ->toBe('Le XIXe siècle et la CGT');
+    });
+});

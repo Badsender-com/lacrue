@@ -491,6 +491,54 @@ it('fusionne l’épisode d’un podcast avec l’article du site qui a la même
     expect(Article::count())->toBe(2);
 });
 
+it('fusionne l’épisode d’une plateforme avec l’article du site qui a le même titre le même jour (ADR 044)', function (): void {
+    // L'Humanité : l'épisode Acast renvoie vers shows.acast.com, pas vers la page du site.
+    $main = makeFeed();
+    $acast = app(FeedEditor::class)->add($main->media, 'https://feeds.acast.com/public/shows/courrier');
+    $item = fn (string $link, string $guid, string $title, string $date, string $enclosure = ''): string => "<item><title>{$title}</title><link>{$link}</link><guid>{$guid}</guid><pubDate>{$date}</pubDate><description>Un résumé.</description>{$enclosure}</item>";
+    $mp3 = '<enclosure url="https://cdn.acast.example/e.mp3" type="audio/mpeg" length="1000"/>';
+    $rss = fn (string $items): string => '<?xml version="1.0"?><rss version="2.0"><channel><title>Courrier</title><link>https://courrier-vallees.example/</link>'.$items.'</channel></rss>';
+    Http::fake([
+        WP_URL => Http::response($rss(
+            $item('https://courrier-vallees.example/podcast/desir-lesbien', 'a1', 'Désir lesbien, une histoire politique', 'Sat, 21 Nov 2026 06:00:00 +0000')
+            .$item('https://courrier-vallees.example/edito', 'a2', 'Édito', 'Sat, 21 Nov 2026 06:00:00 +0000'),
+        )),
+        'https://feeds.acast.com/*' => Http::response($rss(
+            $item('https://shows.acast.com/courrier/episodes/desir-lesbien', 'x1', 'S06E03 - Désir lesbien : une histoire politique', 'Sat, 21 Nov 2026 09:00:00 +0000', $mp3)
+            .$item('https://shows.acast.com/courrier/episodes/edito', 'x2', 'Édito', 'Sat, 21 Nov 2026 09:00:00 +0000', $mp3)
+            .$item('https://shows.acast.com/courrier/episodes/ancien', 'x3', 'Désir lesbien, une histoire politique', 'Mon, 16 Nov 2026 09:00:00 +0000', $mp3),
+        )),
+    ]);
+
+    app(FeedCollector::class)->collect($main);
+    $result = app(FeedCollector::class)->collect($acast->refresh());
+
+    $article = Article::where('guid', 'a1')->sole();
+    expect($article->audio_url)->toBe('https://cdn.acast.example/e.mp3')
+        ->and($article->format)->toBe(ContentFormat::Podcast)
+        ->and($article->url)->toBe('https://courrier-vallees.example/podcast/desir-lesbien')
+        // Un titre trop court (« Édito ») ou un épisode d'un autre jour reste un article à part.
+        ->and($result->newCount)->toBe(2)
+        ->and(Article::count())->toBe(4);
+});
+
+it('donne l’adresse du site à l’épisode de plateforme collecté avant la page (ADR 044)', function (): void {
+    $main = makeFeed();
+    $acast = app(FeedEditor::class)->add($main->media, 'https://feeds.acast.com/public/shows/courrier');
+    $rss = fn (string $link, string $guid, string $title): string => '<?xml version="1.0"?><rss version="2.0"><channel><title>Courrier</title><link>https://courrier-vallees.example/</link>'
+        ."<item><title>{$title}</title><link>{$link}</link><guid>{$guid}</guid><pubDate>Sat, 21 Nov 2026 08:00:00 +0000</pubDate><description>Un résumé.</description></item></channel></rss>";
+    Http::fake([
+        'https://feeds.acast.com/*' => Http::response($rss('https://shows.acast.com/courrier/episodes/desir', 'x1', 'Désir lesbien, une histoire politique')),
+        WP_URL => Http::response($rss('https://courrier-vallees.example/podcast/desir', 'a1', 'Désir lesbien : une histoire politique')),
+    ]);
+
+    app(FeedCollector::class)->collect($acast);
+    app(FeedCollector::class)->collect($main->refresh());
+
+    expect(Article::count())->toBe(1)
+        ->and(Article::sole()->url)->toBe('https://courrier-vallees.example/podcast/desir');
+});
+
 it('donne son fichier son à un article déjà connu sous le même guid, quand un autre flux l’apporte', function (): void {
     // Radio Cause Commune : l'épisode arrive d'abord par le flux du site (image jointe), puis par /feed/podcast avec le MP3.
     $main = makeFeed();

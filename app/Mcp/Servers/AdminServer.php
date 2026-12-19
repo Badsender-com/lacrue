@@ -55,6 +55,7 @@ final class AdminServer extends Server
         Tools\SetMediaSettingsTool::class,
         Tools\AddFeedTool::class,
         Tools\UpdateFeedTool::class,
+        Tools\SetArticleLanguageTool::class,
         Tools\SetMediaStatusTool::class,
         Tools\ChangeDictionaryWordsTool::class,
         Tools\ReviewMappingsTool::class,

@@ -71,7 +71,7 @@ final class FeedEditor
         return $feed;
     }
 
-    /** @param  array{url?: string, default_format?: ?ContentFormat, is_active?: bool, excluded_paths?: string|list<string>|null, default_genre?: ?string, default_paywalled?: ?Paywalled, default_theme?: ?string, outside_media_region?: bool, outside_letters?: bool, max_size_mb?: ?int}  $changes */
+    /** @param  array{url?: string, default_format?: ?ContentFormat, is_active?: bool, excluded_paths?: string|list<string>|null, default_genre?: ?string, default_paywalled?: ?Paywalled, default_theme?: ?string, default_language?: ?string, outside_media_region?: bool, outside_letters?: bool, max_size_mb?: ?int}  $changes */
     public function update(Feed $feed, array $changes): Feed
     {
         $before = self::snapshot($feed);
@@ -103,6 +103,12 @@ final class FeedEditor
             $feed->default_theme = self::theme($changes['default_theme']);
             $themeChanged = $feed->isDirty('default_theme');
         }
+        $languageFrom = false;
+        if (array_key_exists('default_language', $changes)) {
+            $previous = $feed->default_language;
+            $feed->default_language = self::language($changes['default_language']);
+            $languageFrom = $feed->isDirty('default_language') ? [$previous] : false;
+        }
         if (array_key_exists('outside_letters', $changes)) {
             // Le format reste tel quel : un flux du site passé hors lettres n'en devient pas un podcast
             // (Topo) ; la fiche montre déjà comme podcast un flux hors lettres sans format.
@@ -118,6 +124,11 @@ final class FeedEditor
             $feed->excluded_paths = self::excludedPaths($changes['excluded_paths'])->toStored();
         }
         $feed->save();
+        if ($languageFrom !== false && $feed->default_language !== null) {
+            // Les articles déjà collectés sans langue, ou avec l'ancienne langue réglée, prennent la nouvelle.
+            $feed->articles()->where(fn ($q) => $q->whereNull('language')->when($languageFrom[0] !== null, fn ($q) => $q->orWhere('language', $languageFrom[0])))
+                ->update(['language' => $feed->default_language]);
+        }
         if ($themeChanged) {
             // Le thème d'un flux ne range que ce que rien d'autre ne range : on reclasse ses articles.
             $classifier = app(ArticleClassifier::class);
@@ -184,10 +195,24 @@ final class FeedEditor
     /** @return array<string, mixed> */
     public static function snapshot(Feed $feed): array
     {
-        return ['url' => $feed->url, 'default_format' => $feed->default_format?->value, 'is_active' => (bool) $feed->is_active, 'excluded_paths' => $feed->excluded_paths ?? [], 'default_genre' => $feed->default_genre, 'default_paywalled' => $feed->default_paywalled?->value, 'default_theme' => $feed->default_theme, 'outside_media_region' => (bool) $feed->outside_media_region, 'outside_letters' => (bool) $feed->outside_letters, 'max_size_mb' => $feed->max_size_mb];
+        return ['url' => $feed->url, 'default_format' => $feed->default_format?->value, 'is_active' => (bool) $feed->is_active, 'excluded_paths' => $feed->excluded_paths ?? [], 'default_genre' => $feed->default_genre, 'default_paywalled' => $feed->default_paywalled?->value, 'default_theme' => $feed->default_theme, 'default_language' => $feed->default_language, 'outside_media_region' => (bool) $feed->outside_media_region, 'outside_letters' => (bool) $feed->outside_letters, 'max_size_mb' => $feed->max_size_mb];
     }
 
     /** Genre d'un flux de rubrique : une clé de Feed::GENRES, ou null (« aucun », chaîne vide). */
+    /** Code de langue sur deux lettres (« br », « en ») ; null ou vide : la langue que déclare le flux. */
+    public static function language(?string $language): ?string
+    {
+        if ($language === null || trim($language) === '') {
+            return null;
+        }
+        $code = ArticleLanguage::fromTag($language);
+        if ($code === null || strlen($code) !== 2) {
+            throw ValidationException::withMessages(['default_language' => "Langue inconnue : « {$language} » (code sur deux lettres, comme « br » ou « en »)."]);
+        }
+
+        return $code;
+    }
+
     /** Thème déclaré par un flux (ADR 043) : un thème du dictionnaire, ou rien (« none », vide). */
     public static function theme(?string $theme): ?string
     {

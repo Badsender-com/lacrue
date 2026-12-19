@@ -53,6 +53,37 @@ final class ArticleNormalizer
     private const PAYWALL_MENTIONS = [
         '/(?:^|(?<=[.!?…]))\s*(?:(?:ce|cet|l[\'’])\s*)?(?:article|contenu)\s+(?:est\s+)?réservée?\s+aux\s+(?:abonné|membre|adhérent)e?s\b.{0,60}$/isu',
         '/(?:^|(?<=[.!?…]))\s*(?:ce contenu n[\'’]est disponible que pour les (?:abonné|membre|adhérent)e?s|this content is only available to members)\b.{0,60}$/isu',
+        '/(?:^|(?<=[.!?…]))\s*abonnez-vous pour (?:voir|lire|accéder à) (?:ce contenu|cet article|la suite)\b.{0,60}$/isu',
+    ];
+
+    /**
+     * Débuts d'extrait qui ne sont pas le texte de l'article (ADR 044), retirés dans cet ordre, une fois.
+     * Chacun demande une forme précise : un « Par » ou un sigle qui commence une vraie phrase reste.
+     */
+    private const LEADING_NOISE = [
+        // Chapô suivi d'une date, avant le texte : « L'AG étudiante, cet espace… – 17/12/26 Après… » (MOB).
+        '/^.{10,250}?\s[–—-]\s\d{1,2}\/\d{1,2}\/\d{2,4}\s+(?=\p{Lu}|[«"“])/u',
+        // Signature seule, avec le site : « par Philippe Becker Sur MADE IN PERPIGNAN - Site… ».
+        '/^par\s+\p{Lu}[^.!?]{1,60}?\s+Sur\s+.{2,}$/u',
+        // Signature en capitales : « PAR LAÏLA Quand… ».
+        '/^PAR\s+(?:\p{Lu}[\p{Lu}\'’.\-]*\s+){1,4}(?=\p{Lu}(?:\p{Ll}|[\'’]))/u',
+        // Signature et puce : « David Raccaud • Il existe… ».
+        '/^\p{Lu}[^•.!?]{1,40}\s•\s+/u',
+        // Légende de la photo, terminée par son agence : « … | Photographie Joel Saget / AFP L'humoriste… ».
+        '/^.{5,300}?\s\|\s*(?:Photo(?:graphie)?|Crédit(?: photo)?|©)\s*:?\s.{2,100}?\b(?:AFP|Reuters|AP|Getty Images|Hans Lucas|Divergence|Wikimedia Commons|Unsplash|DR)\b\s+(?=\p{Lu}|[«"“])/u',
+        // Nom de la rubrique en capitales, suivi de « ! » ou « ? » : « KWAFÉ ZORDI ! Alors que… ».
+        '/^(?:\p{Lu}[\p{Lu}\'’\-]+\s+){1,4}[!?]\s+(?=\p{Lu})/u',
+    ];
+
+    /**
+     * Marqueurs entre crochets en tête de titre (ADR 044) : retirés du titre affiché, ils donnent le
+     * format ou la langue. Un lieu (« [Nancy] ») reste : il dit où se passe l'article.
+     */
+    private const TITLE_FORMATS = [
+        'podcast' => ContentFormat::Podcast, 'balado' => ContentFormat::Podcast, 'émission' => ContentFormat::Podcast,
+        'emission' => ContentFormat::Podcast, 'radio' => ContentFormat::Podcast, 'audio' => ContentFormat::Podcast,
+        'vidéo' => ContentFormat::Video, 'video' => ContentFormat::Video,
+        'journal' => ContentFormat::Magazine,
     ];
 
     public function __construct(private readonly ArticleLanguage $language = new ArticleLanguage) {}
@@ -61,8 +92,10 @@ final class ArticleNormalizer
     public function normalize(FeedItem $item, ?string $feedTitle = null, ?ContentFormat $feedFormat = null, ?string $feedLanguage = null): NormalizedArticle
     {
         $url = $this->cleanUrl($item->link);
-        $title = $this->text($item->title);
+        [$title, $titleFormat, $titleLanguage] = $this->titleMarker($this->text($item->title));
         $excerpt = $this->excerpt($item, $title, $feedTitle);
+        $categories = $this->categories($item->categories);
+        $format = $this->format($item, $url, $excerpt !== null, $feedFormat);
 
         return new NormalizedArticle(
             guid: $this->guid($item, $url),
@@ -70,10 +103,14 @@ final class ArticleNormalizer
             title: $title === '' ? $url : $title,
             excerpt: $excerpt,
             imageUrl: $item->imageUrl === null ? null : $this->decode($item->imageUrl),
-            format: $this->format($item, $url, $excerpt !== null, $feedFormat),
+            format: $format === ContentFormat::Article && $titleFormat !== null ? $titleFormat : $format,
             publishedAt: $item->publishedAt,
-            categories: $this->categories($item->categories),
-            language: $this->language->resolve($item->language, $feedLanguage, $url),
+            categories: $categories,
+            language: $this->language->resolve(
+                ArticleLanguage::fromTag($item->language) ?? $titleLanguage ?? ArticleLanguage::fromCategories($categories),
+                $feedLanguage,
+                $url,
+            ),
             audioUrl: $this->audioUrl($item),
             author: $item->author === null ? null : (($author = $this->text($item->author)) === '' ? null : $author),
             paywalled: $item->paywalled ?? ($this->announcesReserved($item) ? Paywalled::Yes : null),
@@ -106,7 +143,7 @@ final class ArticleNormalizer
     public function excerpt(FeedItem $item, string $title = '', ?string $feedTitle = null): ?string
     {
         foreach ([$item->summary, $item->content] as $source) {
-            $text = $this->removeTrailingMentions($this->text($this->removeSpipNoise((string) $source)), $title, $feedTitle);
+            $text = $this->removeLeadingNoise($this->removeTrailingMentions($this->text($this->removeSpipNoise((string) $source)), $title, $feedTitle), $title);
             if ($text === '' || $this->sameText($text, $title)) {
                 continue;
             }
@@ -299,6 +336,47 @@ final class ArticleNormalizer
         }
 
         return trim($text);
+    }
+
+    /**
+     * Retire du début de l'extrait le titre répété et ce qui n'est pas le texte (LEADING_NOISE) :
+     * ces mots prennent la place du texte dans les 200 caractères de l'extrait.
+     */
+    private function removeLeadingNoise(string $text, string $title): string
+    {
+        $text = (string) preg_replace(self::LEADING_NOISE[0], '', $text);
+        if (mb_strlen($title) >= 10 && mb_strtolower(mb_substr($text, 0, mb_strlen($title))) === mb_strtolower($title)) {
+            $text = (string) preg_replace('/^[\s\-–—:|.]+/u', '', mb_substr($text, mb_strlen($title)));
+            // Date laissée après le titre : « Titre – 15/12/26 Les fêtes… ».
+            $text = (string) preg_replace('/^\d{1,2}\/\d{1,2}\/\d{2,4}\s+/u', '', $text);
+        }
+        foreach (array_slice(self::LEADING_NOISE, 1) as $pattern) {
+            $text = (string) preg_replace($pattern, '', $text);
+        }
+
+        return trim($text);
+    }
+
+    /**
+     * Marqueur entre crochets en tête du titre (TITLE_FORMATS, ou un code de langue comme « [EN] ») :
+     * le titre sans lui, le format et la langue qu'il donne. Un autre marqueur reste dans le titre.
+     *
+     * @return array{0: string, 1: ?ContentFormat, 2: ?string}
+     */
+    private function titleMarker(string $title): array
+    {
+        if (preg_match('/^\[\s*([^\]]{1,20}?)\s*\]\s*[-–—:]?\s*(.+)$/u', $title, $m) !== 1) {
+            return [$title, null, null];
+        }
+        $label = mb_strtolower($m[1]);
+        if (isset(self::TITLE_FORMATS[$label])) {
+            return [$m[2], self::TITLE_FORMATS[$label], null];
+        }
+        if (isset(ArticleLanguage::URL_LANGUAGES[$label])) {
+            return [$m[2], null, $label];
+        }
+
+        return [$title, null, null];
     }
 
     private function stripTags(string $html): string

@@ -86,6 +86,7 @@ final class GetMediaTool extends AdminTool
                 'default_genre' => $f->default_genre,
                 'default_paywalled' => $f->default_paywalled?->value,
                 'default_theme' => $f->default_theme,
+                'default_language' => $f->default_language,
                 'outside_media_region' => (bool) $f->outside_media_region,
                 'outside_letters' => (bool) $f->outside_letters,
                 'platform_links' => (bool) $f->platform_links,
