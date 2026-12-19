@@ -51,6 +51,20 @@ final class Classifier
         private readonly FormatWords $formatWords = new FormatWords,
     ) {}
 
+    /**
+     * Thème suggéré pour une catégorie à relire : le premier que le dictionnaire y trouve. Une
+     * catégorie qui nomme une région ou un département n'en reçoit pas (« Boulogne-sur-Mer » n'est
+     * pas l'écologie) : un lieu se lit par les lieux, pas par les thèmes. Un pays garde l'international.
+     */
+    public function suggestTheme(string $category): ?string
+    {
+        if ($this->places->regions($category) !== [] || $this->places->subdivisions($category) !== []) {
+            return null;
+        }
+
+        return array_key_first($this->matcher->themes($category));
+    }
+
     public function classify(ArticleInput $input): Classification
     {
         $byCategory = [];
@@ -75,8 +89,7 @@ final class Classifier
                     $byCategory[] = new ThemeAssignment($theme, ThemeSource::Category, self::WEIGHT_CATEGORY, $value);
                 }
             } elseif (! isset($input->knownMappings[$normalized])) {
-                $suggestion = array_key_first($this->matcher->themes($value));
-                $proposed[$normalized] ??= new ProposedMapping($value, $normalized, $suggestion);
+                $proposed[$normalized] ??= new ProposedMapping($value, $normalized, $this->suggestTheme($value));
             }
         }
 

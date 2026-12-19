@@ -281,7 +281,7 @@ final class FeedCollector
         $enriched = [...$merged, ...array_values(array_udiff($this->addNewCategories($articles, $known), $merged, static fn (Article $a, Article $b): int => $a->id <=> $b->id))];
         $enriched = [...$enriched, ...$this->declareGenre($feed, $known, $enriched)];
         $enriched = [...$enriched, ...$this->declareOutsideRegion($feed, $known, $enriched)];
-        $enriched = [...$enriched, ...array_values(array_udiff($this->addAuthors($articles, $known), $enriched, static fn (Article $a, Article $b): int => $a->id <=> $b->id))];
+        $enriched = [...$enriched, ...array_values(array_udiff($this->fillMissing($feed, $articles, $known), $enriched, static fn (Article $a, Article $b): int => $a->id <=> $b->id))];
 
         // Classement dans la foulée (T10) : un article collecté est tout de suite rangé, et un article
         // déjà connu qui gagne une catégorie est rangé de nouveau.
@@ -557,27 +557,38 @@ final class FeedCollector
     }
 
     /**
-     * Auteur que le flux donne à un article déjà connu qui n'en a pas encore : les articles collectés
-     * avant la lecture des auteurs le reçoivent à la lecture suivante, tant qu'ils sont dans le flux.
-     * Un auteur déjà connu ne change pas.
+     * Ce que le flux donne à un article déjà connu qui ne l'a pas encore : l'auteur, et le fichier son
+     * (avec le format podcast pour un simple article). Les articles collectés avant la lecture de ces
+     * champs, ou par un autre flux du média sous le même guid (le flux du site, puis son flux podcast),
+     * les reçoivent tant qu'ils sont dans le flux. Rien de connu n'est remplacé ; un flux vidéo ne
+     * donne pas de son (certains déclarent leurs MP4 comme du son).
      *
      * @param  list<NormalizedArticle>  $articles
      * @param  Collection<string, Article>  $known
-     * @return list<Article> articles qui ont reçu un auteur
+     * @return list<Article> articles complétés
      */
-    private function addAuthors(array $articles, Collection $known): array
+    private function fillMissing(Feed $feed, array $articles, Collection $known): array
     {
         $updated = [];
         foreach ($articles as $article) {
             $model = $known->get($article->guid);
-            if ($model === null || $article->author === null || $model->author !== null) {
+            if ($model === null) {
                 continue;
             }
-            $model->update(['author' => $article->author]);
-            $updated[] = $model;
+            $model->author ??= $article->author;
+            if ($article->audioUrl !== null && $feed->default_format !== ContentFormat::Video) {
+                $model->audio_url ??= $article->audioUrl;
+                if ($model->format === ContentFormat::Article) {
+                    $model->format = ContentFormat::Podcast;
+                }
+            }
+            if ($model->isDirty()) {
+                $model->save();
+                $updated[$model->id] = $model;
+            }
         }
 
-        return $updated;
+        return array_values($updated);
     }
 
     /**

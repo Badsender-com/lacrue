@@ -366,3 +366,34 @@ describe('Auteurs (ADR 040)', function (): void {
         expect((new FeedParser)->parse($xml)->items[0]->author)->toBe('Reuters');
     });
 });
+
+describe('Lien vide', function (): void {
+    $feed = static function (string $items): string {
+        return <<<XML
+            <?xml version="1.0" encoding="utf-8"?>
+            <rss version="2.0"><channel><title>Podcast</title><link>https://podcast.example/</link>
+            {$items}
+            </channel></rss>
+            XML;
+    };
+
+    it('ne prend pas l’adresse du site pour le lien d’un élément au <link/> vide', function () use ($feed): void {
+        $parsed = (new FeedParser)->parse($feed(<<<'XML'
+            <item><title>Épisode 1</title><link/><guid isPermaLink="false">ep-1</guid></item>
+            <item><title>Épisode 2</title><link>https://podcast.example/episode-2</link></item>
+            XML));
+
+        expect($parsed->items)->toHaveCount(1)
+            ->and($parsed->items[0]->title)->toBe('Épisode 2')
+            ->and($parsed->itemsWithoutLink)->toBe(1);
+    });
+
+    it('se rabat sur un guid qui est une adresse du site', function () use ($feed): void {
+        $parsed = (new FeedParser)->parse($feed(<<<'XML'
+            <item><title>Épisode 1</title><link></link><guid>https://podcast.example/episode-1</guid></item>
+            XML));
+
+        expect($parsed->items[0]->link)->toBe('https://podcast.example/episode-1')
+            ->and($parsed->itemsWithoutLink)->toBe(0);
+    });
+});

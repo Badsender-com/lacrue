@@ -120,6 +120,11 @@ describe('les outils', function (): void {
             ->assertOk()->assertSee('"exclusions"')->assertSee('livreur');
     });
 
+    it('lit une adresse comme le classement : le domaine ne compte pas', function (): void {
+        AdminServer::actingAs($this->admin)->tool(Tools\DictionaryTool::class, ['text' => 'https://www.mediacites.fr/enquete/lille/2026/12/01/la-greve-des-cantines/'])
+            ->assertOk()->assertSee('"matches":{"social-et-travail":["greve"]}');
+    });
+
     it('liste les catégories d’un seul média, en attente par défaut, et les compte dans sa fiche', function (): void {
         $alpha = Media::where('slug', 'alpha')->firstOrFail();
         $beta = Media::where('slug', 'beta')->firstOrFail();

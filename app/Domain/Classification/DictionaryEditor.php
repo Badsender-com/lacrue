@@ -34,7 +34,7 @@ final class DictionaryEditor
      * @param  list<string>  $remove
      * @param  list<string>  $exclude  mots à exclure du thème
      * @param  list<string>  $unexclude  mots qui ne sont plus exclus
-     * @return array{theme: string, added: list<string>, removed: list<string>, excluded: list<string>, unexcluded: list<string>, articles_checked: int, articles_changed: int, examples: list<array{title: string, before: list<string>, after: list<string>}>, already_out_of_date: int, out_of_date_examples: list<array{title: string, before: list<string>, after: list<string>}>}
+     * @return array{theme: string, added: list<string>, removed: list<string>, excluded: list<string>, unexcluded: list<string>, articles_checked: int, articles_changed: int, examples: list<array{title: string, before: list<string>, after: list<string>}>, already_out_of_date: int, out_of_date_examples: list<array{title: string, before: list<string>, after: list<string>}>, suggestions_changed: int}
      */
     public function change(string $theme, array $add = [], array $remove = [], array $exclude = [], array $unexclude = []): array
     {
@@ -57,7 +57,7 @@ final class DictionaryEditor
         $unexclude = array_values(array_intersect($currentExclusions, array_map(fn (string $w): string => $this->normalizer->normalize($w), $unexclude)));
 
         if ($add === [] && $remove === [] && $exclude === [] && $unexclude === []) {
-            return ['theme' => $theme, 'added' => [], 'removed' => [], 'excluded' => [], 'unexcluded' => [], 'articles_checked' => 0, 'articles_changed' => 0, 'examples' => [], 'already_out_of_date' => 0, 'out_of_date_examples' => []];
+            return ['theme' => $theme, 'added' => [], 'removed' => [], 'excluded' => [], 'unexcluded' => [], 'articles_checked' => 0, 'articles_changed' => 0, 'examples' => [], 'already_out_of_date' => 0, 'out_of_date_examples' => [], 'suggestions_changed' => 0];
         }
 
         // Point de départ : les articles récents reclassés avec le dictionnaire actuel. Un article
@@ -82,6 +82,7 @@ final class DictionaryEditor
             ['words' => $after, 'exclusions' => $afterExclusions]);
 
         $after = $this->reclassify($ids);
+        $suggestions = app(ArticleClassifier::class)->refreshSuggestions();
         $changed = $this->differences($ids, $baseline, $after);
         $stale = $this->differences($ids, $stored, $baseline);
 
@@ -96,6 +97,7 @@ final class DictionaryEditor
             'examples' => $this->examples($changed, $baseline, $after),
             'already_out_of_date' => count($stale),
             'out_of_date_examples' => $this->examples($stale, $stored, $baseline),
+            'suggestions_changed' => $suggestions,
         ];
     }
 

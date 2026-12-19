@@ -39,7 +39,8 @@ it('enregistre les zones par le serveur MCP, les note au journal et les montre s
     expect(Media::where('slug', 'alpha')->firstOrFail()->subdivisions)->toBe(['FR-38', 'FR-26'])
         ->and(AdminChange::where('action', 'media.update')->latest('id')->firstOrFail()->after['subdivisions'] ?? null)->toBe(['FR-38', 'FR-26']);
     AdminServer::actingAs($this->admin)->tool(Tools\GetMediaTool::class, ['media' => 'alpha'])->assertOk()->assertSee('"label":"Isère"');
-    AdminServer::actingAs($this->admin)->tool(Tools\ReferenceDataTool::class, [])->assertOk()->assertSee('"BE-WLG":"Liège (province)"');
+    AdminServer::actingAs($this->admin)->tool(Tools\ReferenceDataTool::class, [])->assertOk()->assertSee('"BE-WLG":"Liège (province)"')
+        ->assertSee('"BE-WLX":"Luxembourg (province)"')->assertSee('"BE-BRU":"Bruxelles-Capitale (région)"');
     $this->get('/medias/alpha')->assertOk()->assertSeeInOrder(['Média local', 'Isère, Drôme']);
     $this->get('/medias/beta')->assertOk()->assertDontSee('Média local');
 });

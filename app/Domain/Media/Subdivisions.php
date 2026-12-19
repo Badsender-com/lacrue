@@ -42,7 +42,7 @@ final class Subdivisions
         $this->byRegion = $byRegion;
         foreach ((array) ($data['subdivisions'] ?? []) as $country) {
             foreach ((array) ($country['items'] ?? []) as $item) {
-                $all[(string) $item['code']] = ['label' => (string) $item['nom'], 'country' => (string) $country['pays'], 'type' => (string) $country['type']];
+                $all[(string) $item['code']] = ['label' => (string) $item['nom'], 'country' => (string) $country['pays'], 'type' => (string) ($item['type'] ?? $country['type'])]; // Bruxelles-Capitale : une région parmi les provinces
             }
         }
 

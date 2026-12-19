@@ -137,3 +137,16 @@ it('dit en français ce qui manque', function (): void {
     AdminServer::actingAs($this->admin)->tool(SetMediaSettingsTool::class, ['media' => 'basta', 'themes' => ['sante', 'economie', 'international']])
         ->assertHasErrors(['Le champ « thèmes » contient au plus 2 éléments.']);
 });
+
+it('recalcule le thème suggéré des catégories en attente quand le dictionnaire change', function (): void {
+    // Pyrénées Magazine : « transmission » gardait une suggestion que le dictionnaire ne donnait plus.
+    $media = Media::where('slug', 'basta')->sole();
+    $pending = $media->categoryMappings()->create(['value' => 'Semenciers', 'normalized_value' => 'semenciers', 'theme' => 'feminismes-et-genres', 'status' => 'proposed']);
+    $reviewed = $media->categoryMappings()->create(['value' => 'Semences', 'normalized_value' => 'semences', 'theme' => 'culture', 'status' => 'validated']);
+
+    $result = app(DictionaryEditor::class)->change('ecologie-et-climat', add: ['semenci']);
+
+    expect($result['suggestions_changed'])->toBeGreaterThanOrEqual(1)
+        ->and($pending->fresh()->theme)->toBe('ecologie-et-climat')
+        ->and($reviewed->fresh()->theme)->toBe('culture');
+});

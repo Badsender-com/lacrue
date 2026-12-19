@@ -53,10 +53,11 @@ final class FeedParser
 
         $pieItems = $pie->get_items();
         $packedSubjects = $this->packsSubjects($pieItems);
+        $channelLink = $this->text($pie->get_link());
         $items = [];
         $withoutLink = 0;
         foreach ($pieItems as $item) {
-            $parsed = $this->item($item, $packedSubjects);
+            $parsed = $this->item($item, $packedSubjects, $channelLink);
             if ($parsed !== null) {
                 $items[] = $parsed;
             } else {
@@ -66,7 +67,7 @@ final class FeedParser
 
         return new ParsedFeed(
             title: $this->text($pie->get_title()),
-            link: $this->text($pie->get_link()),
+            link: $channelLink,
             logoUrl: $this->text($pie->get_image_url()),
             items: $items,
             packedKeywords: $packedSubjects,
@@ -112,11 +113,15 @@ final class FeedParser
         }
     }
 
-    private function item(Item $item, bool $packedSubjects): ?FeedItem
+    private function item(Item $item, bool $packedSubjects, ?string $channelLink): ?FeedItem
     {
         // get_link() et pas get_permalink() : sans <link>, SimplePie prend l'adresse du fichier joint
         // (l'épisode en MP3) ; l'article renverrait alors vers un fichier, pas vers le site du média.
-        $link = $this->webUrl($this->text($item->get_link()));
+        $link = $this->itemLink($this->text($item->get_link()), $channelLink);
+        if ($link === null) {
+            $guid = $item->get_id(false);
+            $link = $guid !== $item->get_id(true) ? $this->itemLink($this->text(is_string($guid) ? $guid : null), $channelLink) : null;
+        }
         if ($link === null) {
             return null; // sans lien vers une page du site, pas d'article à envoyer
         }
@@ -181,6 +186,21 @@ final class FeedParser
         $value = is_string($direct) ? $direct : (is_string($grouped) ? $grouped : null);
 
         return $this->text($value === null ? null : htmlspecialchars($value, ENT_QUOTES | ENT_XML1, 'UTF-8'));
+    }
+
+    /**
+     * Le lien d'un élément, s'il mène à une page : un `<link/>` vide est résolu par SimplePie vers
+     * l'adresse de la chaîne, et cette page d'accueil fusionnerait l'élément avec un autre
+     * (FeedCollector::mergeSamePages), qui serait alors perdu.
+     */
+    private function itemLink(?string $link, ?string $channelLink): ?string
+    {
+        $link = $this->webUrl($link);
+        if ($link === null || ($channelLink !== null && rtrim($link, '/') === rtrim($channelLink, '/'))) {
+            return null;
+        }
+
+        return $link;
     }
 
     /** Le guid du flux s'il existe ; sinon le lien (SimplePie renvoie alors un hachage). */

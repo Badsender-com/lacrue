@@ -29,7 +29,7 @@ final class ReferenceDataTool extends AdminTool
             'max_default_themes' => MediaSettings::MAX_THEMES,
             'regions' => (array) config('lacrue.regions'),
             // Zones des médias locaux (ADR 037), par pays : code ISO 3166-2 => nom.
-            'subdivisions' => collect(app(Subdivisions::class)->all())->groupBy('country', preserveKeys: true)->map(fn ($zones) => $zones->map(fn (array $z): string => $z['label'].' ('.$z['type'].')')->all())->all(),
+            'subdivisions' => collect(app(Subdivisions::class)->all())->groupBy('country', preserveKeys: true)->map(fn ($zones) => $zones->map(fn (array $z): string => str_ends_with($z['label'], '('.$z['type'].')') ? $z['label'] : $z['label'].' ('.$z['type'].')')->all())->all(),
             'countries' => (array) config('lacrue.country_labels'),
             'feed_formats' => MediaDirectory::FORMAT_LABELS,
             'paywall_statuses' => array_map(fn (PaywallStatus $s): string => $s->value, PaywallStatus::cases()),

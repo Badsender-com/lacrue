@@ -44,6 +44,10 @@ final class ClassifyArticles extends Command
                 $total += $classifier->classify($articles);
             });
             $counter->refresh();
+            $suggestions = $this->option('all') ? $classifier->refreshSuggestions() : 0;
+            if ($suggestions > 0) {
+                $this->line("{$suggestions} thèmes suggérés recalculés pour les catégories en attente.");
+            }
 
             if ($dryRun) {
                 $this->report($before, $this->snapshot());

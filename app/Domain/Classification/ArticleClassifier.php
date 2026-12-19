@@ -116,6 +116,29 @@ final class ArticleClassifier
         return $articles->count();
     }
 
+    /**
+     * Recalcule le thème suggéré des correspondances en attente avec le dictionnaire actuel : une
+     * suggestion posée à la première vue de la catégorie ne suit pas sinon les racines ajoutées,
+     * retirées ou exclues depuis. Les correspondances déjà relues ne changent pas.
+     *
+     * @return int correspondances dont la suggestion a changé
+     */
+    public function refreshSuggestions(): int
+    {
+        $changed = 0;
+        CategoryMapping::query()->where('status', MappingStatus::Proposed)->chunkById(500, function ($mappings) use (&$changed): void {
+            foreach ($mappings as $mapping) {
+                $mapping->theme = $this->classifier->suggestTheme($mapping->value);
+                if ($mapping->isDirty('theme')) {
+                    $mapping->save();
+                    $changed++;
+                }
+            }
+        });
+
+        return $changed;
+    }
+
     /** @param  array<string, array{media_id: int, proposal: ProposedMapping}>  $proposals */
     private function storeProposals(array $proposals): void
     {

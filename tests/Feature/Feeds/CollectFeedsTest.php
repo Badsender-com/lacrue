@@ -490,6 +490,29 @@ it('fusionne l’épisode d’un podcast avec l’article du site qui a la même
     expect(Article::count())->toBe(2);
 });
 
+it('donne son fichier son à un article déjà connu sous le même guid, quand un autre flux l’apporte', function (): void {
+    // Radio Cause Commune : l'épisode arrive d'abord par le flux du site (image jointe), puis par /feed/podcast avec le MP3.
+    $main = makeFeed();
+    $podcast = app(FeedEditor::class)->add($main->media, 'https://courrier-vallees.example/feed/podcast');
+    $rss = fn (string $enclosure): string => '<?xml version="1.0"?><rss version="2.0"><channel><title>Courrier</title><link>https://courrier-vallees.example/</link>'
+        ."<item><title>Émission du lundi</title><link>https://courrier-vallees.example/emission-lundi</link><guid>e1</guid><pubDate>Sat, 21 Nov 2026 08:00:00 +0000</pubDate><description>Un résumé.</description>{$enclosure}</item></channel></rss>";
+    Http::fake([
+        WP_URL => Http::response($rss('<enclosure url="https://courrier-vallees.example/une.jpg" type="image/jpeg" length="1000"/>')),
+        'https://courrier-vallees.example/feed/podcast' => Http::response($rss('<enclosure url="https://cdn.courrier-vallees.example/lundi.mp3" type="audio/mpeg" length="1000"/>')),
+    ]);
+
+    app(FeedCollector::class)->collect($main);
+    expect(Article::where('guid', 'e1')->sole()->audio_url)->toBeNull();
+
+    $result = app(FeedCollector::class)->collect($podcast->refresh());
+    $article = Article::where('guid', 'e1')->sole();
+
+    expect($result->newCount)->toBe(0)
+        ->and($result->enrichedCount)->toBe(1)
+        ->and($article->audio_url)->toBe('https://cdn.courrier-vallees.example/lundi.mp3')
+        ->and($article->format)->toBe(ContentFormat::Podcast);
+});
+
 it('repère un flux dont les éléments renvoient vers une plateforme', function (): void {
     $main = makeFeed();
     $channel = app(FeedEditor::class)->add($main->media, 'https://www.youtube.com/feeds/videos.xml?channel_id=UC123', ContentFormat::Video);
@@ -554,4 +577,14 @@ it('remplit le logiciel du flux d’après sa balise generator, et garde la sais
 
     expect($declaring->refresh()->cms)->toBe('WordPress')
         ->and($quiet->refresh()->cms)->toBe('Joomla');
+});
+
+it('garde le format d’un flux du site qu’on passe hors lettres, même avec une nouvelle adresse', function (): void {
+    // Topo : update-feed avec une adresse et outside_letters, sans format, avait mis le flux du site en podcast.
+    $feed = makeFeed();
+
+    $updated = app(FeedEditor::class)->update($feed, ['url' => 'https://courrier-vallees.example/feed/?post_type=post,page', 'outside_letters' => true]);
+
+    expect($updated->outside_letters)->toBeTrue()
+        ->and($updated->default_format)->toBeNull();
 });

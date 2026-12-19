@@ -1044,7 +1044,8 @@
       "items": [
         {
           "code": "BE-BRU",
-          "nom": "Bruxelles-Capitale"
+          "nom": "Bruxelles-Capitale",
+          "type": "région"
         },
         {
           "code": "BE-VAN",

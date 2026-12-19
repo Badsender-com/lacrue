@@ -6,6 +6,7 @@ namespace App\Mcp\Tools;
 
 use App\Domain\Classification\Dictionary;
 use App\Domain\Classification\DictionaryMatcher;
+use App\Domain\Classification\UrlSections;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Illuminate\JsonSchema\Types\Type;
 use Laravel\Mcp\Request;
@@ -15,7 +16,7 @@ use Laravel\Mcp\Server\Attributes\Name;
 use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
 
 #[Name('dictionary')]
-#[Description('Racines de mots de chaque thème, et mots exclus (exclusions : un mot exclu ne compte pour aucune racine de son thème). Avec « text », dit aussi quels thèmes le dictionnaire reconnaîtrait dans ce texte (un titre, une catégorie, une adresse) et par quelles racines. Une racine de plus de 3 lettres reconnaît les mots qui commencent par elle ; plus courte, elle doit être le mot entier.')]
+#[Description('Racines de mots de chaque thème, et mots exclus (exclusions : un mot exclu ne compte pour aucune racine de son thème). Avec « text », dit aussi quels thèmes le dictionnaire reconnaîtrait dans ce texte (un titre, une catégorie, une adresse, dont seul le dernier segment compte, comme au classement) et par quelles racines. Une racine de plus de 3 lettres reconnaît les mots qui commencent par elle ; plus courte, elle doit être le mot entier.')]
 #[IsReadOnly]
 final class DictionaryTool extends AdminTool
 {
@@ -39,8 +40,17 @@ final class DictionaryTool extends AdminTool
             'themes' => $dictionary->themeLabels(),
             'words' => $words,
             'exclusions' => $exclusions,
-            'matches' => ($data['text'] ?? null) === null ? null : $matcher->themes($data['text']),
+            'matches' => ($data['text'] ?? null) === null ? null : $matcher->themes(self::asClassified($data['text'])),
         ]);
+    }
+
+    /**
+     * Une adresse est lue comme au classement : seul son dernier segment compte (« mediacites.fr »
+     * ne doit pas faire trouver la racine « media », que le classement ne voit jamais).
+     */
+    private static function asClassified(string $text): string
+    {
+        return preg_match('~^https?://~i', trim($text)) === 1 ? (new UrlSections)->slug(trim($text)) : $text;
     }
 
     /** @return array<string, Type> */

@@ -89,10 +89,9 @@ final class FeedEditor
             $feed->default_genre = self::genre($changes['default_genre']);
         }
         if (array_key_exists('outside_letters', $changes)) {
+            // Le format reste tel quel : un flux du site passé hors lettres n'en devient pas un podcast
+            // (Topo) ; la fiche montre déjà comme podcast un flux hors lettres sans format.
             $feed->outside_letters = $changes['outside_letters'];
-            if ($feed->outside_letters && $feed->default_format === null) {
-                $feed->default_format = ContentFormat::Podcast;
-            }
         }
         if (array_key_exists('outside_media_region', $changes)) {
             $feed->outside_media_region = $changes['outside_media_region'];

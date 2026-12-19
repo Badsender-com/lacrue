@@ -67,6 +67,12 @@ it('propose une correspondance pour une catégorie inconnue, avec la suggestion 
         ->and(sources($result))->not->toContain('justice-police-et-libertes / category');
 });
 
+it('ne suggère aucun thème pour une catégorie qui nomme un lieu de France, mais garde l’international d’un pays', function (): void {
+    expect($this->classifier->suggestTheme('Boulogne-sur-Mer'))->toBeNull() // « mer » : écologie
+        ->and($this->classifier->suggestTheme('Maroc'))->toBe('international')
+        ->and($this->classifier->suggestTheme('Violences policières'))->toBe('justice-police-et-libertes');
+});
+
 it('ignore une catégorie en forme de nom d’auteur, pas une liste de lieux ni une catégorie à virgule', function (string $category, bool $proposed): void {
     expect(count($this->classifier->classify(input(['categories' => [$category]]))->proposedMappings))->toBe($proposed ? 1 : 0);
 })->with([
