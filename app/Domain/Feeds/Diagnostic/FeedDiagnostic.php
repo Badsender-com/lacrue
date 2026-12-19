@@ -50,7 +50,7 @@ final class FeedDiagnostic
                 $this->readable($in),
                 ...$this->inactive($in),
                 $this->alive($in),
-                $this->conditional($obs),
+                $this->conditional($obs, $in->notModifiedSeen),
                 new Criterion('newsletter', $in->hasNewsletter ? DiagnosticLevel::Good : DiagnosticLevel::Info, $in->hasNewsletter ? 'ok' : 'none'),
             ];
 
@@ -73,7 +73,7 @@ final class FeedDiagnostic
             $obs === null ? $this->notObserved('guid') : $this->guid($obs),
             $obs === null ? $this->notObserved('tracking') : $this->tracking($obs),
             $this->paywall($in->mediaPaywall, $obs),
-            $obs === null ? $this->notObserved('conditional') : $this->conditional($obs),
+            $obs === null ? $this->notObserved('conditional') : $this->conditional($obs, $in->notModifiedSeen),
             new Criterion('newsletter', $in->hasNewsletter ? DiagnosticLevel::Good : DiagnosticLevel::Info, $in->hasNewsletter ? 'ok' : 'none'),
         ];
 
@@ -179,7 +179,7 @@ final class FeedDiagnostic
         }
 
         $days = intdiv(max(0, $in->now->getTimestamp() - $in->lastPublishedAt->getTimestamp()), 86400);
-        $params = ['days' => $days, 'last' => $in->lastPublishedAt->format('d/m/Y'), 'count' => $in->articlesLast30Days];
+        $params = ['days' => $days, 'last' => $in->lastPublishedAt->format('d/m/Y'), 'count' => $in->publishedLast30Days ?? $in->articlesLast30Days];
 
         return match (true) {
             $days > $in->silentAfterDays => new Criterion('alive', DiagnosticLevel::Blocking, 'silent', $params),
@@ -212,7 +212,8 @@ final class FeedDiagnostic
             $obs->items === 0 => $this->notObserved('excerpt'),
             $this->share($obs->emptyExcerpts, $obs->items) >= self::EMPTY_EXCERPT_SHARE => new Criterion('excerpt', DiagnosticLevel::Improve, 'empty', $params),
             // Le texte intégral dans le flux est un choix du média : nous n'en reprenons que 200 caractères.
-            $this->share($obs->fullTexts, $obs->items) >= 50 => new Criterion('excerpt', DiagnosticLevel::Info, 'full_text', $params),
+            // Les notes d'épisode d'un podcast ou d'une vidéo ne sont pas un texte intégral.
+            $this->share($obs->audio + $obs->video, $obs->items) < 50 && $this->share($obs->fullTexts, $obs->items) >= 50 => new Criterion('excerpt', DiagnosticLevel::Info, 'full_text', $params),
             default => new Criterion('excerpt', DiagnosticLevel::Good, 'ok', $params),
         };
     }
@@ -238,6 +239,8 @@ final class FeedDiagnostic
             $obs->items === 0 => $this->notObserved('categories'),
             $obs->withCategories === 0 => new Criterion('categories', DiagnosticLevel::Improve, 'none', $params),
             $share < 50 => new Criterion('categories', DiagnosticLevel::Improve, 'partial', $params),
+            // La même catégorie pour tous (Mediacoop) ne dit rien de plus qu'aucune catégorie.
+            $obs->distinctCategories === 1 && $obs->items > 1 => new Criterion('categories', DiagnosticLevel::Improve, 'single', $params),
             // Pas d'article à catégorie ces 30 jours : rien pour juger de l'usage.
             $in->categoryStableShare === null => new Criterion('categories', DiagnosticLevel::Info, 'no_recent', $params),
             $in->categoryStableShare < 50 => new Criterion('categories', DiagnosticLevel::Improve, 'scattered', $params),
@@ -340,7 +343,9 @@ final class FeedDiagnostic
             $obs->missingDates > 0 => new Criterion('dates', DiagnosticLevel::Improve, 'missing', $params),
             $obs->futureDates > 0 => new Criterion('dates', DiagnosticLevel::Improve, 'future', $params),
             // Trois articles programmés à la même heure ne sont pas un import en lot : il faut que le groupe fasse au moins la moitié du flux.
-            $obs->largestSameDate >= max(3, (int) ceil($obs->items / 2)) => new Criterion('dates', DiagnosticLevel::Improve, 'grouped', $params),
+            // Une fournée programmée chaque jour à la même heure (Paris-luttes) ou un numéro mis en ligne d'un coup
+            // (Tchak!) n'est pas une faute : à savoir, sans note.
+            $obs->largestSameDate >= max(3, (int) ceil($obs->items / 2)) => new Criterion('dates', DiagnosticLevel::Info, 'grouped', $params),
             $obs->outOfOrder > 0 => new Criterion('dates', DiagnosticLevel::Improve, 'unordered', $params),
             default => new Criterion('dates', DiagnosticLevel::Good, 'ok', $params),
         };
@@ -385,11 +390,13 @@ final class FeedDiagnostic
         };
     }
 
-    private function conditional(FeedObservation $obs): Criterion
+    private function conditional(FeedObservation $obs, ?bool $notModifiedSeen = null): Criterion
     {
         return match (true) {
             // Une date de modification recalculée à chaque requête ne permet jamais de répondre 304.
             ! $obs->hasEtag && $obs->hasLastModified && $obs->volatileLastModified => new Criterion('conditional', DiagnosticLevel::Improve, 'volatile'),
+            // Des en-têtes présents ne suffisent pas : le serveur doit aussi répondre 304 (Médor, Pioche!, Tikographie).
+            ($obs->hasEtag || $obs->hasLastModified) && $notModifiedSeen === false => new Criterion('conditional', DiagnosticLevel::Improve, 'never_304'),
             $obs->hasEtag || $obs->hasLastModified => new Criterion('conditional', DiagnosticLevel::Good, 'ok'),
             default => new Criterion('conditional', DiagnosticLevel::Improve, 'none'),
         };

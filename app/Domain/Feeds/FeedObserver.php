@@ -59,8 +59,9 @@ final class FeedObserver
                 $stats['missingDates']++;
             } else {
                 $stats['futureDates'] += $date->getTimestamp() > $now->getTimestamp() + 86400 ? 1 : 0;
-                // Un flux liste ses articles du plus récent au plus ancien : une date plus récente que la précédente est hors d'ordre.
-                if ($previous !== null && $date->getTimestamp() > $previous->getTimestamp() + 60) {
+                // Un flux liste ses articles du plus récent au plus ancien : une date plus récente que la précédente
+                // est hors d'ordre. Moins d'une heure d'écart ne compte pas (Politique : une inversion de 31 minutes).
+                if ($previous !== null && $date->getTimestamp() > $previous->getTimestamp() + 3600) {
                     $stats['outOfOrder']++;
                 }
                 $previous = $date;

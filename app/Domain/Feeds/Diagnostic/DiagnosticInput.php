@@ -52,5 +52,12 @@ final readonly class DiagnosticInput
         public int $busiestDay = 0,
         /** Jours des 30 derniers où le flux a publié plus d'articles qu'il n'en montre (ADR 036). */
         public int $busyDays = 0,
+        /**
+         * Le serveur a-t-il déjà répondu « rien de nouveau » (304) ces 30 derniers jours ? Null : trop peu
+         * de lectures sans article nouveau pour juger.
+         */
+        public ?bool $notModifiedSeen = null,
+        /** Articles du flux publiés ces 30 derniers jours, par date de publication (pas de collecte). */
+        public ?int $publishedLast30Days = null,
     ) {}
 }

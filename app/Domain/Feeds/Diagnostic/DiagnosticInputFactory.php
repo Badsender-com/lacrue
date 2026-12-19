@@ -18,6 +18,9 @@ use Illuminate\Support\Facades\DB;
 /** Prépare l'entrée du diagnostic d'un média à partir de la base (état du flux, articles récents). */
 final class DiagnosticInputFactory
 {
+    /** Lectures complètes sans article nouveau à partir desquelles l'absence de 304 se juge. */
+    public const UNCHANGED_READS = 10;
+
     /** @var array<int, array{articles: int, by_category: int, with_category: int, stable: int, reviewed: int, investigations: int}>|null */
     private ?array $recent = null;
 
@@ -59,7 +62,23 @@ final class DiagnosticInputFactory
                 && (int) $feed->interval_minutes <= (int) config('lacrue.fetch.interval.min_minutes'),
             busiestDay: max([0, ...$perDay = $feed === null ? [] : $this->perDay($feed, $now)]),
             busyDays: count(array_filter($perDay, static fn (int $n): bool => $n > (int) ($feed?->observation['items'] ?? PHP_INT_MAX))),
+            notModifiedSeen: $feed === null ? null : $this->notModifiedSeen($feed, $now),
+            publishedLast30Days: $feed === null ? null : array_sum($perDay),
         );
+    }
+
+    /**
+     * Le serveur a-t-il répondu 304 ces 30 derniers jours ? On ne juge qu'après assez de lectures
+     * complètes (200) sans article nouveau : un flux qui change à chaque lecture n'a jamais de 304.
+     */
+    private function notModifiedSeen(Feed $feed, CarbonImmutable $now): ?bool
+    {
+        $fetches = DB::table('feed_fetches')->where('feed_id', $feed->id)->where('fetched_at', '>=', $now->subDays(30));
+        if ((clone $fetches)->where('http_status', 304)->exists()) {
+            return true;
+        }
+
+        return (clone $fetches)->where('http_status', 200)->where('new_items_count', 0)->count() >= self::UNCHANGED_READS ? false : null;
     }
 
     /**

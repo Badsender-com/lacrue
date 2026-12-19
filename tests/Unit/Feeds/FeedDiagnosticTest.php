@@ -120,13 +120,16 @@ it('juge chaque critère observé', function (array $obs, string $key, Diagnosti
     'un extrait vide sur cinq' => [['emptyExcerpts' => 2], 'excerpt', DiagnosticLevel::Improve, 'empty'],
     'un extrait vide sur dix : bon' => [['emptyExcerpts' => 1], 'excerpt', DiagnosticLevel::Good, 'ok'],
     'texte intégral : à savoir' => [['fullTexts' => 7], 'excerpt', DiagnosticLevel::Info, 'full_text'],
+    'notes d’épisode d’un podcast : pas du texte intégral' => [['fullTexts' => 7, 'audio' => 9], 'excerpt', DiagnosticLevel::Good, 'ok'],
+    'une seule catégorie pour tous' => [['distinctCategories' => 1], 'categories', DiagnosticLevel::Improve, 'single'],
     'aucune catégorie' => [['withCategories' => 0], 'categories', DiagnosticLevel::Improve, 'none'],
     'catégories partielles' => [['withCategories' => 3], 'categories', DiagnosticLevel::Improve, 'partial'],
     'aucune image : à savoir' => [['withImage' => 0], 'image', DiagnosticLevel::Info, 'none'],
     'peu d’images : à savoir' => [['withImage' => 2], 'image', DiagnosticLevel::Info, 'rare'],
     'dates absentes' => [['missingDates' => 2], 'dates', DiagnosticLevel::Improve, 'missing'],
     'dates futures' => [['futureDates' => 1], 'dates', DiagnosticLevel::Improve, 'future'],
-    'dates groupées' => [['largestSameDate' => 5], 'dates', DiagnosticLevel::Improve, 'grouped'],
+    // Une fournée programmée chaque jour à la même heure, ou un numéro mis en ligne d'un coup : à savoir, sans note.
+    'dates groupées : à savoir' => [['largestSameDate' => 5], 'dates', DiagnosticLevel::Info, 'grouped'],
     'hors d’ordre' => [['outOfOrder' => 2], 'dates', DiagnosticLevel::Improve, 'unordered'],
     'sans guid' => [['withGuid' => 7], 'guid', DiagnosticLevel::Improve, 'missing'],
     'paramètres de suivi' => [['trackingLinks' => 10], 'tracking', DiagnosticLevel::Improve, 'present'],
@@ -282,4 +285,17 @@ describe('vidéos et podcasts publiés seulement par une plateforme', function (
             ->and(collect($both->criteria)->firstWhere('key', 'platforms')->params['platforms'])->toBe('Ausha, SoundCloud et YouTube')
             ->and((new QualityScore)->score($video))->toBe((new QualityScore)->score($plain));
     });
+});
+
+it('ne croit aux lectures économes que si le serveur a déjà répondu « rien de nouveau »', function (): void {
+    expect(outcome(['notModifiedSeen' => false], 'conditional'))->toBe([DiagnosticLevel::Improve, 'never_304'])
+        ->and(outcome(['notModifiedSeen' => true], 'conditional'))->toBe([DiagnosticLevel::Good, 'ok'])
+        // Trop peu de lectures inchangées pour juger.
+        ->and(outcome(['notModifiedSeen' => null], 'conditional'))->toBe([DiagnosticLevel::Good, 'ok']);
+});
+
+it('compte les publications récentes par date de publication', function (): void {
+    $criterion = collect((new FeedDiagnostic)->diagnose(diagnosticInput(['publishedLast30Days' => 12]))->criteria)->firstWhere('key', 'alive');
+
+    expect($criterion->params['count'])->toBe(12);
 });

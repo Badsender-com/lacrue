@@ -93,7 +93,7 @@ return [
 
         'alive' => [
             'label' => 'Publications récentes',
-            'ok' => ['text' => 'Dernier article le :last ; :count articles reçus ces 30 derniers jours.', 'advice' => ''],
+            'ok' => ['text' => 'Dernier article le :last ; :count articles publiés ces 30 derniers jours.', 'advice' => ''],
             'unknown' => ['text' => 'Nous ne connaissons pas encore la date de votre dernier article.', 'advice' => ''],
             'slow' => [
                 'text' => 'Votre dernier article date du :last (il y a :days jours).',
@@ -154,6 +154,10 @@ return [
                 'text' => 'Vos articles ne portent aucune rubrique ni catégorie dans le flux. Nous les rangeons alors d’après leurs mots, ce qui est moins sûr.',
                 'advice' => 'Faites apparaître la rubrique de chaque article dans le flux (balise « category »). La plupart des outils le font dès qu’une rubrique est choisie.',
             ],
+            'single' => [
+                'text' => 'Tous vos articles portent la même catégorie : elle ne nous dit pas de quoi parle chacun, et nous les rangeons d’après leurs mots.',
+                'advice' => 'Faites apparaître dans le flux la rubrique propre à chaque article (balise « category »), en plus ou à la place de la catégorie commune.',
+            ],
             'partial' => [
                 'text' => 'Seulement :with articles sur :items portent une rubrique ou une catégorie.',
                 'advice' => 'Donnez une rubrique à chaque article : c’est ce qui nous permet de le proposer aux lecteurs intéressés par ce thème.',
@@ -201,8 +205,8 @@ return [
                 'advice' => 'Vérifiez le fuseau horaire de votre outil de publication, ou les articles programmés qui apparaissent avant leur date.',
             ],
             'grouped' => [
-                'text' => ':same articles portent exactement la même date et la même heure : cela arrive après un import ou une mise à jour en lot.',
-                'advice' => 'Gardez la date de première publication de chaque article, même quand vous le modifiez ou le réimportez.',
+                'text' => ':same articles portent exactement la même date et la même heure : une publication programmée, un numéro mis en ligne d’un coup, ou un import en lot.',
+                'advice' => 'Si c’est un import ou une mise à jour, gardez la date de première publication de chaque article.',
             ],
             'unordered' => [
                 'text' => 'Vos articles ne sont pas classés du plus récent au plus ancien dans le flux.',
@@ -255,6 +259,10 @@ return [
             'none' => [
                 'text' => 'Votre serveur ne signale pas quand le flux n’a pas changé : nous le téléchargeons en entier à chaque lecture.',
                 'advice' => 'Pour les personnes qui gèrent votre site : activez les en-têtes « ETag » ou « Last-Modified » sur le flux (souvent fournis par une extension de cache). Votre serveur fait moins de travail, et nous aussi.',
+            ],
+            'never_304' => [
+                'text' => 'Votre serveur envoie les en-têtes qui permettent de dire que le flux n’a pas changé, mais ne l’a jamais fait ces 30 derniers jours : nous le téléchargeons en entier à chaque lecture, même quand rien n’est nouveau.',
+                'advice' => 'Pour les personnes qui gèrent votre site : vérifiez que le serveur répond « 304 Not Modified » quand la requête porte « If-None-Match » ou « If-Modified-Since » ; un cache ou une extension de sécurité peut l’en empêcher.',
             ],
             'volatile' => [
                 'text' => 'Votre serveur donne au flux une date de modification égale à l’heure de chaque lecture : il ne peut jamais nous dire que rien n’a changé, et nous le téléchargeons en entier à chaque fois.',
