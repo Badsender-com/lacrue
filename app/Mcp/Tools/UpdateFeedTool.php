@@ -8,6 +8,7 @@ use App\Domain\Feeds\ExcludedPaths;
 use App\Domain\Feeds\FeedEditor;
 use App\Enums\ContentFormat;
 use App\Enums\Paywalled;
+use App\Models\Article;
 use App\Models\Feed;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Illuminate\JsonSchema\Types\Type;
@@ -17,7 +18,7 @@ use Laravel\Mcp\Server\Attributes\Description;
 use Laravel\Mcp\Server\Attributes\Name;
 
 #[Name('update-feed')]
-#[Description('Change l’adresse d’un flux (il a déménagé), son format par défaut, le genre que déclare un flux de rubrique (genre : « enquete » pour le flux « Enquêtes » du média), le statut payant de ses articles (paywalled : yes, no ou none, pour un média mixte), le thème des articles qu’aucun mot ne range (theme, flux d’une série), la langue de ses articles quand le flux ne la dit pas ou la dit mal (language : code sur deux lettres, « br » pour un podcast en breton ; none pour reprendre celle du flux ; les articles déjà collectés sans langue la prennent aussi), la rubrique « Ailleurs » d’un média local (outside_media_region : ses articles ne reçoivent pas la région du média), hors lettres (outside_letters : flux qui reprend sur une plateforme les articles du site, montré sur la fiche sans créer d’article), la taille maximale accordée à un flux trop lourd pour la limite commune (max_size_mb, 20 au plus ; 0 : la limite commune), les débuts de chemin d’adresse à ne pas collecter (excluded_paths, par exemple ["/en/"] pour des traductions publiées dans le même flux ; [] pour tout reprendre), ou le désactive / réactive. Le format par défaut vaut pour les articles collectés ensuite ; reformat_existing=true le donne aussi aux articles déjà collectés du flux. Les chemins exclus valent pour les articles collectés ensuite ; l’essai dit combien d’articles déjà collectés y répondent. Un flux ne se supprime pas. Sans apply=true, essai seulement.')]
+#[Description('Change l’adresse d’un flux (il a déménagé), son format par défaut, le genre que déclare un flux de rubrique (genre : « enquete » pour le flux « Enquêtes » du média), le statut payant de ses articles (paywalled : yes, no ou none, pour un média mixte), le thème des articles qu’aucun mot ne range (theme, flux d’une série), la langue de ses articles quand le flux ne la dit pas ou la dit mal (language : code sur deux lettres, « br » pour un podcast en breton ; none pour reprendre celle du flux ; les articles déjà collectés sans langue la prennent aussi), la rubrique « Ailleurs » d’un média local (outside_media_region : ses articles ne reçoivent pas la région du média), hors lettres (outside_letters : flux qui reprend sur une plateforme les articles du site, montré sur la fiche sans créer d’article), la taille maximale accordée à un flux trop lourd pour la limite commune (max_size_mb, 20 au plus ; 0 : la limite commune), les débuts de chemin d’adresse à ne pas collecter (excluded_paths, par exemple ["/en/"] pour des traductions publiées dans le même flux ; [] pour tout reprendre), ou le désactive / réactive. Le format par défaut vaut pour les articles collectés ensuite ; reformat_existing=true le donne aussi aux articles déjà collectés du flux. Les chemins exclus valent pour les articles collectés ensuite ; l’essai dit combien d’articles déjà collectés y répondent. Désactiver un flux : l’essai compte les articles des 60 derniers jours venus de ce flux seul (articles_only_from_this_feed) ; s’il en reste, des séries ou des rubriques seraient perdues. Un flux ne se supprime pas. Sans apply=true, essai seulement.')]
 final class UpdateFeedTool extends AdminTool
 {
     public function handle(Request $request, FeedEditor $editor): Response
@@ -85,6 +86,12 @@ final class UpdateFeedTool extends AdminTool
             return Response::error('reformat_existing demande un format (article, podcast, video ou magazine), donné ici ou déjà réglé sur le flux.');
         }
 
+        // Désactiver un flux principal peut faire perdre des séries sans rien signaler (Spectre, 1er décembre) :
+        // l'essai compte ce que ce flux a seul apporté ces 60 derniers jours.
+        $onlyHere = ($changes['is_active'] ?? null) === false && $feed->is_active
+            ? Article::where('feed_id', $feed->id)->where('first_seen_at', '>=', now()->subDays(60))->count()
+            : null;
+
         return $this->write(
             $request,
             function () use ($editor, $feed, $changes, $reformat, $target): array {
@@ -104,6 +111,7 @@ final class UpdateFeedTool extends AdminTool
                 'outside_letters' => (bool) $result['feed']->outside_letters,
                 'max_size_mb' => $result['feed']->max_size_mb,
                 'already_collected_matching_excluded_paths' => $result['matching'],
+                'articles_only_from_this_feed' => $onlyHere,
             ],
         );
     }

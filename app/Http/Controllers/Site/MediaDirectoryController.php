@@ -177,6 +177,8 @@ final class MediaDirectoryController extends Controller
                 'inactiveSince' => MediaDirectory::inactiveSince($f),
             ])->all(),
             'feedBlocks' => $feedBlocks,
+            // Flux hors lettres (ADR 035) : listés pour suivre le média, mais pas notés.
+            'outsideLetters' => $media->feeds->filter(fn ($f): bool => $f->is_active && $f->outside_letters)->count(),
             'diagnostic' => $diagnostic,
             'status' => $presenter->status($diagnostic),
             'criteria' => $this->groupCriteria($diagnostic, $presenter),
@@ -184,7 +186,7 @@ final class MediaDirectoryController extends Controller
             'themes' => $media->themes->map(fn ($t) => $themeLabels[$t->theme] ?? $t->theme)->all(),
             'region' => $media->region === null ? null : ((array) config('lacrue.regions'))[$media->region] ?? null,
             'zones' => app(Subdivisions::class)->labels($media->subdivisions),
-            'recentCount' => $media->articles()->where('first_seen_at', '>=', now()->subDays(30))->count(),
+            'recentCount' => $media->articles()->where('first_seen_at', '>=', now()->subDays(30))->whereNull('withdrawn_at')->count(),
             'mappings' => $this->mappings($media, $themeLabels),
             'contact' => (string) config('lacrue.contact_email'),
             // Rapport mensuel (T38) : seulement pour un média repris dans les lettres.

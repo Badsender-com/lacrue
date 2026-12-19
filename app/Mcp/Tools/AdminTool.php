@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Mcp\Tools;
 
 use App\Domain\Admin\AdminOperation;
+use App\Models\Article;
 use App\Models\Media;
 use Laravel\Mcp\Request;
 use Laravel\Mcp\Response;
@@ -33,6 +34,16 @@ abstract class AdminTool extends Tool
         }
 
         return is_string($value) ? Media::where('slug', $value)->first() : null;
+    }
+
+    /** Article par son identifiant ou son adresse (la plus ancienne ligne si plusieurs). */
+    protected static function findArticle(mixed $value): ?Article
+    {
+        if (is_int($value) || (is_string($value) && ctype_digit($value))) {
+            return Article::find((int) $value);
+        }
+
+        return is_string($value) ? Article::where('url', $value)->orderBy('id')->first() : null;
     }
 
     /**

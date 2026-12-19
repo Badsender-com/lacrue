@@ -159,8 +159,13 @@
         @if ($feedBlocks === [])
             @include('public.medias._criteria', ['criteria' => $criteria, 'h' => 3])
         @else
-            @if (count($feedBlocks) > 1)
-                <p>{{ $media->name }} a {{ count($feedBlocks) }} flux. Son statut et son score sont ceux de son meilleur flux{{ collect($feedBlocks)->contains('active', true) ? ' actif' : '' }}. Un flux tenu par une plateforme (YouTube, SoundCloud…) ne compte que si aucun flux propre au média n’est repris : c’est le flux du média qu’il peut améliorer. Chaque flux est détaillé ci-dessous.</p>
+            @if (count($feedBlocks) + $outsideLetters > 1)
+                @php($outsideText = $outsideLetters === 0 ? '' : ", dont {$outsideLetters} hors des lettres : ".($outsideLetters > 1 ? 'ils reprennent sur une plateforme ce que publie le site, et ne sont pas notés' : 'il reprend sur une plateforme ce que publie le site, et n’est pas noté'))
+                <p>{{ $media->name }} a {{ count($feedBlocks) + $outsideLetters }} flux{{ $outsideText }}.
+                    @if (count($feedBlocks) > 1)
+                        Son statut et son score sont ceux de son meilleur flux{{ collect($feedBlocks)->contains('active', true) ? ' actif' : '' }}. Un flux tenu par une plateforme (YouTube, SoundCloud…) ne compte que si aucun flux propre au média n’est repris : c’est le flux du média qu’il peut améliorer. Chaque flux est détaillé ci-dessous.
+                    @endif
+                </p>
             @endif
 
             @php($anyActive = collect($feedBlocks)->contains('active', true))

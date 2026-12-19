@@ -295,7 +295,9 @@ it('montre un flux hors lettres sur la fiche, sans le juger dans le diagnostic',
 
     $this->get('/medias/alpha')->assertOk()
         ->assertSeeInOrder(['Flux RSS', 'Podcast', 'https://alpha.example/emissions.xml', 'Diagnostic du flux RSS'])
-        ->assertDontSee('Alpha a 2 flux');
+        // Compté avec les autres, et dit à part (Marsactu : « 3 flux » pour 4 listés).
+        ->assertSee('Alpha a 2 flux, dont 1 hors des lettres : il reprend sur une plateforme ce que publie le site, et n’est pas noté.', false)
+        ->assertDontSee('meilleur flux');
     $this->get('/medias')->assertOk()->assertSee('Flux du podcast');
 });
 

@@ -29,6 +29,8 @@ use Illuminate\Support\Carbon;
  * @property bool $in_excluded_category porte une catégorie hors sélection (ADR 027)
  * @property string|null $author auteurs déclarés par le flux, noms seulement (ADR 040)
  * @property bool $is_wire dépêche d'agence, jamais dans une lettre (ADR 040)
+ * @property Carbon|null $withdrawn_at retiré à la main par l'équipe, jamais dans une lettre (ADR 045)
+ * @property string|null $withdrawn_reason raison du retrait, interne
  */
 class Article extends Model
 {
@@ -43,6 +45,7 @@ class Article extends Model
             'format' => ContentFormat::class,
             'published_at' => 'datetime',
             'first_seen_at' => 'datetime',
+            'withdrawn_at' => 'datetime',
             'paywalled' => Paywalled::class,
             'declared_paywalled' => Paywalled::class,
             'is_investigation' => 'boolean',

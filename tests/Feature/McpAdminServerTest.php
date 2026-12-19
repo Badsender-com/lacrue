@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Domain\Admin\AdminJournal;
 use App\Domain\Network\HostResolver;
+use App\Domain\Selection\EditionBuilder;
 use App\Enums\MappingStatus;
 use App\Mcp\Servers\AdminServer;
 use App\Mcp\Tools;
@@ -190,6 +191,38 @@ describe('les outils', function (): void {
             ->and(AdminChange::where('action', 'article.language')->exists())->toBeTrue();
     });
 
+    it('compte à l’essai les articles qu’apporte seul un flux qu’on désactive', function (): void {
+        $feed = Feed::whereHas('media', fn ($q) => $q->where('slug', 'alpha'))->firstOrFail();
+        $feed->update(['is_active' => true]);
+        Article::create(['media_id' => $feed->media_id, 'feed_id' => $feed->id, 'guid' => 's1', 'url' => 'https://alpha.example/s1', 'title' => 'Série', 'first_seen_at' => now()->subDays(3)]);
+
+        AdminServer::actingAs($this->admin)->tool(Tools\UpdateFeedTool::class, ['feed_id' => $feed->id, 'is_active' => false])
+            ->assertOk()->assertSee('"articles_only_from_this_feed":'.Article::where('feed_id', $feed->id)->where('first_seen_at', '>=', now()->subDays(60))->count());
+        expect($feed->fresh()->is_active)->toBeTrue();
+    });
+
+    it('retire un article des lettres et l’y remet (ADR 045)', function (): void {
+        $feed = Feed::whereHas('media', fn ($q) => $q->where('slug', 'alpha'))->firstOrFail();
+        $article = Article::create(['media_id' => $feed->media_id, 'feed_id' => $feed->id, 'guid' => 'double', 'url' => 'https://alpha.example/double', 'title' => 'Publié deux fois', 'first_seen_at' => now()]);
+        $inLetters = fn (): bool => collect(app(EditionBuilder::class)->articles(now()->subDay()->toImmutable(), now()->addMinute()->toImmutable()))
+            ->contains(fn ($card) => $card->id === $article->id);
+        expect($inLetters())->toBeTrue();
+
+        AdminServer::actingAs($this->admin)->tool(Tools\WithdrawArticleTool::class, ['article' => (string) $article->id, 'action' => 'withdraw', 'apply' => true])
+            ->assertHasErrors();
+        AdminServer::actingAs($this->admin)->tool(Tools\WithdrawArticleTool::class, ['article' => 'https://alpha.example/double', 'action' => 'withdraw', 'reason' => 'Doublon'])->assertOk();
+        expect($inLetters())->toBeTrue();
+
+        AdminServer::actingAs($this->admin)->tool(Tools\WithdrawArticleTool::class, ['article' => (string) $article->id, 'action' => 'withdraw', 'reason' => 'Doublon', 'apply' => true])
+            ->assertOk()->assertSee('"withdrawn":true');
+        expect($inLetters())->toBeFalse()
+            ->and(AdminChange::where('action', 'article.withdraw')->exists())->toBeTrue();
+        AdminServer::actingAs($this->admin)->tool(Tools\MediaArticlesTool::class, ['media' => 'alpha'])->assertOk()->assertSee('"reason":"Doublon"');
+
+        AdminServer::actingAs($this->admin)->tool(Tools\WithdrawArticleTool::class, ['article' => (string) $article->id, 'action' => 'restore', 'apply' => true])->assertOk();
+        expect($inLetters())->toBeTrue();
+    });
+
     it('règle un média sur un seul sujet (ADR 043)', function (): void {
         AdminServer::actingAs($this->admin)->tool(Tools\SetMediaSettingsTool::class, ['media' => 'alpha', 'single_subject' => true, 'apply' => true])->assertOk();
 
@@ -293,7 +326,7 @@ it('répond en HTTP : initialisation, liste des outils, appel', function (): voi
         ->assertOk()->assertSee('LaCrue · administration', false);
 
     $tools = $this->postJson('/mcp/admin', ['jsonrpc' => '2.0', 'id' => 2, 'method' => 'tools/list'], $headers)->assertOk()->json('result.tools');
-    expect(collect($tools)->pluck('name')->all())->toContain('search-media', 'create-media', 'change-dictionary-words', 'media-mappings', 'media-articles')->toHaveCount(19);
+    expect(collect($tools)->pluck('name')->all())->toContain('search-media', 'create-media', 'change-dictionary-words', 'media-mappings', 'media-articles')->toHaveCount(20);
 
     $this->postJson('/mcp/admin', ['jsonrpc' => '2.0', 'id' => 3, 'method' => 'tools/call', 'params' => ['name' => 'get-media', 'arguments' => ['media' => 'alpha']]], $headers)
         ->assertOk()->assertSee('alpha.example');

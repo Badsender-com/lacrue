@@ -56,6 +56,7 @@ final class AdminServer extends Server
         Tools\AddFeedTool::class,
         Tools\UpdateFeedTool::class,
         Tools\SetArticleLanguageTool::class,
+        Tools\WithdrawArticleTool::class,
         Tools\SetMediaStatusTool::class,
         Tools\ChangeDictionaryWordsTool::class,
         Tools\ReviewMappingsTool::class,

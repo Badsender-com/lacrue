@@ -86,6 +86,8 @@ final class EditionBuilder
             ->with(['themes:id,article_id,theme', 'places:id,article_id,region', 'media:id,country,region,subdivisions,follow_status'])
             ->where('first_seen_at', '>=', $from)
             ->where('first_seen_at', '<', $to)
+            // Retiré à la main par l'équipe (doublon, page introuvable, ADR 045).
+            ->whereNull('withdrawn_at')
             ->whereHas('media', fn ($q) => $q->where('follow_status', '!=', FollowStatus::Excluded->value)->orWhereNull('follow_status'))
             // Un flux passé hors lettres (ADR 035) n'y envoie plus rien, même ses articles déjà collectés.
             ->whereNotIn('feed_id', Feed::query()->select('id')->where('outside_letters', true))

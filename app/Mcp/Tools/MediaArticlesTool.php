@@ -49,6 +49,7 @@ final class MediaArticlesTool extends AdminTool
             'investigations' => Article::where('media_id', $media->id)->where('is_investigation', true)->count(),
             'note' => self::THIRD_PARTY,
             'articles' => $articles->map(fn (Article $a): array => [
+                'id' => $a->id,
                 'title' => mb_substr($a->title, 0, 200),
                 'url' => $a->url,
                 'seen' => $a->first_seen_at->format('Y-m-d'),
@@ -62,6 +63,7 @@ final class MediaArticlesTool extends AdminTool
                 'in_excluded_category' => $a->in_excluded_category,
                 'author' => $a->author,
                 'wire' => $a->is_wire,
+                'withdrawn' => $a->withdrawn_at === null ? null : ['at' => $a->withdrawn_at->format('Y-m-d'), 'reason' => $a->withdrawn_reason],
                 'themes' => $a->themes->map(fn (ArticleTheme $t): string => $t->theme.' ('.$t->source->value.')')->values()->all(),
                 'regions' => $a->places->map(fn (ArticlePlace $p): string => (string) $p->getAttribute('region'))->values()->all(),
                 'categories' => $a->categories->where('origin', ArticleCategory::ORIGIN_FEED)->map(fn (ArticleCategory $c): string => (string) $c->getAttribute('value'))->values()->all(),
