@@ -108,7 +108,7 @@ it('exclut un mot d’un thème, reclasse, et le publie avec la date (ADR 031)',
         ->and($try['result']['articles_changed'])->toBe(1)
         ->and($try['result']['examples'][0]['before'])->toContain('culture-et-arts')
         ->and($try['result']['examples'][0]['after'])->not->toContain('culture-et-arts')
-        ->and(ThemeWordExclusion::count())->toBe(0);
+        ->and(ThemeWordExclusion::where('word', 'livreur')->count())->toBe(0);
 
     $this->actingAs($this->admin)->post('/admin/dictionnaire', ['theme' => 'culture-et-arts', 'exclude' => 'livreur', 'mode' => 'apply'])
         ->assertRedirect()->assertSessionHas('status', fn (string $s): bool => str_contains($s, '1 mot(s) exclu(s)'));
@@ -121,7 +121,7 @@ it('exclut un mot d’un thème, reclasse, et le publie avec la date (ADR 031)',
     $this->get('/la-regle/mots')->assertOk()->assertSee('Mots exclus')->assertSee('livreur');
 
     $editor->change('culture-et-arts', unexclude: ['livreur']);
-    expect(ThemeWordExclusion::count())->toBe(0)
+    expect(ThemeWordExclusion::where('word', 'livreur')->count())->toBe(0)
         ->and($this->article->themes()->where('theme', 'culture-et-arts')->exists())->toBeTrue();
 });
 

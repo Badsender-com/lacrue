@@ -42,9 +42,11 @@ return new class extends Migration
             $now = now();
             $file = json_decode((string) file_get_contents(base_path('data/dictionnaire.json')), true);
             $cities = [];
+            $citiesExcluded = [];
             foreach (is_array($file) ? ($file['themes'] ?? []) : [] as $theme) {
                 if (($theme['slug'] ?? null) === self::CITIES) {
                     $cities = array_values(array_unique($theme['mots'] ?? []));
+                    $citiesExcluded = array_values(array_unique($theme['exclus'] ?? []));
                 }
             }
 
@@ -59,6 +61,9 @@ return new class extends Migration
                 }
             }
             DB::table('theme_word_exclusions')->where('theme', self::OLD)->update(['theme' => self::ARTS]);
+            foreach ($citiesExcluded as $word) {
+                DB::table('theme_word_exclusions')->insertOrIgnore(['theme' => self::CITIES, 'word' => $word, 'created_at' => $now, 'updated_at' => $now]);
+            }
 
             // Abonnés : l'ancien thème est remplacé, à sa place, par les deux qui en viennent.
             foreach (DB::table('subscriber_preferences')->get(['id', 'themes']) as $row) {
@@ -111,6 +116,7 @@ return new class extends Migration
     {
         DB::transaction(function (): void {
             DB::table('theme_words')->where('theme', self::CITIES)->delete();
+            DB::table('theme_word_exclusions')->where('theme', self::CITIES)->delete();
             DB::table('theme_words')->where('theme', self::IDEAS)->whereIn('word', self::NEW_IDEAS_WORDS)->delete();
             DB::table('theme_words')->whereIn('theme', [self::ARTS, self::IDEAS])->update(['theme' => self::OLD]);
             DB::table('theme_word_exclusions')->whereIn('theme', [self::ARTS, self::IDEAS])->update(['theme' => self::OLD]);
