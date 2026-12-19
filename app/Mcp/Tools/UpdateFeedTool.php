@@ -17,7 +17,7 @@ use Laravel\Mcp\Server\Attributes\Description;
 use Laravel\Mcp\Server\Attributes\Name;
 
 #[Name('update-feed')]
-#[Description('Change l’adresse d’un flux (il a déménagé), son format par défaut, le genre que déclare un flux de rubrique (genre : « enquete » pour le flux « Enquêtes » du média), le statut payant de ses articles (paywalled : yes, no ou none, pour un média mixte), la rubrique « Ailleurs » d’un média local (outside_media_region : ses articles ne reçoivent pas la région du média), hors lettres (outside_letters : flux qui reprend sur une plateforme les articles du site, montré sur la fiche sans créer d’article), la taille maximale accordée à un flux trop lourd pour la limite commune (max_size_mb, 20 au plus ; 0 : la limite commune), les débuts de chemin d’adresse à ne pas collecter (excluded_paths, par exemple ["/en/"] pour des traductions publiées dans le même flux ; [] pour tout reprendre), ou le désactive / réactive. Le format par défaut vaut pour les articles collectés ensuite ; reformat_existing=true le donne aussi aux articles déjà collectés du flux. Les chemins exclus valent pour les articles collectés ensuite ; l’essai dit combien d’articles déjà collectés y répondent. Un flux ne se supprime pas. Sans apply=true, essai seulement.')]
+#[Description('Change l’adresse d’un flux (il a déménagé), son format par défaut, le genre que déclare un flux de rubrique (genre : « enquete » pour le flux « Enquêtes » du média), le statut payant de ses articles (paywalled : yes, no ou none, pour un média mixte), le thème des articles qu’aucun mot ne range (theme, flux d’une série), la rubrique « Ailleurs » d’un média local (outside_media_region : ses articles ne reçoivent pas la région du média), hors lettres (outside_letters : flux qui reprend sur une plateforme les articles du site, montré sur la fiche sans créer d’article), la taille maximale accordée à un flux trop lourd pour la limite commune (max_size_mb, 20 au plus ; 0 : la limite commune), les débuts de chemin d’adresse à ne pas collecter (excluded_paths, par exemple ["/en/"] pour des traductions publiées dans le même flux ; [] pour tout reprendre), ou le désactive / réactive. Le format par défaut vaut pour les articles collectés ensuite ; reformat_existing=true le donne aussi aux articles déjà collectés du flux. Les chemins exclus valent pour les articles collectés ensuite ; l’essai dit combien d’articles déjà collectés y répondent. Un flux ne se supprime pas. Sans apply=true, essai seulement.')]
 final class UpdateFeedTool extends AdminTool
 {
     public function handle(Request $request, FeedEditor $editor): Response
@@ -32,6 +32,7 @@ final class UpdateFeedTool extends AdminTool
             'excluded_paths.*' => ['string', 'max:'.ExcludedPaths::MAX_LENGTH],
             'genre' => ['nullable', 'in:none,'.implode(',', array_keys(Feed::GENRES))],
             'paywalled' => ['nullable', 'in:yes,no,none'],
+            'theme' => ['nullable', 'string', 'max:60'],
             'outside_media_region' => ['nullable', 'boolean'],
             'outside_letters' => ['nullable', 'boolean'],
             'max_size_mb' => ['nullable', 'integer', 'min:0', 'max:'.Feed::MAX_SIZE_MB_CEILING],
@@ -52,6 +53,9 @@ final class UpdateFeedTool extends AdminTool
         }
         if (isset($data['genre'])) {
             $changes['default_genre'] = $data['genre'];
+        }
+        if (isset($data['theme'])) {
+            $changes['default_theme'] = $data['theme'];
         }
         if (isset($data['paywalled'])) {
             $changes['default_paywalled'] = Paywalled::tryFrom($data['paywalled']);
@@ -90,6 +94,7 @@ final class UpdateFeedTool extends AdminTool
                 'excluded_paths' => $result['feed']->excluded_paths ?? [],
                 'genre' => $result['feed']->default_genre,
                 'paywalled' => $result['feed']->default_paywalled?->value,
+                'theme' => $result['feed']->default_theme,
                 'outside_media_region' => (bool) $result['feed']->outside_media_region,
                 'outside_letters' => (bool) $result['feed']->outside_letters,
                 'max_size_mb' => $result['feed']->max_size_mb,
@@ -109,6 +114,7 @@ final class UpdateFeedTool extends AdminTool
             'reformat_existing' => $schema->boolean()->description('Donne aussi le format aux articles déjà collectés de ce flux.')->default(false),
             'excluded_paths' => $schema->array()->max(ExcludedPaths::MAX_PATHS)->items($schema->string())->description('Débuts de chemin d’adresse à ne pas collecter, chacun commençant par « / » (« /en/ ») ; pas d’expression régulière. Remplace la liste ; [] : tout reprendre.'),
             'genre' => $schema->string()->enum(['none', ...array_keys(Feed::GENRES)])->description('Genre que déclare un flux de rubrique (« enquete » pour le flux « Enquêtes » du média) ; none : aucun. Vaut pour les articles qui arrivent ou réapparaissent ensuite dans ce flux.'),
+            'theme' => $schema->string()->description('Thème des articles de ce flux que ni catégorie ni mot ne rangent, à la place du thème principal du média (flux d’une série au sujet stable, ADR 043) ; identifiant de reference-data, none : aucun. Les articles du flux sont reclassés.'),
             'paywalled' => $schema->string()->enum(['yes', 'no', 'none'])->description('Statut payant des articles de ce flux quand l’élément lui-même ne dit rien (média mixte, ADR 042) : yes pour le flux des articles réservés, no pour un flux de brèves ou de podcasts libres ; none : aucun. Vaut pour les articles qui arrivent ou réapparaissent ensuite dans ce flux.'),
             'outside_media_region' => $schema->boolean()->description('Rubrique « Ailleurs » d’un média local : ses articles ne reçoivent pas la région du média. Vaut pour les articles qui arrivent ou réapparaissent ensuite dans ce flux.'),
             'outside_letters' => $schema->boolean()->description('Hors lettres : flux qui reprend sur une plateforme les articles du site (doublon), montré sur la fiche sans créer d’article. Les articles déjà collectés par ce flux restent.'),

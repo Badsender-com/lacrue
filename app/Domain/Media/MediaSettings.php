@@ -28,7 +28,7 @@ final class MediaSettings
     ) {}
 
     /**
-     * @param  array<int, array{themes: list<string>, paywall: ?string, region: ?string}>  $settings  id du média => réglages
+     * @param  array<int, array{themes: list<string>, paywall: ?string, region: ?string, single_subject?: ?bool}>  $settings  id du média => réglages ; single_subject absent ou null : inchangé
      * @return array{changed: int, reclassified: int}
      */
     public function apply(array $settings): array
@@ -59,7 +59,7 @@ final class MediaSettings
         return ['changed' => count($changed), 'reclassified' => $reclassified];
     }
 
-    /** @param  array{themes: list<string>, paywall: ?string, region: ?string}  $wanted */
+    /** @param  array{themes: list<string>, paywall: ?string, region: ?string, single_subject?: ?bool}  $wanted */
     private function applyOne(Media $media, array $wanted): bool
     {
         $themes = array_values(array_unique(array_filter($wanted['themes'], fn (string $t): bool => $t !== '')));
@@ -76,10 +76,14 @@ final class MediaSettings
         $region = $wanted['region'] === '' ? null : $wanted['region'];
 
         $current = $media->themes->pluck('theme')->all();
-        $before = ['themes' => $current, 'paywall_status' => $media->paywall_status?->value, 'region' => $media->region];
+        $before = ['themes' => $current, 'paywall_status' => $media->paywall_status?->value, 'region' => $media->region, 'single_subject' => (bool) $media->single_subject];
         $themesChanged = $current !== $themes;
         $media->paywall_status = $paywall;
         $media->region = $region;
+        if (isset($wanted['single_subject'])) {
+            // Média sur un seul sujet : son thème principal est toujours gardé (ADR 043).
+            $media->single_subject = $wanted['single_subject'];
+        }
         $otherChanged = $media->isDirty();
 
         if (! $themesChanged && ! $otherChanged) {
@@ -93,7 +97,7 @@ final class MediaSettings
                 $media->themes()->create(['theme' => $theme, 'rank' => $rank + 1]);
             }
         }
-        $this->journal->record('media.settings', 'media', $media->id, $media->name, $before, ['themes' => $themes, 'paywall_status' => $paywall?->value, 'region' => $region]);
+        $this->journal->record('media.settings', 'media', $media->id, $media->name, $before, ['themes' => $themes, 'paywall_status' => $paywall?->value, 'region' => $region, 'single_subject' => (bool) $media->single_subject]);
 
         return true;
     }

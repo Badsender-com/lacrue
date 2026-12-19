@@ -127,6 +127,11 @@
                                             @foreach ($genres as $value => $label)<option value="{{ $value }}" @selected(($feed->default_genre ?? '') === $value)>{{ $label }}</option>@endforeach
                                         </select>
                                     </label>
+                                    <label for="feed-theme-{{ $feed->id }}">Thème des articles qu’aucun mot ne range (flux d’une série au sujet stable)
+                                        <select id="feed-theme-{{ $feed->id }}" name="default_theme">
+                                            @foreach ($feedThemes as $value => $label)<option value="{{ $value }}" @selected(($feed->default_theme ?? '') === $value)>{{ $label }}</option>@endforeach
+                                        </select>
+                                    </label>
                                     <label for="feed-paywalled-{{ $feed->id }}">Statut payant de ses articles quand le flux ne le dit pas (média mixte)
                                         <select id="feed-paywalled-{{ $feed->id }}" name="default_paywalled">
                                             <option value="" @selected($feed->default_paywalled === null)>Rien de déclaré</option>

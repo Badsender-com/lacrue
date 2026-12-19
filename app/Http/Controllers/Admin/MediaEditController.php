@@ -57,7 +57,7 @@ final class MediaEditController extends Controller
         $result = DB::transaction(function () use ($editor, $media, $fields, $themes, $request): array {
             $editor->update($media, $fields);
 
-            return $editor->settings($media, $themes, $this->text($request, 'paywall_status'), $this->text($request, 'region'));
+            return $editor->settings($media, $themes, $this->text($request, 'paywall_status'), $this->text($request, 'region'), $request->boolean('single_subject'));
         });
 
         $message = "{$media->name} : fiche enregistrée.";

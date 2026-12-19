@@ -13,7 +13,7 @@ use Laravel\Mcp\Server\Attributes\Description;
 use Laravel\Mcp\Server\Attributes\Name;
 
 #[Name('set-media-settings')]
-#[Description('Règle les thèmes par défaut (deux au plus, le principal d’abord), le statut payant et la région d’un média, puis reclasse ses articles. Un champ absent ne change pas ; region vide : média national. Sans apply=true, essai seulement.')]
+#[Description('Règle les thèmes par défaut (deux au plus, le principal d’abord ; seul le principal range un article qu’aucun mot ne range), le statut payant, la région d’un média et s’il ne traite qu’un sujet (single_subject : son thème principal est toujours gardé), puis reclasse ses articles. Un champ absent ne change pas ; region vide : média national. Sans apply=true, essai seulement.')]
 final class SetMediaSettingsTool extends AdminTool
 {
     public function handle(Request $request, MediaEditor $editor): Response
@@ -24,6 +24,7 @@ final class SetMediaSettingsTool extends AdminTool
             'themes.*' => ['string'],
             'paywall_status' => ['nullable', 'in:free,mixed,paid,none'],
             'region' => ['nullable', 'string', 'max:60'],
+            'single_subject' => ['nullable', 'boolean'],
         ]);
         $media = $this->findMedia($request);
         if ($media === null) {
@@ -36,7 +37,7 @@ final class SetMediaSettingsTool extends AdminTool
             return Response::error('Région inconnue. Voir reference-data.');
         }
 
-        return $this->write($request, fn (): array => $editor->settings($media, $data['themes'] ?? null, $paywall, $region), fn (array $r): array => $r);
+        return $this->write($request, fn (): array => $editor->settings($media, $data['themes'] ?? null, $paywall, $region, isset($data['single_subject']) ? (bool) $data['single_subject'] : null), fn (array $r): array => $r);
     }
 
     /** @return array<string, Type> */
@@ -47,6 +48,7 @@ final class SetMediaSettingsTool extends AdminTool
             'themes' => $schema->array()->items($schema->string())->max(2)->description('Identifiants de thèmes (reference-data).'),
             'paywall_status' => $schema->string()->enum(['free', 'mixed', 'paid', 'none'])->description('none : non renseigné.'),
             'region' => $schema->string()->description('Identifiant de région ; chaîne vide pour un média national.'),
+            'single_subject' => $schema->boolean()->description('Média sur un seul sujet (santé, féminismes…) : son thème principal est toujours gardé, avec au plus un thème trouvé par les mots (ADR 043).'),
             'apply' => $schema->boolean()->default(false),
         ];
     }

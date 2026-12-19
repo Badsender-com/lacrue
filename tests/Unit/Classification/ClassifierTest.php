@@ -40,10 +40,52 @@ function sources(Classification $c): array
     return array_map(fn ($t): string => $t->theme.' / '.$t->source->value, $c->themes);
 }
 
-it('donne toujours le thème par défaut du média', function (): void {
+it('donne le thème principal du média, seul, quand rien ne range l’article (ADR 043)', function (): void {
     $result = $this->classifier->classify(input(['mediaThemes' => ['luttes-et-mouvements', 'social-et-travail']]));
 
-    expect(sources($result))->toBe(['luttes-et-mouvements / media_default', 'social-et-travail / media_default']);
+    expect(sources($result))->toBe(['luttes-et-mouvements / media_default']);
+});
+
+it('donne le thème du flux avant celui du média (ADR 043)', function (): void {
+    $result = $this->classifier->classify(input(['mediaThemes' => ['luttes-et-mouvements'], 'feedTheme' => 'culture-et-idees']));
+
+    expect(sources($result))->toBe(['culture-et-idees / media_default']);
+});
+
+it('garde toujours le thème principal d’un média sur un seul sujet (ADR 043)', function (): void {
+    $overrides = ['mediaThemes' => ['sante'], 'title' => 'Grève des enseignants dans les lycées', 'excerpt' => 'Les syndicats appellent à la grève.'];
+    $plain = $this->classifier->classify(input($overrides));
+    $single = $this->classifier->classify(input($overrides + ['singleSubject' => true]));
+
+    expect(array_column($plain->themes, 'theme'))->not->toContain('sante')
+        ->and(array_values(array_unique(array_column($single->themes, 'theme'))))->toHaveCount(2)
+        ->and($single->themes[0]->theme)->toBe('sante');
+});
+
+it('fait passer un thème du titre avant un thème de l’extrait seul (ADR 043)', function (): void {
+    $result = $this->classifier->classify(input([
+        'title' => 'Le festival de cinéma ouvre ses portes',
+        'excerpt' => 'Les salariés en grève, les syndicats et la CGT réclament des salaires, une grève dure.',
+    ]));
+
+    expect($result->themes[0]->theme)->toBe('culture-et-idees');
+});
+
+it('ne range pas en International un média qui parle de son pays (ADR 043)', function (): void {
+    $overrides = ['title' => 'Le Maroc vote son budget', 'excerpt' => ''];
+    $elsewhere = $this->classifier->classify(input($overrides));
+    $home = $this->classifier->classify(input($overrides + ['mediaCountry' => 'MA']));
+    $abroad = $this->classifier->classify(input(['title' => 'Le Maroc et la Syrie', 'mediaCountry' => 'MA']));
+
+    expect(array_column($elsewhere->themes, 'theme'))->toContain('international')
+        ->and(array_column($home->themes, 'theme'))->not->toContain('international')
+        ->and(array_column($abroad->themes, 'theme'))->toContain('international');
+});
+
+it('ne lit pas le nom du média comme un mot (ADR 043)', function (): void {
+    $result = $this->classifier->classify(input(['title' => 'Mediacités révèle les comptes du club', 'mediaName' => 'Mediacités', 'mediaThemes' => ['economie']]));
+
+    expect(array_column($result->themes, 'theme'))->not->toContain('medias-et-numerique');
 });
 
 it('prend le thème d’une catégorie validée, et seulement validée', function (): void {

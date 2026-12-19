@@ -30,6 +30,7 @@ final class AddFeedTool extends AdminTool
             'excluded_paths.*' => ['string', 'max:'.ExcludedPaths::MAX_LENGTH],
             'genre' => ['nullable', 'in:'.implode(',', array_keys(Feed::GENRES))],
             'paywalled' => ['nullable', 'in:yes,no'],
+            'theme' => ['nullable', 'string', 'max:60'],
             'outside_media_region' => ['nullable', 'boolean'],
             'outside_letters' => ['nullable', 'boolean'],
             'max_size_mb' => ['nullable', 'integer', 'min:1', 'max:'.Feed::MAX_SIZE_MB_CEILING],
@@ -41,8 +42,8 @@ final class AddFeedTool extends AdminTool
 
         return $this->write(
             $request,
-            fn (): Feed => $editor->add($media, $data['url'], ContentFormat::tryFrom((string) ($data['format'] ?? '')), excludedPaths: array_values($data['excluded_paths'] ?? []), genre: $data['genre'] ?? null, outsideMediaRegion: (bool) ($data['outside_media_region'] ?? false), outsideLetters: (bool) ($data['outside_letters'] ?? false), maxSizeMb: isset($data['max_size_mb']) ? (int) $data['max_size_mb'] : null, paywalled: Paywalled::tryFrom((string) ($data['paywalled'] ?? ''))),
-            fn (Feed $f): array => ['feed_id' => $f->id, 'media_status_after' => $media->follow_status?->value, 'excluded_paths' => $f->excluded_paths ?? [], 'genre' => $f->default_genre, 'paywalled' => $f->default_paywalled?->value, 'outside_media_region' => (bool) $f->outside_media_region, 'outside_letters' => (bool) $f->outside_letters, 'platform_links' => (bool) $f->platform_links, 'max_size_mb' => $f->max_size_mb],
+            fn (): Feed => $editor->add($media, $data['url'], ContentFormat::tryFrom((string) ($data['format'] ?? '')), excludedPaths: array_values($data['excluded_paths'] ?? []), genre: $data['genre'] ?? null, outsideMediaRegion: (bool) ($data['outside_media_region'] ?? false), outsideLetters: (bool) ($data['outside_letters'] ?? false), maxSizeMb: isset($data['max_size_mb']) ? (int) $data['max_size_mb'] : null, paywalled: Paywalled::tryFrom((string) ($data['paywalled'] ?? '')), theme: $data['theme'] ?? null),
+            fn (Feed $f): array => ['feed_id' => $f->id, 'media_status_after' => $media->follow_status?->value, 'excluded_paths' => $f->excluded_paths ?? [], 'genre' => $f->default_genre, 'paywalled' => $f->default_paywalled?->value, 'theme' => $f->default_theme, 'outside_media_region' => (bool) $f->outside_media_region, 'outside_letters' => (bool) $f->outside_letters, 'platform_links' => (bool) $f->platform_links, 'max_size_mb' => $f->max_size_mb],
         );
     }
 
@@ -55,6 +56,7 @@ final class AddFeedTool extends AdminTool
             'format' => $schema->string()->enum(['article', 'podcast', 'video', 'magazine'])->description('Format par défaut des articles du flux ; vide : d’après les fichiers joints.'),
             'excluded_paths' => $schema->array()->max(ExcludedPaths::MAX_PATHS)->items($schema->string())->description('Débuts de chemin d’adresse à ne pas collecter, chacun commençant par « / » (« /en/ ») ; pas d’expression régulière.'),
             'genre' => $schema->string()->enum(array_keys(Feed::GENRES))->description('Genre que déclare un flux de rubrique (« enquete » pour le flux « Enquêtes » du média) : ses articles, nouveaux ou déjà connus par le flux principal, sont reconnus comme enquêtes.'),
+            'theme' => $schema->string()->description('Thème des articles de ce flux que ni catégorie ni mot ne rangent, à la place du thème principal du média (flux d’une série au sujet stable, ADR 043) ; identifiant de reference-data.'),
             'paywalled' => $schema->string()->enum(['yes', 'no'])->description('Statut payant des articles de ce flux quand l’élément lui-même ne dit rien (média mixte, ADR 042) : yes pour le flux des articles réservés, no pour un flux de brèves ou de podcasts libres.'),
             'outside_media_region' => $schema->boolean()->description('Rubrique « Ailleurs » d’un média local : ses articles, nouveaux ou déjà connus par le flux principal, ne reçoivent pas la région du média (seulement les régions qu’ils citent).')->default(false),
             'outside_letters' => $schema->boolean()->description('Hors lettres : flux qui reprend sur une plateforme les articles du site (doublon). Montré sur la fiche, il ne crée aucun article.')->default(false),

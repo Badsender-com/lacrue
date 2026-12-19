@@ -37,5 +37,13 @@ final readonly class ArticleInput
         public ?string $author = null,
         /** Statut payant déclaré par l'élément du flux ou par son flux (ADR 042). */
         public ?Paywalled $declaredPaywalled = null,
+        /** Nom du média : retiré du texte avant la recherche des thèmes (« Mediacités » n'est pas un mot sur les médias, ADR 043). */
+        public ?string $mediaName = null,
+        /** Code du pays du média (« QC ») : ses noms ne rangent pas l'article en International (ADR 043). */
+        public ?string $mediaCountry = null,
+        /** Thème déclaré par le flux de l'article, à la place du thème principal du média quand rien d'autre ne range l'article (ADR 043). */
+        public ?string $feedTheme = null,
+        /** Média sur un seul sujet : son thème principal est toujours gardé (ADR 043). */
+        public bool $singleSubject = false,
     ) {}
 }

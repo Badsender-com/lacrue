@@ -65,6 +65,12 @@ final class PlaceMatcher
         return $this->find($this->regionNames, $text);
     }
 
+    /** @return list<string> noms normalisés du pays (nom, alias, « noms_du_pays »), ADR 043 */
+    public function namesOfCountry(string $code): array
+    {
+        return $this->directory->namesOfCountry($code);
+    }
+
     /** @return list<string> codes pays, sans doublon */
     public function countries(string $text): array
     {

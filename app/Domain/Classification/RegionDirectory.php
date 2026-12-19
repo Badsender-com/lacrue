@@ -24,6 +24,9 @@ final class RegionDirectory
     /** @var array<string, string> code => libellé */
     private array $countryLabels = [];
 
+    /** @var array<string, list<string>> code pays => noms normalisés (nom, alias et « noms_du_pays ») */
+    private array $namesByCountry = [];
+
     /** @var array<string, string> nom normalisé => code pays */
     private array $countriesByName = [];
 
@@ -45,7 +48,7 @@ final class RegionDirectory
     /**
      * @param  list<array{slug: string, label: string, departements?: list<array{code: string, nom: string, prefecture: string}>, villes?: list<string>, alias?: list<string>}>  $regions
      * @param  list<string>  $caseSensitive  noms qui sont aussi des mots courants (« Tours »)
-     * @param  list<array{code: string, label: string, alias?: list<string>}>  $countries
+     * @param  list<array{code: string, label: string, alias?: list<string>, noms_du_pays?: list<string>}>  $countries
      * @param  list<string>  $ignored  noms trop ambigus pour être reconnus seuls (« Vienne »)
      * @param  list<string>  $standalone  noms qui ne valent pas quand ils sont liés à un autre mot par un trait d'union (« Nord-Kivu »)
      * @param  list<string>  $personNames  noms de lieu qui sont aussi des prénoms ou des noms de famille (« Aude », « Digne »)
@@ -94,8 +97,12 @@ final class RegionDirectory
 
         foreach ($countries as $country) {
             $this->countryLabels[$country['code']] = $country['label'];
+            foreach ([...($country['noms_du_pays'] ?? [])] as $name) {
+                $this->namesByCountry[$country['code']][] = $this->normalizer->normalize($name);
+            }
             foreach ([$country['label'], ...($country['alias'] ?? [])] as $name) {
                 $normalized = $this->normalizer->normalize($name);
+                $this->namesByCountry[$country['code']][] = $normalized;
                 if ($normalized !== '' && ! isset($skip[$normalized])) {
                     $this->countriesByName[$normalized] ??= $country['code'];
                     $this->spellings[$normalized] ??= $name;
@@ -111,7 +118,7 @@ final class RegionDirectory
             throw new InvalidArgumentException("Fichier de lieux introuvable : {$path}");
         }
 
-        /** @var array{regions: list<array{slug: string, label: string, departements?: list<array{code: string, nom: string, prefecture: string}>, villes?: list<string>, alias?: list<string>}>, sensibles_a_la_casse?: list<string>, pays?: list<array{code: string, label: string, alias?: list<string>}>, ignores?: list<string>, hors_noms_composes?: list<string>, aussi_des_personnes?: list<string>} $data */
+        /** @var array{regions: list<array{slug: string, label: string, departements?: list<array{code: string, nom: string, prefecture: string}>, villes?: list<string>, alias?: list<string>}>, sensibles_a_la_casse?: list<string>, pays?: list<array{code: string, label: string, alias?: list<string>, noms_du_pays?: list<string>}>, ignores?: list<string>, hors_noms_composes?: list<string>, aussi_des_personnes?: list<string>} $data */
         $data = json_decode($json, true, flags: JSON_THROW_ON_ERROR);
 
         return new self($data['regions'], $data['sensibles_a_la_casse'] ?? [], $data['pays'] ?? [], $data['ignores'] ?? [], $data['hors_noms_composes'] ?? [], personNames: $data['aussi_des_personnes'] ?? []);
@@ -156,6 +163,17 @@ final class RegionDirectory
     public function subdivisionFor(string $place): ?string
     {
         return $this->subdivisionsByName[$this->normalizer->normalize($place)] ?? null;
+    }
+
+    /**
+     * Noms normalisés d'un pays : son nom, ses alias, et les « noms_du_pays » (« Canada » pour le Québec).
+     * Un média de ce pays qui les écrit parle de chez lui, pas de l'international (ADR 043).
+     *
+     * @return list<string>
+     */
+    public function namesOfCountry(string $code): array
+    {
+        return array_values(array_filter(array_unique($this->namesByCountry[strtoupper($code)] ?? []), static fn (string $n): bool => $n !== ''));
     }
 
     /** @return array<string, string> nom de lieu normalisé => code pays */

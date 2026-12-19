@@ -52,6 +52,7 @@ final class FeedController extends Controller
             'excluded_paths' => ['nullable', 'string', 'max:'.self::EXCLUDED_PATHS_MAX],
             'default_genre' => ['nullable', Rule::in(array_keys(Feed::GENRES))],
             'default_paywalled' => ['nullable', Rule::in(['yes', 'no'])],
+            'default_theme' => ['nullable', 'string', 'max:60'],
             'max_size_mb' => ['nullable', 'integer', 'min:0', 'max:'.Feed::MAX_SIZE_MB_CEILING],
         ]);
 
@@ -62,6 +63,7 @@ final class FeedController extends Controller
             'excluded_paths' => $data['excluded_paths'] ?? null,
             'default_genre' => $data['default_genre'] ?? null,
             'default_paywalled' => Paywalled::tryFrom((string) ($data['default_paywalled'] ?? '')),
+            'default_theme' => $data['default_theme'] ?? null,
             'outside_media_region' => $request->boolean('outside_media_region'),
             'outside_letters' => $request->boolean('outside_letters'),
             'max_size_mb' => isset($data['max_size_mb']) ? (int) $data['max_size_mb'] : null,

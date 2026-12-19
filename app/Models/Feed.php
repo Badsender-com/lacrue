@@ -32,6 +32,7 @@ use Illuminate\Support\Carbon;
  * @property Carbon|null $observed_at
  * @property list<string>|null $excluded_paths débuts de chemin non collectés (ADR 028)
  * @property string|null $default_genre genre déclaré par un flux de rubrique (« enquete », ADR 029)
+ * @property string|null $default_theme thème des articles de ce flux quand rien d'autre ne les range (flux d'une série, ADR 043)
  * @property Paywalled|null $default_paywalled statut payant de ses articles quand l'élément ne dit rien (ADR 042)
  * @property bool $outside_letters hors lettres : reprend les articles du site (doublon sur une plateforme), montré sur la fiche sans créer d'article (ADR 035)
  * @property bool $platform_links ses éléments renvoient vers une plateforme (YouTube, Ausha…) plutôt que vers le site du média, tenu par la collecte (ADR 035)

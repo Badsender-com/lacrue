@@ -22,7 +22,11 @@ use App\Enums\ThemeSource;
  *    la fois une catégorie et les mots, puis ceux des mots (le plus de racines reconnues
  *    d'abord, celles du titre et celles de l'extrait comptées chacune), puis ceux des
  *    catégories ; à égalité, l'ordre alphabétique des identifiants.
- * 4. Si ni catégorie ni mot ne donne de thème : thème par défaut du média.
+ *    Un thème trouvé dans le titre (ou l'adresse) passe avant un thème trouvé dans l'extrait seulement
+ *    (ADR 043). Le nom du média est retiré du texte, et les noms de son pays ne rangent pas en
+ *    International (un média québécois qui parle du Québec parle de chez lui).
+ * 4. Si ni catégorie ni mot ne donne de thème : le thème du flux s'il en déclare un, sinon le thème
+ *    principal du média, un seul (ADR 043). Un média sur un seul sujet garde toujours son thème principal.
  * Lieux, à part (rubriques locales) : la région d'un média local, et les régions citées.
  * Puis : genre enquête, format, contenu payant.
  * Enfin, ce qui tient un article hors des lettres (ADR 027) : un marqueur de contenu sponsorisé
@@ -97,24 +101,32 @@ final class Classifier
         // rubriques passent par les correspondances. Elles servent en revanche au genre et au format.
         $roots = [];
         foreach ([$input->title, $this->urlSections->slug($input->url)] as $text) {
-            foreach ($this->matcher->themes($text) as $theme => $found) {
+            foreach ($this->themesIn($text, $input) as $theme => $found) {
                 $roots[$theme] = array_values(array_unique([...($roots[$theme] ?? []), ...$found]));
             }
         }
+        $inTitle = array_fill_keys(array_keys($roots), true);
 
-        // L'extrait compte autant que le titre : une racine vue dans les deux compte deux fois.
+        // Une racine vue dans le titre et dans l'extrait compte deux fois ; mais un thème du titre
+        // passe avant un thème de l'extrait seul (ADR 043).
         $score = array_map('count', $roots);
-        foreach ($this->matcher->themes($input->excerpt) as $theme => $found) {
+        foreach ($this->themesIn($input->excerpt, $input) as $theme => $found) {
             $score[$theme] = ($score[$theme] ?? 0) + count($found);
             $roots[$theme] = array_values(array_unique([...($roots[$theme] ?? []), ...$found]));
         }
 
-        $themes = $this->rank($byCategory, $roots, $score);
+        $themes = $this->rank($byCategory, $roots, $score, $inTitle);
+        $primary = $input->mediaThemes[0] ?? null;
         if ($themes === []) {
-            $themes = array_map(
-                static fn (string $theme): ThemeAssignment => new ThemeAssignment($theme, ThemeSource::MediaDefault, self::WEIGHT_MEDIA_DEFAULT),
-                $input->mediaThemes,
-            );
+            // Un seul thème par défaut : le second thème d'un média rangeait à tort tout ce qui ne
+            // contenait aucun mot connu (ADR 043). Le flux d'une série peut déclarer le sien.
+            $default = $input->feedTheme ?? $primary;
+            $themes = $default === null ? [] : [new ThemeAssignment($default, ThemeSource::MediaDefault, self::WEIGHT_MEDIA_DEFAULT)];
+        } elseif ($input->singleSubject && $primary !== null && ! in_array($primary, array_column($themes, 'theme'), true)) {
+            // Média sur un seul sujet : son thème principal d'abord, puis le premier thème trouvé.
+            $first = $themes[0]->theme;
+            $others = array_values(array_filter($themes, static fn (ThemeAssignment $a): bool => $a->theme === $first));
+            $themes = [new ThemeAssignment($primary, ThemeSource::MediaDefault, self::WEIGHT_MEDIA_DEFAULT), ...$others];
         }
 
         $regions = [];
@@ -162,9 +174,10 @@ final class Classifier
      * @param  list<ThemeAssignment>  $byCategory
      * @param  array<string, list<string>>  $roots  thème => racines reconnues dans le titre, l'adresse et l'extrait
      * @param  array<string, int>  $score  thème => nombre de racines, celles du titre et celles de l'extrait comptées chacune
+     * @param  array<string, true>  $inTitle  thèmes trouvés dans le titre ou l'adresse : ils passent d'abord
      * @return list<ThemeAssignment>
      */
-    private function rank(array $byCategory, array $roots, array $score): array
+    private function rank(array $byCategory, array $roots, array $score, array $inTitle = []): array
     {
         $categories = [];
         $categoryCount = [];
@@ -176,7 +189,7 @@ final class Classifier
         $both = array_keys(array_intersect_key($categories, $roots));
         $wordsOnly = array_keys(array_diff_key($roots, $categories));
         $categoriesOnly = array_keys(array_diff_key($categories, $roots));
-        $byScore = static fn (string $a, string $b): int => [$score[$b] ?? 0, $a] <=> [$score[$a] ?? 0, $b];
+        $byScore = static fn (string $a, string $b): int => [isset($inTitle[$b]), $score[$b] ?? 0, $a] <=> [isset($inTitle[$a]), $score[$a] ?? 0, $b];
         usort($both, $byScore);
         usort($wordsOnly, $byScore);
         usort($categoriesOnly, static fn (string $a, string $b): int => [$categoryCount[$b], $a] <=> [$categoryCount[$a], $b]);
@@ -194,6 +207,43 @@ final class Classifier
             }
             if (isset($roots[$theme])) {
                 $kept[] = new ThemeAssignment($theme, ThemeSource::Keywords, self::WEIGHT_KEYWORDS, implode(', ', $roots[$theme]));
+            }
+        }
+
+        return $kept;
+    }
+
+    /**
+     * Thèmes reconnus dans un texte, sans le nom du média (« Mediacités », « Mediatico ») et sans les
+     * racines qui ne sont qu'un nom de son pays (« quebec », « canada » pour un média québécois, ADR 043).
+     *
+     * @return array<string, list<string>>
+     */
+    private function themesIn(string $text, ArticleInput $input): array
+    {
+        $name = $input->mediaName === null ? '' : $this->normalizer->normalize($input->mediaName);
+        if ($name !== '') {
+            $text = trim(str_replace(' '.$name.' ', ' ', ' '.$this->normalizer->normalize($text).' '));
+        }
+        $found = $this->matcher->themes($text);
+        if ($input->mediaCountry === null || $found === []) {
+            return $found;
+        }
+
+        $home = $this->places->namesOfCountry($input->mediaCountry);
+        $kept = [];
+        foreach ($found as $theme => $roots) {
+            $roots = array_values(array_filter($roots, static function (string $root) use ($home): bool {
+                foreach ($home as $placeName) {
+                    if ($placeName === $root || str_starts_with($placeName.' ', $root.' ') || (strlen($root) > 3 && str_starts_with($placeName, $root))) {
+                        return false;
+                    }
+                }
+
+                return true;
+            }));
+            if ($roots !== []) {
+                $kept[$theme] = $roots;
             }
         }
 

@@ -104,7 +104,7 @@
 
         <fieldset>
             <legend>Thèmes par défaut</legend>
-            <p class="muted" style="margin: 0">Un article sans mot du dictionnaire reçoit ces thèmes. Changer les thèmes, le statut payant ou la région reclasse les articles du média.</p>
+            <p class="muted" style="margin: 0">Un article sans mot du dictionnaire reçoit le thème principal (ou celui de son flux). Le second présente aussi le média dans les choix des lecteurs. Changer les thèmes, le statut payant ou la région reclasse les articles du média.</p>
             @foreach (['Thème principal', 'Second thème'] as $index => $label)
                 <div class="field">
                     <label for="themes-{{ $index }}">{{ $label }}</label>
@@ -115,6 +115,7 @@
                 </div>
             @endforeach
             @if ($fieldError('themes'))<p class="error-text" id="themes-error">{{ $fieldError('themes') }}</p>@endif
+            <label class="check" for="single_subject"><input type="checkbox" id="single_subject" name="single_subject" value="1" @checked($value('single_subject', $media->single_subject))> Média sur un seul sujet : son thème principal est toujours gardé</label>
         </fieldset>
 
         <fieldset>

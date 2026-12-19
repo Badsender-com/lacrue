@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Domain\Feeds;
 
 use App\Domain\Admin\AdminJournal;
+use App\Domain\Classification\ArticleClassifier;
+use App\Domain\Classification\Dictionary;
 use App\Domain\Media\FollowUp;
 use App\Domain\Network\BlockedUrl;
 use App\Domain\Network\OutboundUrlGuard;
@@ -39,11 +41,12 @@ final class FeedEditor
      * @param  bool  $outsideLetters  hors lettres : reprend les articles du site sur une plateforme, montré sur la fiche sans créer d'article (ADR 035)
      * @param  ?int  $maxSizeMb  taille maximale accordée à ce flux, en Mo (ADR 034) ; null : la limite commune
      */
-    public function add(Media $media, string $url, ?ContentFormat $format = null, bool $active = true, string|array|null $excludedPaths = null, ?string $genre = null, bool $outsideMediaRegion = false, bool $outsideLetters = false, ?int $maxSizeMb = null, ?Paywalled $paywalled = null): Feed
+    public function add(Media $media, string $url, ?ContentFormat $format = null, bool $active = true, string|array|null $excludedPaths = null, ?string $genre = null, bool $outsideMediaRegion = false, bool $outsideLetters = false, ?int $maxSizeMb = null, ?Paywalled $paywalled = null, ?string $theme = null): Feed
     {
         $url = $this->checkUrl($url);
         $maxSizeMb = self::maxSizeMb($maxSizeMb);
         $genre = self::genre($genre);
+        $theme = self::theme($theme);
         $excluded = self::excludedPaths($excludedPaths);
         if ($media->feeds()->where('url', $url)->exists()) {
             throw ValidationException::withMessages(['url' => 'Ce média a déjà ce flux.']);
@@ -56,6 +59,7 @@ final class FeedEditor
             'excluded_paths' => $excluded->toStored(),
             'default_genre' => $genre,
             'default_paywalled' => $paywalled,
+            'default_theme' => $theme,
             'outside_media_region' => $outsideMediaRegion,
             'outside_letters' => $outsideLetters,
             'max_size_mb' => $maxSizeMb,
@@ -67,7 +71,7 @@ final class FeedEditor
         return $feed;
     }
 
-    /** @param  array{url?: string, default_format?: ?ContentFormat, is_active?: bool, excluded_paths?: string|list<string>|null, default_genre?: ?string, default_paywalled?: ?Paywalled, outside_media_region?: bool, outside_letters?: bool, max_size_mb?: ?int}  $changes */
+    /** @param  array{url?: string, default_format?: ?ContentFormat, is_active?: bool, excluded_paths?: string|list<string>|null, default_genre?: ?string, default_paywalled?: ?Paywalled, default_theme?: ?string, outside_media_region?: bool, outside_letters?: bool, max_size_mb?: ?int}  $changes */
     public function update(Feed $feed, array $changes): Feed
     {
         $before = self::snapshot($feed);
@@ -94,6 +98,11 @@ final class FeedEditor
             // Vaut pour les articles qui arrivent ou réapparaissent ensuite dans ce flux (ADR 042).
             $feed->default_paywalled = $changes['default_paywalled'];
         }
+        $themeChanged = false;
+        if (array_key_exists('default_theme', $changes)) {
+            $feed->default_theme = self::theme($changes['default_theme']);
+            $themeChanged = $feed->isDirty('default_theme');
+        }
         if (array_key_exists('outside_letters', $changes)) {
             // Le format reste tel quel : un flux du site passé hors lettres n'en devient pas un podcast
             // (Topo) ; la fiche montre déjà comme podcast un flux hors lettres sans format.
@@ -109,6 +118,12 @@ final class FeedEditor
             $feed->excluded_paths = self::excludedPaths($changes['excluded_paths'])->toStored();
         }
         $feed->save();
+        if ($themeChanged) {
+            // Le thème d'un flux ne range que ce que rien d'autre ne range : on reclasse ses articles.
+            $classifier = app(ArticleClassifier::class);
+            $classifier->forget();
+            $feed->articles()->chunkById(500, fn ($articles) => $classifier->classify($articles));
+        }
 
         $media = $feed->media()->firstOrFail();
         $this->journal->record('feed.update', 'feed', $feed->id, "{$media->name} · {$feed->url}", $before, self::snapshot($feed));
@@ -169,10 +184,24 @@ final class FeedEditor
     /** @return array<string, mixed> */
     public static function snapshot(Feed $feed): array
     {
-        return ['url' => $feed->url, 'default_format' => $feed->default_format?->value, 'is_active' => (bool) $feed->is_active, 'excluded_paths' => $feed->excluded_paths ?? [], 'default_genre' => $feed->default_genre, 'default_paywalled' => $feed->default_paywalled?->value, 'outside_media_region' => (bool) $feed->outside_media_region, 'outside_letters' => (bool) $feed->outside_letters, 'max_size_mb' => $feed->max_size_mb];
+        return ['url' => $feed->url, 'default_format' => $feed->default_format?->value, 'is_active' => (bool) $feed->is_active, 'excluded_paths' => $feed->excluded_paths ?? [], 'default_genre' => $feed->default_genre, 'default_paywalled' => $feed->default_paywalled?->value, 'default_theme' => $feed->default_theme, 'outside_media_region' => (bool) $feed->outside_media_region, 'outside_letters' => (bool) $feed->outside_letters, 'max_size_mb' => $feed->max_size_mb];
     }
 
     /** Genre d'un flux de rubrique : une clé de Feed::GENRES, ou null (« aucun », chaîne vide). */
+    /** Thème déclaré par un flux (ADR 043) : un thème du dictionnaire, ou rien (« none », vide). */
+    public static function theme(?string $theme): ?string
+    {
+        $theme = trim((string) $theme);
+        if ($theme === '' || $theme === 'none') {
+            return null;
+        }
+        if (! app(Dictionary::class)->hasTheme($theme)) {
+            throw ValidationException::withMessages(['default_theme' => "Thème inconnu : « {$theme} »."]);
+        }
+
+        return $theme;
+    }
+
     public static function genre(?string $genre): ?string
     {
         $genre = trim((string) $genre);

@@ -147,7 +147,7 @@ final class MediaEditor
      * @param  list<string>|null  $themes
      * @return array{changed: int, reclassified: int}
      */
-    public function settings(Media $media, ?array $themes = null, PaywallStatus|string|null $paywall = '', ?string $region = ''): array
+    public function settings(Media $media, ?array $themes = null, PaywallStatus|string|null $paywall = '', ?string $region = '', ?bool $singleSubject = null): array
     {
         // Mêmes règles que create(), pour l'administration comme pour le serveur MCP.
         Validator::make([
@@ -167,6 +167,7 @@ final class MediaEditor
             'themes' => $themes ?? $media->themes->pluck('theme')->all(),
             'paywall' => $paywall === '' ? $media->paywall_status?->value : ($paywall instanceof PaywallStatus ? $paywall->value : $paywall),
             'region' => $region === '' ? $media->region : $region,
+            'single_subject' => $singleSubject,
         ]]);
     }
 

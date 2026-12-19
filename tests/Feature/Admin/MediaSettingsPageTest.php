@@ -67,7 +67,7 @@ it('enregistre thèmes, statut payant et région, et reclasse les articles', fun
     expect($media->themes()->orderBy('rank')->pluck('theme')->all())->toBe(['politique-et-institutions', 'social-et-travail'])
         ->and($media->paywall_status)->toBe(PaywallStatus::Mixed)
         ->and($media->region)->toBe('grand-est')
-        ->and($article->themes()->where('source', 'media_default')->pluck('theme')->sort()->values()->all())->toBe(['politique-et-institutions', 'social-et-travail'])
+        ->and($article->themes()->where('source', 'media_default')->pluck('theme')->all())->toBe(['politique-et-institutions']) // le thème principal seul (ADR 043)
         ->and($article->places()->pluck('region')->all())->toBe(['grand-est']);
 });
 

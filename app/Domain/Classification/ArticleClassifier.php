@@ -9,6 +9,7 @@ use App\Enums\MappingStatus;
 use App\Enums\PaywallStatus;
 use App\Models\Article;
 use App\Models\CategoryMapping;
+use App\Models\Feed;
 use App\Models\Media;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
@@ -23,8 +24,11 @@ use Illuminate\Support\Facades\DB;
  */
 final class ArticleClassifier
 {
-    /** @var array<int, array{themes: list<string>, region: ?string, paywall: ?PaywallStatus, validated: array<string, ?string>, known: array<string, true>, excluded: array<string, true>}> */
+    /** @var array<int, array{themes: list<string>, region: ?string, paywall: ?PaywallStatus, name: string, country: ?string, single_subject: bool, validated: array<string, ?string>, known: array<string, true>, excluded: array<string, true>}> */
     private array $mediaContext = [];
+
+    /** @var array<int, ?string> id du flux => thème déclaré (ADR 043) */
+    private array $feedThemes = [];
 
     public function __construct(private readonly Classifier $classifier) {}
 
@@ -46,6 +50,18 @@ final class ArticleClassifier
     public function forget(): void
     {
         $this->mediaContext = [];
+        $this->feedThemes = [];
+    }
+
+    /** Thème déclaré par un flux (ADR 043), lu une fois par flux. */
+    private function feedTheme(int $feedId): ?string
+    {
+        if (! array_key_exists($feedId, $this->feedThemes)) {
+            $theme = Feed::query()->whereKey($feedId)->value('default_theme');
+            $this->feedThemes[$feedId] = is_string($theme) && $theme !== '' ? $theme : null;
+        }
+
+        return $this->feedThemes[$feedId];
     }
 
     /** @param  Collection<int, Article>  $articles */
@@ -75,6 +91,10 @@ final class ArticleClassifier
                     declaredGenre: $article->declared_genre,
                     author: $article->author,
                     declaredPaywalled: $article->declared_paywalled,
+                    mediaName: $context['name'],
+                    mediaCountry: $context['country'],
+                    feedTheme: $this->feedTheme($article->feed_id),
+                    singleSubject: $context['single_subject'],
                 ));
 
                 foreach ($result->themes as $assignment) {
@@ -152,7 +172,7 @@ final class ArticleClassifier
         }
     }
 
-    /** @return array{themes: list<string>, region: ?string, paywall: ?PaywallStatus, validated: array<string, ?string>, known: array<string, true>, excluded: array<string, true>} */
+    /** @return array{themes: list<string>, region: ?string, paywall: ?PaywallStatus, name: string, country: ?string, single_subject: bool, validated: array<string, ?string>, known: array<string, true>, excluded: array<string, true>} */
     private function context(int $mediaId): array
     {
         if (isset($this->mediaContext[$mediaId])) {
@@ -180,6 +200,10 @@ final class ArticleClassifier
             'themes' => $media->themes()->orderBy('rank')->pluck('theme')->all(),
             'region' => $media->region,
             'paywall' => $media->paywall_status,
+            'name' => $media->name,
+            // « QC », « FR (Grenoble) » : les deux premières lettres sont le code du pays.
+            'country' => $media->country === null || $media->country === '' ? null : strtoupper(substr($media->country, 0, 2)),
+            'single_subject' => (bool) $media->single_subject,
             'validated' => $validated,
             'known' => $known,
             'excluded' => $excluded,

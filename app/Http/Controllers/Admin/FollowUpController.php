@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Admin;
 
+use App\Domain\Classification\Dictionary;
 use App\Domain\Feeds\Diagnostic\DiagnosticPresenter;
 use App\Domain\Feeds\Diagnostic\MediaDiagnostic;
 use App\Domain\Feeds\Diagnostic\QualityScore;
@@ -55,6 +56,7 @@ final class FollowUpController extends Controller
             'independenceCounts' => Media::query()->whereNotNull('independence_status')->selectRaw('independence_status, count(*) as n')->groupBy('independence_status')->pluck('n', 'independence_status'),
             'formats' => ['' => 'Selon les articles'] + MediaDirectory::FORMAT_LABELS,
             'genres' => ['' => 'Aucun : d’après chaque article'] + Feed::GENRES,
+            'feedThemes' => ['' => 'Aucun : le thème principal du média'] + app(Dictionary::class)->themeLabels(),
             'counts' => Media::query()->selectRaw('follow_status, count(*) as n')->groupBy('follow_status')->pluck('n', 'follow_status'),
         ]);
     }

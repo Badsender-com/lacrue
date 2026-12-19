@@ -17,6 +17,7 @@ use Illuminate\Support\Carbon;
  *
  * @property bool $has_newsletter
  * @property PaywallStatus|null $paywall_status
+ * @property bool $single_subject média sur un seul sujet : son thème principal est toujours gardé (ADR 043)
  * @property bool $is_active
  * @property FollowStatus|null $follow_status
  * @property Carbon|null $follow_updated_at
@@ -50,6 +51,7 @@ class Media extends Model
         return [
             'has_newsletter' => 'boolean',
             'paywall_status' => PaywallStatus::class,
+            'single_subject' => 'boolean',
             'is_active' => 'boolean',
             'follow_status' => FollowStatus::class,
             'follow_updated_at' => 'datetime',

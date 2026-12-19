@@ -984,6 +984,7 @@
       ]
     }
   ],
+  "_note_noms_du_pays": "« noms_du_pays » : noms qui, écrits par un média de ce pays, parlent de chez lui et ne rangent pas l'article en International (ADR 043). Le nom du pays et ses alias en font déjà partie ; ils ne servent pas à situer un article.",
   "pays": [
     {
       "code": "BE",
@@ -1047,6 +1048,10 @@
         "Trois-Rivières",
         "Saguenay",
         "Rimouski"
+      ],
+      "noms_du_pays": [
+        "Canada",
+        "Ottawa"
       ]
     },
     {

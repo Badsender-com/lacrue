@@ -160,6 +160,24 @@ describe('les outils', function (): void {
             ->assertSee('demande un format');
     });
 
+    it('donne un thème à un flux et reclasse ses articles sans mot connu (ADR 043)', function (): void {
+        $feed = Feed::whereHas('media', fn ($q) => $q->where('slug', 'alpha'))->firstOrFail();
+        $article = Article::create(['media_id' => $feed->media_id, 'feed_id' => $feed->id, 'guid' => 'serie', 'url' => 'https://alpha.example/serie', 'title' => 'Épisode 12', 'published_at' => now(), 'first_seen_at' => now()]);
+
+        AdminServer::actingAs($this->admin)->tool(Tools\UpdateFeedTool::class, ['feed_id' => $feed->id, 'theme' => 'culture-et-idees', 'apply' => true])
+            ->assertOk()->assertSee('"theme":"culture-et-idees"');
+        expect($article->themes()->pluck('theme')->all())->toBe(['culture-et-idees']);
+
+        AdminServer::actingAs($this->admin)->tool(Tools\UpdateFeedTool::class, ['feed_id' => $feed->id, 'theme' => 'pas-un-theme', 'apply' => true])
+            ->assertHasErrors();
+    });
+
+    it('règle un média sur un seul sujet (ADR 043)', function (): void {
+        AdminServer::actingAs($this->admin)->tool(Tools\SetMediaSettingsTool::class, ['media' => 'alpha', 'single_subject' => true, 'apply' => true])->assertOk();
+
+        expect(Media::where('slug', 'alpha')->value('single_subject'))->toBeTruthy();
+    });
+
     it('règle le statut payant d’un flux, puis le retire', function (): void {
         $feed = Feed::whereHas('media', fn ($q) => $q->where('slug', 'alpha'))->firstOrFail();
 
