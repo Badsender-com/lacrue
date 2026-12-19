@@ -176,6 +176,9 @@ describe('les outils', function (): void {
         AdminServer::actingAs($this->admin)->tool(Tools\SetMediaSettingsTool::class, ['media' => 'alpha', 'single_subject' => true, 'apply' => true])->assertOk();
 
         expect(Media::where('slug', 'alpha')->value('single_subject'))->toBeTruthy();
+
+        AdminServer::actingAs($this->admin)->tool(Tools\SetMediaSettingsTool::class, ['media' => 'alpha', 'single_subject' => 'false', 'apply' => true])->assertOk();
+        expect(Media::where('slug', 'alpha')->value('single_subject'))->toBeFalsy();
     });
 
     it('règle le statut payant d’un flux, puis le retire', function (): void {

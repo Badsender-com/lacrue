@@ -24,7 +24,8 @@ final class SetMediaSettingsTool extends AdminTool
             'themes.*' => ['string'],
             'paywall_status' => ['nullable', 'in:free,mixed,paid,none'],
             'region' => ['nullable', 'string', 'max:60'],
-            'single_subject' => ['nullable', 'boolean'],
+            // « true » ou « false » en texte aussi : un client dont le schéma de l'outil date d'avant ce champ l'envoie ainsi.
+            'single_subject' => ['nullable', 'in:true,false,1,0'],
         ]);
         $media = $this->findMedia($request);
         if ($media === null) {
@@ -37,7 +38,7 @@ final class SetMediaSettingsTool extends AdminTool
             return Response::error('Région inconnue. Voir reference-data.');
         }
 
-        return $this->write($request, fn (): array => $editor->settings($media, $data['themes'] ?? null, $paywall, $region, isset($data['single_subject']) ? (bool) $data['single_subject'] : null), fn (array $r): array => $r);
+        return $this->write($request, fn (): array => $editor->settings($media, $data['themes'] ?? null, $paywall, $region, isset($data['single_subject']) ? filter_var($data['single_subject'], FILTER_VALIDATE_BOOLEAN) : null), fn (array $r): array => $r);
     }
 
     /** @return array<string, Type> */
