@@ -43,6 +43,14 @@ it('repère une date de modification recalculée à chaque lecture', function (s
     'date du dernier article' => ['Fri, 20 Nov 2026 08:00:00 GMT', false],
 ]);
 
+it('garde la date de modification d’un serveur qui n’en donne plus quand on la lui renvoie (Pratiques)', function (): void {
+    $fetch = new FetchResult(FetchStatus::Ok, 200, 10);
+    $feed = (new FeedParser)->parse(feedFixture('wordpress.xml'));
+
+    expect($this->observer->observe($feed, $fetch, $this->now, knownValidators: true)->hasLastModified)->toBeTrue()
+        ->and($this->observer->observe($feed, $fetch, $this->now)->hasLastModified)->toBeFalse();
+});
+
 it('repère dates absentes, futures et hors d’ordre', function (): void {
     $obs = $this->observer->observe((new FeedParser)->parse(feedFixture('dates-desordonnees.xml')), null, $this->now);
 
@@ -104,4 +112,22 @@ it('repère une ligne vide avant la déclaration XML, une redirection permanente
         ->and($obs->movedPermanently)->toBeTrue()
         ->and($obs->mismatchedEnclosures)->toBe(1)
         ->and($this->observer->observe((new FeedParser)->parse($rss), new FetchResult(FetchStatus::Ok, 200, 10, body: $rss), $this->now)->spaceBeforeXml)->toBeFalse();
+});
+
+it('compte les catégories qui ne sont que du bruit et celles qui distinguent un article', function (): void {
+    $items = '';
+    foreach (range(1, 10) as $i) {
+        $cats = $i <= 6 ? '<category>12</category><category>Société</category>' : '<category>Société</category><category>Rubrique '.$i.'</category>';
+        $items .= "<item><title>T{$i}</title><link>https://m.example/{$i}</link>{$cats}</item>";
+    }
+    $obs = $this->observer->observe((new FeedParser)->parse('<rss version="2.0"><channel><title>M</title><link>https://m.example/</link>'.$items.'</channel></rss>'), null, $this->now);
+
+    expect($obs->noiseOnlyCategories)->toBe(0)
+        ->and($obs->withDistinctiveCategory)->toBe(4);
+
+    $numbers = str_replace('<category>Société</category>', '', $items);
+    $numbers = preg_replace('/<category>Rubrique \d+<\/category>/', '<category>7</category>', $numbers);
+    $obs = $this->observer->observe((new FeedParser)->parse('<rss version="2.0"><channel><title>M</title><link>https://m.example/</link>'.$numbers.'</channel></rss>'), null, $this->now);
+
+    expect($obs->noiseOnlyCategories)->toBe(10);
 });

@@ -148,6 +148,8 @@ describe('les outils', function (): void {
         }
         $args = ['feed_id' => $feed->id, 'format' => 'video', 'reformat_existing' => true];
 
+        AdminServer::actingAs($this->admin)->tool(Tools\UpdateFeedTool::class, ['feed_id' => $feed->id, 'format' => 'video'])
+            ->assertOk()->assertSee('"collected_articles_keeping_another_format":2');
         AdminServer::actingAs($this->admin)->tool(Tools\UpdateFeedTool::class, $args)->assertOk()->assertSee('"articles_reformatted":2');
         expect(Article::where('format', 'video')->count())->toBe(0);
 

@@ -414,3 +414,28 @@ it('reconnaît une page anti-robots servie à la place du flux', function (strin
     'Anubis' => ['<!doctype html><html><head><title>Making sure you&#39;re not a bot!</title></head><body><script src="/.within.website/x/cmd/anubis/static/js/main.mjs"></script></body></html>'],
     'Cloudflare' => ['<!DOCTYPE html><html><head><title>Just a moment...</title></head><body><div id="challenge-platform"></div></body></html>'],
 ]);
+
+it('déduit la page d’un épisode Buzzsprout sans <link> de l’adresse de son fichier son', function (): void {
+    $xml = '<rss version="2.0" xmlns:itunes="http://www.itunes.com/dtds/podcast-1.0.dtd"><channel><title>P</title><link>https://www.buzzsprout.com/1865505</link>'
+        .'<item><title>Un</title><link>https://www.buzzsprout.com/1865505</link><guid isPermaLink="false">Buzzsprout-20275847</guid>'
+        .'<enclosure url="https://www.buzzsprout.com/1865505/episodes/20275847-de-vaisselle-3.mp3" length="1" type="audio/mpeg"/>'
+        .'<itunes:image href="https://storage.buzzsprout.com/6p31zhj7.jpg"/></item>'
+        .'<item><title>Deux</title><guid isPermaLink="false">x</guid><enclosure url="https://cdn.example/deux.mp3" length="1" type="audio/mpeg"/></item>'
+        .'</channel></rss>';
+
+    $parsed = (new FeedParser)->parse($xml);
+
+    expect($parsed->items)->toHaveCount(1)
+        ->and($parsed->items[0]->link)->toBe('https://www.buzzsprout.com/1865505/episodes/20275847-de-vaisselle-3')
+        ->and($parsed->items[0]->imageUrl)->toBe('https://storage.buzzsprout.com/6p31zhj7.jpg')
+        ->and($parsed->itemsWithoutLink)->toBe(1);
+});
+
+it('ignore les comptes techniques donnés comme auteurs', function (): void {
+    $xml = '<rss version="2.0" xmlns:dc="http://purl.org/dc/elements/1.1/"><channel><title>L</title><link>https://l.example/</link>'
+        .'<item><title>Un</title><link>https://l.example/1</link><dc:creator>dev</dc:creator></item>'
+        .'<item><title>Deux</title><link>https://l.example/2</link><dc:creator>Webmaster</dc:creator><dc:creator>Camille Martin</dc:creator></item>'
+        .'</channel></rss>';
+
+    expect(array_map(fn ($i) => $i->author, (new FeedParser)->parse($xml)->items))->toBe([null, 'Camille Martin']);
+});

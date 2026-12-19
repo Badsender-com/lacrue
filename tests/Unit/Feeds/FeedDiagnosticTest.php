@@ -125,6 +125,8 @@ it('juge chaque critère observé', function (array $obs, string $key, Diagnosti
     'une seule catégorie pour tous' => [['distinctCategories' => 1], 'categories', DiagnosticLevel::Improve, 'single'],
     'aucune catégorie' => [['withCategories' => 0], 'categories', DiagnosticLevel::Improve, 'none'],
     'catégories partielles' => [['withCategories' => 3], 'categories', DiagnosticLevel::Improve, 'partial'],
+    'catégories en numéros' => [['noiseOnlyCategories' => 8], 'categories', DiagnosticLevel::Improve, 'numbers'],
+    'une étiquette sur presque tout' => [['withDistinctiveCategory' => 2], 'categories', DiagnosticLevel::Improve, 'dominant'],
     'aucune image : à savoir' => [['withImage' => 0], 'image', DiagnosticLevel::Info, 'none'],
     'peu d’images : à savoir' => [['withImage' => 2], 'image', DiagnosticLevel::Info, 'rare'],
     'dates absentes' => [['missingDates' => 2], 'dates', DiagnosticLevel::Improve, 'missing'],
@@ -149,6 +151,17 @@ it('signale un flux plus court que la journée la plus chargée du média', func
     expect(outcome(['busiestDay' => 13, 'busyDays' => 2], 'depth'))->toBe([DiagnosticLevel::Improve, 'busy_day'])
         ->and(outcome(['busiestDay' => 13, 'busyDays' => 1], 'depth'))->toBe([DiagnosticLevel::Good, 'ok'])
         ->and(outcome(['busiestDay' => 10, 'busyDays' => 0], 'depth'))->toBe([DiagnosticLevel::Good, 'ok']);
+});
+
+it('signale un flux qu’une journée de publication remplit', function (): void {
+    expect(outcome(['busiestDay' => 10, 'fullDays' => 3], 'depth'))->toBe([DiagnosticLevel::Improve, 'full_day'])
+        ->and(outcome(['busiestDay' => 10, 'fullDays' => 1], 'depth'))->toBe([DiagnosticLevel::Good, 'ok'])
+        ->and(outcome(['busiestDay' => 20, 'fullDays' => 3, 'observation' => observation(['items' => 20])], 'depth'))->toBe([DiagnosticLevel::Good, 'ok']);
+});
+
+it('signale des épisodes sans fichier son', function (): void {
+    expect(outcome(['podcastsLast30Days' => 6, 'podcastsWithoutAudio' => 4], 'episodes'))->toBe([DiagnosticLevel::Improve, 'no_audio'])
+        ->and(collect((new FeedDiagnostic)->diagnose(diagnosticInput(['podcastsLast30Days' => 6, 'podcastsWithoutAudio' => 1]))->criteria)->firstWhere('key', 'episodes'))->toBeNull();
 });
 
 it('juge le marquage des articles payants selon le statut du média', function (?PaywallStatus $status, array $obs, DiagnosticLevel $level, string $case): void {

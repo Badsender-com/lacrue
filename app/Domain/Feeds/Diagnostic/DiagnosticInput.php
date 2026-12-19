@@ -62,5 +62,10 @@ final readonly class DiagnosticInput
         public ?int $publishedLast30Days = null,
         /** Statut payant que l'équipe a déclaré pour tout le flux (flux des articles réservés, ADR 042). */
         public ?Paywalled $feedPaywalled = null,
+        /** Jours des 30 derniers où le flux a publié autant d'articles qu'il n'en montre, ou plus. */
+        public int $fullDays = 0,
+        /** Articles de ce flux rangés en podcast ces 30 derniers jours, et ceux d'entre eux sans fichier son. */
+        public int $podcastsLast30Days = 0,
+        public int $podcastsWithoutAudio = 0,
     ) {}
 }

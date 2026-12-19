@@ -63,6 +63,7 @@ final class FeedCollector
     public function collect(Feed $feed, bool $force = false): CollectResult
     {
         $now = CarbonImmutable::now();
+        $knownValidators = ! $force && ($feed->etag ?? $feed->last_modified) !== null;
         $fetch = $force
             ? $this->fetcher->fetch($feed->url, maxBytes: $feed->maxBytes())
             : $this->fetcher->fetch($feed->url, $feed->etag, $feed->last_modified, $feed->maxBytes());
@@ -121,7 +122,7 @@ final class FeedCollector
         ), $now);
 
         $feed->forceFill([
-            'observation' => $this->observer->observe($parsed, $fetch, $now)->toArray(),
+            'observation' => $this->observer->observe($parsed, $fetch, $now, $knownValidators)->toArray(),
             'observed_at' => $now,
             'platform_links' => $this->linksToPlatform($feed, $articles),
         ]);

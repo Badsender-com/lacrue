@@ -6,9 +6,11 @@ namespace App\Domain\Feeds\Diagnostic;
 
 use App\Domain\Feeds\FeedObservation;
 use App\Domain\Feeds\FeedPlatform;
+use App\Enums\ContentFormat;
 use App\Enums\FetchPace;
 use App\Enums\MappingStatus;
 use App\Enums\ThemeSource;
+use App\Models\Article;
 use App\Models\ArticleCategory;
 use App\Models\Feed;
 use App\Models\Media;
@@ -34,6 +36,12 @@ final class DiagnosticInputFactory
         $now ??= CarbonImmutable::now();
         $none = ['articles' => 0, 'by_category' => 0, 'with_category' => 0, 'stable' => 0, 'reviewed' => 0, 'investigations' => 0];
         $recent = $feed === null ? $none : ($this->recent($now)[$feed->id] ?? $none);
+        // Épisodes rangés en podcast (par leur rubrique, le format du flux) qui n'ont aucun fichier son :
+        // la lettre n'a rien à faire écouter (« Balado » chez Pivot, NCS).
+        $podcasts = $feed === null ? ['all' => 0, 'without_audio' => 0] : [
+            'all' => Article::where('feed_id', $feed->id)->where('format', ContentFormat::Podcast->value)->where('first_seen_at', '>=', $now->subDays(30))->count(),
+            'without_audio' => Article::where('feed_id', $feed->id)->where('format', ContentFormat::Podcast->value)->where('first_seen_at', '>=', $now->subDays(30))->whereNull('audio_url')->count(),
+        ];
 
         return new DiagnosticInput(
             hasFeed: $feed !== null,
@@ -65,6 +73,9 @@ final class DiagnosticInputFactory
             notModifiedSeen: $feed === null ? null : $this->notModifiedSeen($feed, $now),
             publishedLast30Days: $feed === null ? null : array_sum($perDay),
             feedPaywalled: $feed?->default_paywalled,
+            fullDays: count(array_filter($perDay, static fn (int $n): bool => $n >= (int) ($feed?->observation['items'] ?? PHP_INT_MAX))),
+            podcastsLast30Days: $podcasts['all'],
+            podcastsWithoutAudio: $podcasts['without_audio'],
         );
     }
 

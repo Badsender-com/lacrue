@@ -103,6 +103,9 @@ final class FeedParser
     }
 
     /** Marques des pages de vérification anti-robots : Anubis, Cloudflare, Sucuri, DDoS-Guard, hébergeurs. */
+    /** Comptes techniques des sites, qui ne sont pas des signatures. */
+    private const TECHNICAL_AUTHORS = ['dev', 'admin', 'administrateur', 'administrator', 'webmaster', 'wordpress', 'root'];
+
     private const BOT_WALL = '/anubis|within\\.website|challenge-platform|cf-chl-|just a moment\\.\\.\\.|checking your browser|sucuri website firewall|ddos-guard|making sure you(?:&#39;|\'|’)re not a bot/i';
 
     private function assertLooksLikeAFeed(string $body): void
@@ -130,11 +133,12 @@ final class FeedParser
             $guid = $item->get_id(false);
             $link = $guid !== $item->get_id(true) ? $this->itemLink($this->text(is_string($guid) ? $guid : null), $channelLink) : null;
         }
+        $enclosures = $this->enclosures($item);
+        $link ??= $this->episodePage($enclosures);
         if ($link === null) {
             return null; // sans lien vers une page du site, pas d'article à envoyer
         }
 
-        $enclosures = $this->enclosures($item);
         $summary = $this->text($item->get_description(true)) ?? $this->mediaDescription($item);
         $content = $this->text($item->get_content(true));
 
@@ -159,7 +163,8 @@ final class FeedParser
     /**
      * Noms des auteurs déclarés par le flux (dc:creator, author, itunes:author), sans adresse email :
      * en RSS, « author » tient souvent une adresse (« redaction@exemple.fr (Camille Martin) »), dont on
-     * ne garde que le nom entre parenthèses. Sert à repérer les dépêches d'agence (ADR 040).
+     * ne garde que le nom entre parenthèses. Sert à repérer les dépêches d'agence (ADR 040). Les comptes
+     * techniques du site (« dev » chez lundimatin, « admin », « webmaster ») ne signent rien : ignorés.
      */
     private function authors(Item $item): ?string
     {
@@ -173,7 +178,7 @@ final class FeedParser
                 if (str_contains($value, '@')) {
                     $value = preg_match('/\(([^()@]+)\)/u', $value, $m) === 1 ? trim($m[1]) : '';
                 }
-                if ($value !== '') {
+                if ($value !== '' && ! in_array(mb_strtolower($value), self::TECHNICAL_AUTHORS, true)) {
                     $names[mb_strtolower($value)] = $value;
                     break;
                 }
@@ -231,6 +236,24 @@ final class FeedParser
     }
 
     /** Le guid du flux s'il existe ; sinon le lien (SimplePie renvoie alors un hachage). */
+    /**
+     * Page d'un épisode déduite de l'adresse de son fichier son, pour les plateformes qui ne donnent pas
+     * de `<link>` par épisode : chez Buzzsprout, « …/1865505/episodes/20275847-titre.mp3 » a sa page à
+     * la même adresse sans « .mp3 ».
+     *
+     * @param  list<Enclosure>  $enclosures
+     */
+    private function episodePage(array $enclosures): ?string
+    {
+        foreach ($enclosures as $enclosure) {
+            if (preg_match('#^(https://(?:www\.)?buzzsprout\.com/\d+/episodes/\d+[a-z0-9-]*)\.mp3$#i', $enclosure->url, $m) === 1) {
+                return $this->webUrl($m[1]);
+            }
+        }
+
+        return null;
+    }
+
     private function guid(Item $item, string $link): string
     {
         $raw = $item->get_id(false);
@@ -401,6 +424,13 @@ final class FeedParser
             if ($enclosure->isImage()) {
                 return $enclosure->url;
             }
+        }
+
+        // Image de l'épisode des flux de podcast : <itunes:image href="…"/>.
+        $href = $item->get_item_tags(SimplePie::NAMESPACE_ITUNES, 'image')[0]['attribs']['']['href'] ?? null;
+        $href = $this->webUrl(is_string($href) ? $this->text($href) : null);
+        if ($href !== null) {
+            return $href;
         }
 
         foreach ([SimplePie::NAMESPACE_ATOM_10, SimplePie::NAMESPACE_RSS_20, ''] as $namespace) {

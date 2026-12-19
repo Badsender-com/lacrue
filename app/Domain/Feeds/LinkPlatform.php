@@ -32,6 +32,8 @@ final class LinkPlatform
         'deezer.com' => 'Deezer',
         'buzzsprout.com' => 'Buzzsprout',
         'megaphone.fm' => 'Megaphone',
+        'kessel.media' => 'Kessel',
+        'substack.com' => 'Substack',
     ];
 
     /** Nom de la plateforme où mène l'adresse, ou null si elle est sur le site du média (ou illisible). */
@@ -52,6 +54,25 @@ final class LinkPlatform
         }
 
         return $site === null ? null : $host;
+    }
+
+    /**
+     * L'adresse est-elle sur une plateforme connue (YouTube, Ausha, Spotify…) ? Son chemin y est
+     * fait par la plateforme (« /shorts/ », nom de l'émission, identifiants), pas par le média.
+     */
+    public static function isKnownPlatform(string $url): bool
+    {
+        $host = self::host($url);
+        if ($host === null) {
+            return false;
+        }
+        foreach (array_keys(self::HOSTS) as $suffix) {
+            if ($host === $suffix || str_ends_with($host, '.'.$suffix)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private static function host(string $url): ?string

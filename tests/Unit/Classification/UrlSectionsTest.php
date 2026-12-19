@@ -29,3 +29,13 @@ it('donne le dernier segment, sans extension', function (string $url, string $ex
     ['https://m.example/spip.php?article42', 'spip'],
     ['https://m.example', ''],
 ]);
+
+it('ne lit pas de rubrique dans une adresse de plateforme, ni « index.php », et retire la saison', function (string $url, array $expected): void {
+    expect((new UrlSections)->sections($url))->toBe($expected);
+})->with([
+    'YouTube' => ['https://www.youtube.com/shorts/abc123', []],
+    'Ausha' => ['https://podcast.ausha.co/parallele-sud/episode-12', []],
+    'Spotify' => ['https://open.spotify.com/episode/xyz', []],
+    'WordPress' => ['https://mob.example/index.php/2026/12/01/le-titre/', []],
+    'saison' => ['https://lesjours.example/obsessions/face-a-face-b-saison-5/ep3-titre', ['/obsessions/', '/face-a-face-b/']],
+]);

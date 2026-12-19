@@ -126,6 +126,12 @@ return [
                 'advice' => 'Réglez votre flux pour qu’il liste au moins vos 20 à 30 derniers articles.',
                 'advice_wordpress' => 'Réglez votre flux pour qu’il liste au moins vos 20 à 30 derniers articles (WordPress : Réglages, Lecture).',
             ],
+            'full_day' => [
+                'text' => 'Votre flux contient :items articles, et certains jours vous en publiez autant ou davantage (:busiest au plus) : le flux ne couvre alors qu’une journée, et les articles mis en ligne d’un coup peuvent en sortir avant que nous les lisions.',
+                'advice' => 'Réglez votre flux pour qu’il liste au moins vos 20 à 30 derniers articles.',
+                'advice_wordpress' => 'Réglez votre flux pour qu’il liste au moins vos 20 à 30 derniers articles (WordPress : Réglages, Lecture, « Les flux de syndication affichent les plus récents »).',
+                'advice_spip' => 'Réglez votre flux pour qu’il liste au moins vos 20 à 30 derniers articles (SPIP : la boucle du squelette backend.html, critère {0,30}).',
+            ],
             'busy_day' => [
                 'text' => 'Votre flux contient :items articles, mais vous en publiez jusqu’à :busiest dans la même journée : quand ils sont mis en ligne d’un coup, ou avec une date antérieure, les premiers sortent du flux avant que nous les lisions.',
                 'advice' => 'Réglez votre flux pour qu’il liste au moins vos 20 à 30 derniers articles.',
@@ -161,6 +167,14 @@ return [
             'single' => [
                 'text' => 'Tous vos articles portent la même catégorie : elle ne nous dit pas de quoi parle chacun, et nous les rangeons d’après leurs mots.',
                 'advice' => 'Faites apparaître dans le flux la rubrique propre à chaque article (balise « category »), en plus ou à la place de la catégorie commune.',
+            ],
+            'numbers' => [
+                'text' => 'Les catégories de vos articles sont des numéros, des dates ou des codes de mise en page : elles ne disent pas de quoi parle l’article, et nous les rangeons d’après leurs mots.',
+                'advice' => 'Faites apparaître dans le flux le nom de la rubrique de chaque article (balise « category »), et non son numéro.',
+            ],
+            'dominant' => [
+                'text' => 'Presque tous vos articles portent la même étiquette, et peu en ont une autre : elle ne nous dit pas de quoi parle chacun.',
+                'advice' => 'Faites apparaître dans le flux la rubrique propre à chaque article (balise « category »), en plus de l’étiquette commune.',
             ],
             'partial' => [
                 'text' => 'Seulement :with articles sur :items portent une rubrique ou une catégorie.',
@@ -252,6 +266,14 @@ return [
             'mismatch' => [
                 'text' => ':count fichiers joints déclarent un type qui ne correspond pas à leur extension (un son annoncé pour une vidéo, par exemple) : les applications de podcast peuvent mal les lire.',
                 'advice' => 'Vérifiez le type (« audio/mpeg », « video/mp4 »…) donné à chaque fichier joint du flux (balise « enclosure »).',
+            ],
+        ],
+
+        'episodes' => [
+            'label' => 'Épisodes sans son',
+            'no_audio' => [
+                'text' => ':count de vos :items épisodes de ces 30 jours n’ont pas de fichier son dans le flux : nous ne pouvons pas les faire écouter depuis la lettre, ni les proposer aux applications de podcast.',
+                'advice' => 'Joignez le fichier son de chaque épisode à son article dans le flux (balise « enclosure », type « audio/mpeg »).',
             ],
         ],
 

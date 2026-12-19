@@ -36,7 +36,10 @@ final class FeedDiagnostic
     /** Jours sur 30 où le média publie plus que son flux n'en montre, avant de le lui signaler (ADR 036). */
     public const BUSY_DAYS = 2;
 
-    public const PLATFORM_KEYS = ['depth', 'excerpt', 'categories', 'dates', 'guid', 'tracking', 'conditional', 'xml_start', 'enclosures'];
+    /** Au-delà, un flux qu'un jour remplit est assez long : le média publie beaucoup chaque jour. */
+    public const FULL_DAY_MAX_ITEMS = 15;
+
+    public const PLATFORM_KEYS = ['depth', 'excerpt', 'categories', 'dates', 'guid', 'tracking', 'conditional', 'xml_start', 'enclosures', 'episodes'];
 
     public function diagnose(DiagnosticInput $in): Diagnostic
     {
@@ -75,6 +78,7 @@ final class FeedDiagnostic
             ...$this->platforms($in),
             $obs === null ? $this->notObserved('image') : $this->image($obs),
             ...($obs === null || $obs->mismatchedEnclosures === 0 ? [] : [new Criterion('enclosures', DiagnosticLevel::Improve, 'mismatch', ['count' => $obs->mismatchedEnclosures])]),
+            ...$this->episodes($in),
             $obs === null ? $this->notObserved('dates') : $this->dates($obs),
             $obs === null ? $this->notObserved('guid') : $this->guid($obs),
             $obs === null ? $this->notObserved('tracking') : $this->tracking($obs),
@@ -221,6 +225,9 @@ final class FeedDiagnostic
             // Plus d'articles publiés en un jour que le flux n'en montre : ceux mis en ligne avec une date
             // plus ancienne, ou d'un coup, en sortent avant notre lecture (ADR 036).
             $in->busyDays >= self::BUSY_DAYS && $in->busiestDay > $obs->items => new Criterion('depth', DiagnosticLevel::Improve, 'busy_day', $params + ['busiest' => $in->busiestDay]),
+            // Certains jours, le média publie autant d'articles que le flux en montre : le flux ne tient
+            // qu'une journée, et un numéro mis en ligne d'un coup peut le déborder (lundimatin).
+            $in->fullDays >= self::BUSY_DAYS && $obs->items <= self::FULL_DAY_MAX_ITEMS => new Criterion('depth', DiagnosticLevel::Improve, 'full_day', $params + ['busiest' => $in->busiestDay]),
             default => new Criterion('depth', DiagnosticLevel::Good, 'ok', $params),
         };
     }
@@ -259,9 +266,13 @@ final class FeedDiagnostic
         return match (true) {
             $obs->items === 0 => $this->notObserved('categories'),
             $obs->withCategories === 0 => new Criterion('categories', DiagnosticLevel::Improve, 'none', $params),
+            // Des numéros, des dates ou des codes de mise en page : nous les ignorons (Radio Cause Commune).
+            $this->share($obs->noiseOnlyCategories, $obs->items) >= 50 => new Criterion('categories', DiagnosticLevel::Improve, 'numbers', $params),
             $share < 50 => new Criterion('categories', DiagnosticLevel::Improve, 'partial', $params),
             // La même catégorie pour tous (Mediacoop) ne dit rien de plus qu'aucune catégorie.
             $obs->distinctCategories === 1 && $obs->items > 1 => new Criterion('categories', DiagnosticLevel::Improve, 'single', $params),
+            // Une étiquette sur presque tous les articles, et peu d'autres : elle ne range rien (La lettre à Lulu).
+            $obs->items >= 5 && $this->share($obs->withDistinctiveCategory, $obs->items) < 50 => new Criterion('categories', DiagnosticLevel::Improve, 'dominant', $params),
             // Pas d'article à catégorie ces 30 jours : rien pour juger de l'usage.
             $in->categoryStableShare === null => new Criterion('categories', DiagnosticLevel::Info, 'no_recent', $params),
             // Peu d'articles : une rubrique n'a pas le temps d'être vue trois fois (STABLE_CATEGORY_ARTICLES).
@@ -300,6 +311,21 @@ final class FeedDiagnostic
         return [$in->investigationsLast30Days > 0
             ? new Criterion('investigation', DiagnosticLevel::Good, 'ok', $params)
             : new Criterion('investigation', DiagnosticLevel::Info, 'none', $params)];
+    }
+
+    /**
+     * Épisodes rangés en podcast sans fichier son : la lettre ne peut pas les faire écouter, et un
+     * lecteur qui ne veut que des podcasts reçoit une page sans son.
+     *
+     * @return list<Criterion>
+     */
+    private function episodes(DiagnosticInput $in): array
+    {
+        if ($in->podcastsWithoutAudio === 0 || $this->share($in->podcastsWithoutAudio, $in->podcastsLast30Days) < 50) {
+            return [];
+        }
+
+        return [new Criterion('episodes', DiagnosticLevel::Improve, 'no_audio', ['count' => $in->podcastsWithoutAudio, 'items' => $in->podcastsLast30Days])];
     }
 
     /**

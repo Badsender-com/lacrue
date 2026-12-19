@@ -23,9 +23,16 @@ final class FeedObserver
         private readonly ?InstanceRules $rules = null,
     ) {}
 
-    public function observe(ParsedFeed $feed, ?FetchResult $fetch, DateTimeImmutable $now): FeedObservation
+    /**
+     * @param  bool  $knownValidators  le flux a déjà donné un ETag ou un Last-Modified : certains serveurs
+     *                                 (Pratiques, SPIP) répondent 200 sans aucun en-tête à une requête qui
+     *                                 renvoie leur date ; le flux en a pourtant, et ne répond jamais 304.
+     */
+    public function observe(ParsedFeed $feed, ?FetchResult $fetch, DateTimeImmutable $now, bool $knownValidators = false): FeedObservation
     {
-        $stats = array_fill_keys(['emptyExcerpts', 'fullTexts', 'withCategories', 'withImage', 'withGuid', 'trackingLinks', 'missingDates', 'futureDates', 'outOfOrder', 'paywallMarked', 'freeMarked', 'audio', 'video', 'otherLanguage', 'sponsored', 'mismatchedEnclosures'], 0);
+        $stats = array_fill_keys(['emptyExcerpts', 'fullTexts', 'withCategories', 'withImage', 'withGuid', 'trackingLinks', 'missingDates', 'futureDates', 'outOfOrder', 'paywallMarked', 'freeMarked', 'audio', 'video', 'otherLanguage', 'sponsored', 'mismatchedEnclosures', 'noiseOnlyCategories'], 0);
+        $categoryCounts = [];
+        $itemCategories = [];
         $rules = $this->rules ?? InstanceRules::fromConfig();
         $categories = [];
         $dates = [];
@@ -57,9 +64,16 @@ final class FeedObserver
             $stats['audio'] += $format === ContentFormat::Podcast ? 1 : 0;
             $stats['video'] += $format === ContentFormat::Video ? 1 : 0;
 
+            $keys = [];
             foreach ($categoryValues as $value) {
                 $categories[mb_strtolower($value)] = true;
+                $keys[mb_strtolower($value)] = true;
             }
+            foreach (array_keys($keys) as $key) {
+                $categoryCounts[$key] = ($categoryCounts[$key] ?? 0) + 1;
+            }
+            $itemCategories[] = array_map(strval(...), array_keys($keys)); // « 12 » devient une clé entière
+            $stats['noiseOnlyCategories'] += $categoryValues !== [] && array_filter($categoryValues, fn (string $v): bool => ! $this->matcher->isNoise($v)) === [] ? 1 : 0;
 
             $date = $item->publishedAt;
             if ($date === null) {
@@ -96,7 +110,7 @@ final class FeedObserver
             audio: $stats['audio'],
             video: $stats['video'],
             hasEtag: $fetch !== null && ($fetch->etag ?? '') !== '',
-            hasLastModified: $fetch !== null && ($fetch->lastModified ?? '') !== '',
+            hasLastModified: $fetch !== null && (($fetch->lastModified ?? '') !== '' || ($knownValidators && ($fetch->etag ?? '') === '')),
             hasLogo: $feed->logoUrl !== null,
             packedKeywords: $feed->packedKeywords,
             otherLanguage: $stats['otherLanguage'],
@@ -105,6 +119,8 @@ final class FeedObserver
             spaceBeforeXml: $fetch?->body !== null && preg_match('/^\s+<\?xml/', $fetch->body) === 1,
             movedPermanently: $fetch?->movedTo !== null,
             mismatchedEnclosures: $stats['mismatchedEnclosures'],
+            noiseOnlyCategories: $stats['noiseOnlyCategories'],
+            withDistinctiveCategory: $this->withDistinctiveCategory($itemCategories, $categoryCounts, count($feed->items)),
         );
     }
 
@@ -129,6 +145,29 @@ final class FeedObserver
      * Date de modification égale (à deux minutes près) à l'heure de la lecture : le serveur la
      * recalcule à chaque requête, et ne répondra jamais « rien de nouveau » (304).
      */
+    /**
+     * Articles qui ont au moins une catégorie que n'ont pas plus de 80 % des articles du flux : une
+     * étiquette posée partout (« Actualités », le nom du site) ne range rien (La lettre à Lulu).
+     *
+     * @param  list<list<string>>  $itemCategories
+     * @param  array<string, int>  $counts
+     */
+    private function withDistinctiveCategory(array $itemCategories, array $counts, int $items): int
+    {
+        $limit = $items < 5 ? $items : (int) floor(0.8 * $items);
+        $with = 0;
+        foreach ($itemCategories as $keys) {
+            foreach ($keys as $key) {
+                if (($counts[$key] ?? 0) <= $limit && ! $this->matcher->isNoise($key)) {
+                    $with++;
+                    break;
+                }
+            }
+        }
+
+        return $with;
+    }
+
     private function volatile(?string $lastModified, DateTimeImmutable $now): bool
     {
         $time = $lastModified === null ? false : strtotime($lastModified);

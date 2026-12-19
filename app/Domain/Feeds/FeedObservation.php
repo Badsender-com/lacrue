@@ -44,6 +44,10 @@ final readonly class FeedObservation
         public bool $movedPermanently = false,
         /** Fichiers joints dont le type déclaré contredit l'extension (« audio/mpeg » pour un .mp4). */
         public int $mismatchedEnclosures = 0,
+        /** Articles dont toutes les catégories sont du bruit (numéros, dates, codes de mise en page). */
+        public int $noiseOnlyCategories = 0,
+        /** Articles qui ont une catégorie portée par au plus 80 % des articles du flux, donc qui les distingue. */
+        public int $withDistinctiveCategory = 0,
     ) {}
 
     /** @return array<string, int|bool> */
@@ -64,6 +68,7 @@ final readonly class FeedObservation
             $int('outOfOrder'), $int('largestSameDate'), $int('paywallMarked'), $int('freeMarked'), $int('audio'), $int('video'),
             $bool('hasEtag'), $bool('hasLastModified'), $bool('hasLogo'), $bool('packedKeywords'), $int('otherLanguage'), $int('sponsored'),
             $bool('volatileLastModified'), $bool('spaceBeforeXml'), $bool('movedPermanently'), $int('mismatchedEnclosures'),
+            $int('noiseOnlyCategories'), array_key_exists('withDistinctiveCategory', $data) ? $int('withDistinctiveCategory') : $int('withCategories'),
         );
     }
 }
