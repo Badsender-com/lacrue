@@ -13,7 +13,8 @@ use Illuminate\Validation\ValidationException;
 
 /**
  * Ajoute ou retire des racines de mots à un thème (ADR 016), et des mots exclus (ADR 031) : un mot exclu
- * ne compte pour aucune racine du thème (« livreur » pour « livre »). Puis reclasse les articles récents.
+ * ne compte pour aucune racine du thème (« livreur » pour « livre »). Puis reclasse les articles récents
+ * qui contiennent un des mots changés.
  * Dans un essai à blanc (AdminOperation), le même code dit combien d'articles changeraient de thème.
  * Créer, renommer ou supprimer un thème reste une modification du fichier, relue et versionnée :
  * les réglages des abonnés en dépendent.
@@ -63,7 +64,7 @@ final class DictionaryEditor
         // Point de départ : les articles récents reclassés avec le dictionnaire actuel. Un article
         // classé autrement en base l'a été avec un dictionnaire plus ancien : c'est signalé à part,
         // pour ne pas l'attribuer au changement demandé.
-        $ids = Article::where('first_seen_at', '>=', now()->subDays(self::RECLASSIFY_DAYS))->pluck('id')->all();
+        $ids = $this->candidates([...$add, ...$remove, ...$exclude, ...$unexclude]);
         $stored = $this->themesOf($ids);
         $baseline = $this->reclassify($ids);
 
@@ -99,6 +100,34 @@ final class DictionaryEditor
             'out_of_date_examples' => $this->examples($stale, $stored, $baseline),
             'suggestions_changed' => $suggestions,
         ];
+    }
+
+    /**
+     * Articles récents dont le texte lu au classement (titre, extrait, adresse) contient un des mots
+     * changés : les seuls dont les thèmes peuvent bouger. Reclasser tous les articles du mois, deux
+     * fois, dépassait le temps d'une requête en production.
+     *
+     * @param  list<string>  $words  racines et mots exclus, normalisés
+     * @return list<int>
+     */
+    private function candidates(array $words): array
+    {
+        $ids = [];
+        Article::where('first_seen_at', '>=', now()->subDays(self::RECLASSIFY_DAYS))
+            ->select(['id', 'title', 'excerpt', 'url'])
+            ->chunkById(1000, function ($articles) use ($words, &$ids): void {
+                foreach ($articles as $article) {
+                    $text = ' '.$this->normalizer->normalize("{$article->title} {$article->excerpt} {$article->url}").' ';
+                    foreach ($words as $word) {
+                        if (str_contains($text, $word)) {
+                            $ids[] = (int) $article->id;
+                            break;
+                        }
+                    }
+                }
+            });
+
+        return $ids;
     }
 
     /**

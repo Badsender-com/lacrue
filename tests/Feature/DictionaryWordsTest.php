@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Domain\Admin\AdminOperation;
+use App\Domain\Classification\ArticleClassifier;
 use App\Domain\Classification\Dictionary;
 use App\Domain\Classification\DictionaryEditor;
 use App\Enums\ThemeSource;
@@ -98,6 +99,7 @@ it('ne prête pas au changement ce qui vient d’un classement déjà périmé',
 it('exclut un mot d’un thème, reclasse, et le publie avec la date (ADR 031)', function (): void {
     $this->article->update(['title' => 'Les livreurs à vélo en grève']);
     $book = Article::create(['media_id' => $this->article->media_id, 'feed_id' => $this->article->feed_id, 'guid' => 'b', 'url' => 'https://basta.example/b', 'title' => 'Un livre sur la Commune', 'first_seen_at' => now()->subDay()]);
+    app(ArticleClassifier::class)->classify([$book]); // sans « livreur », il n'est pas relu par le changement
     $editor = app(DictionaryEditor::class);
     $operation = app(AdminOperation::class);
 
@@ -149,4 +151,13 @@ it('recalcule le thème suggéré des catégories en attente quand le dictionnai
     expect($result['suggestions_changed'])->toBeGreaterThanOrEqual(1)
         ->and($pending->fresh()->theme)->toBe('ecologie-et-climat')
         ->and($reviewed->fresh()->theme)->toBe('culture');
+});
+
+it('ne relit que les articles qui contiennent un des mots changés', function (): void {
+    $other = Article::create(['media_id' => $this->article->media_id, 'feed_id' => $this->article->feed_id, 'guid' => 'c', 'url' => 'https://basta.example/c', 'title' => 'La réforme des retraites', 'first_seen_at' => now()->subDay()]);
+
+    $result = app(DictionaryEditor::class)->change('ecologie-et-climat', add: ['semenci']);
+
+    expect($result['articles_checked'])->toBe(1)
+        ->and($other->themes()->count())->toBe(0); // pas relu
 });
