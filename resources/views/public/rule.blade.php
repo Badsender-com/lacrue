@@ -18,7 +18,10 @@
         'jamais' => 'Ce que nous ne faisons jamais',
         'mesure' => 'Ce qui est mesuré',
         'reconfirmation' => 'Vous lisez toujours ?',
+        'code' => 'Le code et les listes',
     ];
+    $links = \App\Domain\Instance\InstanceLinks::fromConfig();
+    $source = $links->source();
 @endphp
 
 @push('styles')
@@ -164,6 +167,14 @@
                 <div class="lc-texte">
                     <p>Comme nous ne savons pas si vous ouvrez la lettre, nous vous le demandons. {{ $f['reconfirmBannerDays'] }} jours après votre dernière confirmation, un bandeau “Vous lisez toujours ?” apparaît en tête de lettre. Un clic sur “Oui, je lis toujours” suffit ; toute action enregistrée dans vos préférences compte aussi.</p>
                     <p>Sans réponse {{ $f['reconfirmPauseDays'] }} jours après la première lettre qui vous a posé la question, nous mettons vos envois en pause. Nous vous écrivons une dernière fois pour vous dire comment les reprendre. Sans nouvelle de vous, nous effaçons votre adresse {{ $f['reconfirmEraseMonths'] }} mois plus tard. Ce bandeau ne change rien au choix des articles.</p>
+                </div>
+            </section>
+
+            <section aria-labelledby="code">
+                <h2 id="code">{{ $sections['code'] }}</h2>
+                <div class="lc-texte">
+                    <p>{{ config('lacrue.instance_name', config('app.name')) }} tourne avec LaCrue, un logiciel libre sous licence AGPL : chacun peut lire son code, l’installer et le modifier ; une instance qui le modifie publie ses modifications sous la même licence.@if ($source) Le code est <a class="lc-lien" href="{{ $source['url'] }}" rel="noopener">{{ $source['label'] }}</a>.@endif</p>
+                    <p>Les listes de départ du classement y sont aussi : les mots des thèmes, les marqueurs et les rubriques ignorées (@if ($url = $links->sourceFile('data/dictionnaire.json'))<a class="lc-lien" href="{{ $url }}" rel="noopener"><code>data/dictionnaire.json</code></a>@else<code>data/dictionnaire.json</code>@endif), et les lieux (@if ($url = $links->sourceFile('data/lieux.json'))<a class="lc-lien" href="{{ $url }}" rel="noopener"><code>data/lieux.json</code></a>@else<code>data/lieux.json</code>@endif). Depuis, l’équipe ajuste les mots ici même : ceux en usage aujourd’hui, avec la date de chaque changement, sont sur la page <a class="lc-lien" href="{{ route('rule.words') }}">des mots du classement</a>.</p>
                 </div>
             </section>
         </div>

@@ -65,4 +65,25 @@ final class InstanceLinks
 
         return ['label' => $label, 'url' => $this->sourceUrl];
     }
+
+    /**
+     * Adresse d'un fichier du dépôt (« data/dictionnaire.json ») sur la branche principale, quand
+     * l'hébergeur du code est reconnu ; sinon null, et seul le lien vers le dépôt est donné.
+     */
+    public function sourceFile(string $path): ?string
+    {
+        $source = $this->source();
+        if ($source === null) {
+            return null;
+        }
+        $base = rtrim($source['url'], '/');
+        $path = ltrim($path, '/');
+
+        return match ($source['label']) {
+            'sur GitHub' => "{$base}/blob/main/{$path}",
+            'sur GitLab' => "{$base}/-/blob/main/{$path}",
+            'sur Codeberg' => "{$base}/src/branch/main/{$path}",
+            default => null,
+        };
+    }
 }

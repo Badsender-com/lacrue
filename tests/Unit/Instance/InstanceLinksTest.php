@@ -23,3 +23,13 @@ it('nomme l’hébergeur du code source quand il le reconnaît', function (?stri
     'pas https' => ['http://github.com/x/y', null],
     'absent' => [null, null],
 ]);
+
+it('donne l’adresse d’un fichier du dépôt chez un hébergeur reconnu', function (?string $url, ?string $expected): void {
+    expect((new InstanceLinks([], $url))->sourceFile('data/dictionnaire.json'))->toBe($expected);
+})->with([
+    'GitHub' => ['https://github.com/Badsender-com/lacrue', 'https://github.com/Badsender-com/lacrue/blob/main/data/dictionnaire.json'],
+    'GitLab' => ['https://gitlab.example.org/collectif/lacrue/', 'https://gitlab.example.org/collectif/lacrue/-/blob/main/data/dictionnaire.json'],
+    'Codeberg' => ['https://codeberg.org/collectif/lacrue', 'https://codeberg.org/collectif/lacrue/src/branch/main/data/dictionnaire.json'],
+    'autre' => ['https://code.example.org/lacrue', null],
+    'absent' => [null, null],
+]);

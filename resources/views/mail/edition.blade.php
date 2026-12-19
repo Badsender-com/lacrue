@@ -182,7 +182,7 @@
     <p class="small" style="margin:0 0 14px;"><a href="{{ $view->urls->preferences }}">Modifier mes préférences</a> · <a href="{{ $view->urls->pause }}">Faire une pause</a> · <a href="{{ $view->urls->unsubscribe }}">Me désinscrire</a></p>
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td class="art pied-filet" style="padding: 14px 0 0;">
       <p class="small" style="margin:0 0 14px;"><a href="{{ $view->urls->media }}">Les médias présentés</a> · <a href="{{ $view->urls->rule }}">Comment nous choisissons les articles</a> · <a href="{{ $base }}/confidentialite">Vie privée</a>@if (config('lacrue.feedback.link_in_letters')) · <a href="{{ $base }}/retour">Votre avis sur la lettre</a>@endif @if ($view->urls->webVersion) · <a href="{{ $view->urls->webVersion }}">Version en ligne</a>@endif</p>
-      <p class="small" style="margin:0;">{{ $view->instanceName }} est un logiciel libre, porté par l’équipe de Badsender, des spécialistes de l’email. Pas de publicité, pas de suivi d’ouverture.</p>
+      <p class="small" style="margin:0;">{{ $view->instanceName }} est un logiciel libre, porté par {{ config('lacrue.publisher') }}@if (filled(config('lacrue.publisher_description'))), {{ config('lacrue.publisher_description') }}@endif. Pas de publicité, pas de suivi d’ouverture.</p>
       @if ($view->expiresOn)<p class="small" style="margin:14px 0 0;"><span class="lien-discret" style="text-decoration:none;">Cette sélection expire le {{ $view->expiresOn }}.</span></p>@endif
     </td></tr></table>
   </td></tr>

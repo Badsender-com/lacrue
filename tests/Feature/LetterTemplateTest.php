@@ -198,3 +198,14 @@ it('rend le message de pause refondu', function (): void {
         ->toContain('la-crue-logo-inverse.png')
         ->not->toContain('L’info indépendante sort de son lit.');
 });
+
+it('dit qui porte l’instance d’après la configuration', function (): void {
+    [, $html, $text] = redesignRender();
+    expect($html)->toContain('porté par l’équipe de Badsender, des spécialistes de l’email.')
+        ->and($text)->toContain('porté par l’équipe de Badsender, des spécialistes de l’email.');
+
+    config(['lacrue.publisher' => 'l’association Exemple', 'lacrue.publisher_description' => '']);
+    [, $html, $text] = redesignRender();
+    expect($html)->toContain('porté par l’association Exemple. Pas')->not->toContain('Badsender')
+        ->and($text)->toContain('porté par l’association Exemple. Pas');
+});

@@ -161,7 +161,7 @@
                 <div class="lc-argument">@include('public.partials.icon', ['name' => 'media'])<div><h3>{{ $media->count() }} médias qui ne doivent rien à personne</h3><p>Francophones, choisis selon des critères publics. <a class="lc-lien" href="{{ route('media.index') }}">Voir qui ils sont</a></p></div></div>
                 <div class="lc-argument">@include('public.partials.icon', ['name' => 'regle'])<div><h3>Personne ne choisit pour vous. Pas même nous</h3><p>Un article par média et par rubrique, tiré au sort, les plus récents ayant plus de chances. La même règle pour tous, et elle est publique.</p></div></div>
                 <div class="lc-argument">@include('public.partials.icon', ['name' => 'prive'])<div><h3>Votre attention n’est pas à vendre</h3><p>Ni publicité, ni pistage, ni revente de votre adresse.</p></div></div>
-                <div class="lc-argument"><span aria-hidden="true"></span><div><h3>Un logiciel libre</h3><p>Porté par l’équipe de Badsender. Bientôt, d’autres pourront monter leur propre sélection.</p></div></div>
+                <div class="lc-argument"><span aria-hidden="true"></span><div><h3>Un logiciel libre</h3><p>Porté par {{ config('lacrue.publisher') }}. D’autres peuvent monter leur propre sélection avec le même logiciel.</p></div></div>
             </div>
         </aside>
     </div>

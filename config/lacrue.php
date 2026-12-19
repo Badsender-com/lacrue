@@ -22,6 +22,11 @@ return [
     // Nom affiché dans l'interface et les emails.
     'instance_name' => (env('LACRUE_INSTANCE_NAME') ?: 'La Crue'),
 
+    // Qui porte l'instance, dit dans le pied de page du site, l'inscription et la lettre
+    // (« porté par l’équipe de Badsender »), avec une précision facultative pour la lettre.
+    'publisher' => (env('LACRUE_PUBLISHER') ?: 'l’équipe de Badsender'),
+    'publisher_description' => env('LACRUE_PUBLISHER_DESCRIPTION', 'des spécialistes de l’email'),
+
     // Domaine public de l'instance (site, préférences, redirections /r/{code}).
     'domain' => (env('LACRUE_DOMAIN') ?: 'lacrue.media'),
 

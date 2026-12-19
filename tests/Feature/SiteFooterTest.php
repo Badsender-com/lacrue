@@ -24,3 +24,10 @@ it('n’affiche pas la ligne des réseaux sans aucun compte', function (): void 
 
     $this->get('/la-regle')->assertOk()->assertDontSee('Suivre ')->assertSee('sur GitHub');
 });
+
+it('dit qui porte l’instance d’après la configuration', function (): void {
+    config(['lacrue.publisher' => 'l’association Exemple']);
+
+    $this->get('/la-regle')->assertOk()->assertSee('porté par l’association Exemple.')->assertDontSee('équipe de Badsender');
+    $this->get('/')->assertOk()->assertSee('Porté par l’association Exemple.');
+});

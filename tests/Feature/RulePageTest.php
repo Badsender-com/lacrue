@@ -81,3 +81,14 @@ it('dit où intervient l’intelligence artificielle : jamais au quotidien, pour
         ->assertDontSee('relue à la main')
         ->assertDontSee('choisis à la main');
 });
+
+it('renvoie au code source et aux listes de départ', function (): void {
+    config(['lacrue.source_url' => 'https://github.com/Badsender-com/lacrue']);
+
+    $this->get('/la-regle')->assertOk()
+        ->assertSee('Le code et les listes')
+        ->assertSee('licence AGPL')
+        ->assertSee('href="https://github.com/Badsender-com/lacrue"', false)
+        ->assertSee('https://github.com/Badsender-com/lacrue/blob/main/data/dictionnaire.json', false)
+        ->assertSee('https://github.com/Badsender-com/lacrue/blob/main/data/lieux.json', false);
+});

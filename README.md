@@ -60,7 +60,7 @@ Avant de committer, activer le crochet qui bloque les secrets : `git config core
 - **Serveur de base** : PHP 8.3 avec SQLite, un cron qui lance `php artisan schedule:run` chaque minute, un worker `php artisan queue:work`, un compte SMTP. Toute la configuration passe par les variables d'environnement décrites dans `.env.example`.
 - **Clever Cloud** : c'est le choix de l'instance La Crue (PostgreSQL, cron et worker Clever Cloud, disque non persistant). Pas à pas dans `docs/deploiement-clever-cloud.md`.
 
-Une autre structure peut déployer sa propre instance, avec son nom (`LACRUE_INSTANCE_NAME`, `LACRUE_DOMAIN`, `LACRUE_CONTACT_EMAIL`) et sa liste de médias (`data/medias.csv`, puis l'administration). Le nom et le logo La Crue (`public/img`) sont réservés à l'instance de Badsender : une autre instance les remplace. Un guide complet pour une instance tierce reste à écrire (T42).
+Une autre structure peut déployer sa propre instance, avec son nom (`LACRUE_INSTANCE_NAME`, `LACRUE_DOMAIN`, `LACRUE_CONTACT_EMAIL`) et sa liste de médias (`data/medias.csv`, puis l'administration). Le nom et le logo La Crue (`public/img`) sont réservés à l'instance de Badsender : une autre instance les remplace. Le pas à pas est dans `docs/installation-instance.md`.
 
 ## Documentation
 
@@ -70,6 +70,7 @@ Une autre structure peut déployer sa propre instance, avec son nom (`LACRUE_INS
 | `docs/architecture.md` | le socle, le modèle de données, les algorithmes |
 | `docs/decisions/` | les choix d'architecture (ADR) |
 | `docs/roadmap.md`, `TASKS.md` | les étapes et les tâches |
+| `docs/installation-instance.md` | installer sa propre instance (serveur de base ou Clever Cloud) |
 | `docs/deploiement-clever-cloud.md` | le déploiement de l'instance La Crue |
 | `docs/operations-de-masse.md` | la marche à suivre pour une modification de masse en production |
 | `docs/vie-privee.md` | les mentions légales et le registre des traitements (page `/confidentialite`) |

@@ -100,7 +100,7 @@ Vie privée : {!! $base !!}/confidentialite
 @if (config('lacrue.feedback.link_in_letters'))
 Votre avis sur la lettre : {!! $base !!}/retour
 @endif
-{!! $view->instanceName !!} est un logiciel libre, porté par l’équipe de Badsender, des spécialistes de l’email. Pas de publicité, pas de suivi d’ouverture.
+{!! $view->instanceName !!} est un logiciel libre, porté par {!! config('lacrue.publisher') !!}@if (filled(config('lacrue.publisher_description'))), {!! config('lacrue.publisher_description') !!}@endif. Pas de publicité, pas de suivi d’ouverture.
 @if ($view->expiresOn)
 Cette sélection expire le {!! $view->expiresOn !!}.
 @endif
