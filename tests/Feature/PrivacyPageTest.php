@@ -11,7 +11,7 @@ it('rend la source docs/vie-privee.md : responsable, registre, cookies, droits, 
     $response = $this->get('/confidentialite');
 
     $response->assertOk()
-        ->assertSeeInOrder(['Mentions légales et vie privée', 'Responsable du traitement', 'Registre des traitements', 'Envoi de la lettre aux abonnés', 'Mesure des clics', 'Cookies', 'Vos droits', 'Historique des modifications'])
+        ->assertSeeInOrder(['Mentions légales et vie privée', 'Responsable du traitement', 'Registre des traitements', 'Envoi de la lettre aux personnes inscrites', 'Mesure des clics', 'Cookies', 'Vos droits', 'Historique des modifications'])
         ->assertSee('<table class="lc-table">', false);
     expect($response->headers->getCookies())->toBe([]);
 });

@@ -19,7 +19,7 @@ it('liste les médias à suivre avec la raison et le conseil du diagnostic', fun
         ->assertSee('À suivre (19)')
         ->assertSee('Climax')
         ->assertSee('Nous n’avons pas trouvé de flux RSS ou Atom pour ce média.')
-        ->assertSee('Activez-le, indiquez-le dans l’en-tête de vos pages');
+        ->assertSee('L’activer, l’indiquer dans l’en-tête des pages du site');
 });
 
 it('enregistre la note de l’équipe et la date du dernier contact', function (): void {

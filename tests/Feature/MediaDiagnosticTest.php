@@ -157,7 +157,7 @@ describe('vidéos et podcasts publiés seulement par une plateforme', function (
         expect(platformsCriterion($this->media, $this->own->id)?->outcome)->toBe('video')
             ->and(platformsCriterion($this->media, $this->youtube->id))->toBeNull();
 
-        $this->get('/medias/multi')->assertOk()->assertSee('Vos vidéos ne nous arrivent que par YouTube');
+        $this->get('/medias/multi')->assertOk()->assertSee('Les vidéos du média ne nous arrivent que par YouTube');
     });
 
     it('ne le dit pas quand le flux du média contient aussi des vidéos', function (): void {

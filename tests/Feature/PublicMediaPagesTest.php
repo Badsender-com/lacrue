@@ -126,7 +126,7 @@ it('explique sur sa fiche pourquoi un média sans flux n’est pas repris, avec 
         ->assertOk()
         ->assertSee('Pas encore repris')
         ->assertSee('Ce qui bloque')
-        ->assertSee('Activez-le, indiquez-le dans l’en-tête de vos pages')
+        ->assertSee('L’activer, l’indiquer dans l’en-tête des pages du site')
         ->assertSee('https://climaxfanzine.fr/newsletter');
 });
 
