@@ -136,6 +136,21 @@ describe('genres et payant', function (): void {
             ->and($matcher->hasGenre('enquete', 'Un titre', ['Social']))->toBeFalse();
     });
 
+    it('applique les motifs d’exclusion aux catégories, et ignore une catégorie trop longue', function (): void {
+        $matcher = new DictionaryMatcher(new Dictionary(
+            themes: [],
+            genres: ['enquete' => ['enquete']],
+            noise: [],
+            paywallMarkers: [],
+            genreExclusions: ['enquete' => ['\\benquet(er|ent)\\b', '\\benquetes? sociales?\\b']],
+        ));
+
+        expect($matcher->hasGenre('enquete', 'Un titre', ['Enquêter']))->toBeFalse() // axe éditorial de Terrestres
+            ->and($matcher->hasGenre('enquete', 'Un titre', ['Enquête sociale']))->toBeFalse() // procédure pénale (Paris-luttes)
+            ->and($matcher->hasGenre('enquete', 'Un titre', ['Enquêtes']))->toBeTrue()
+            ->and($matcher->hasGenre('enquete', 'Un titre', [str_repeat('un fragment de phrase collé ', 4).'enquête']))->toBeFalse();
+    });
+
     it('reconnaît un marqueur de contenu payant', function (): void {
         expect($this->matcher->hasPaywallMarker('Réservé aux abonnés'))->toBeTrue()
             ->and($this->matcher->hasPaywallMarker('Premium'))->toBeTrue()
@@ -194,7 +209,35 @@ describe('dictionnaire réel', function (): void {
         ['COP31', false],
         ['Mouvement lycéen 2026', false],
         ['Gaza 2023-2025', false],
+        ['A1', true], // codes d'emplacement de page d'accueil (Télé Millevaches)
+        ['Une-1', true],
+        ['1852,1798', true],
+        ['30 novembre', true],
+        ['Été 2026', true],
+        ['Sans étiquette', true],
+        ['1er mai', false],
+        ['Mai 68', false],
     ]);
+
+    it('ne donne pas le genre enquête aux procédures, suites et demandes d’enquête', function (string $title, bool $genre): void {
+        expect($this->real->hasGenre('enquete', $title))->toBe($genre);
+    })->with([
+        ['Le maire ciblé par deux enquêtes', false],
+        ['La justice ouvre enfin une enquête', false],
+        ['Les syndicats réclament une enquête indépendante', false],
+        ['La direction réagit à notre enquête', false],
+        ['Répondez à l’enquête lecteurs 2026', false],
+        ['Rencontre avec des journalistes d’investigation', false],
+        ['Une enquête pour escroquerie visant l’élu', false],
+        ['Notre enquête sur les bassines', true],
+        ['Enquête : les sous-traitants du nucléaire', true],
+    ]);
+
+    it('ne donne pas le genre par une catégorie qui répond à un motif d’exclusion', function (): void {
+        expect($this->real->hasGenre('enquete', 'Un titre', ['Enquête sociale']))->toBeFalse()
+            ->and($this->real->hasGenre('enquete', 'Un titre', ['Commissions d’enquête']))->toBeFalse()
+            ->and($this->real->hasGenre('enquete', 'Un titre', ['Enquêtes']))->toBeTrue();
+    });
 
     it('ne range pas « article » en culture', function (): void {
         expect($this->real->themes('Un article de fond'))->not->toHaveKey('culture-et-idees');

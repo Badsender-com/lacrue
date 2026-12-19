@@ -20,6 +20,9 @@ final class DictionaryMatcher
 {
     public const SHORT_ROOT_MAX = 3;
 
+    /** Au-delà (caractères, une fois normalisée), une catégorie est un bout de phrase, pas une rubrique : elle ne donne pas le genre. */
+    public const MAX_GENRE_CATEGORY = 80;
+
     /** @var array<string, list<list<string>>> slug => racines découpées en mots */
     private array $themeRoots = [];
 
@@ -138,7 +141,9 @@ final class DictionaryMatcher
      * le média déclare (catégories du flux, rubriques de l'adresse).
      *
      * Un motif d'exclusion qui répond dans le texte (« le parquet ouvre une enquête ») l'empêche de
-     * donner le genre à lui seul ; ce que le média déclare compte toujours (catégorie « Enquêtes »).
+     * donner le genre à lui seul. Ce que le média déclare compte (catégorie « Enquêtes »), sauf une
+     * catégorie qui répond elle-même à un motif (« Enquête sociale », « Enquêter ») ou trop longue
+     * pour être une rubrique (un bout de phrase collé dans les étiquettes).
      *
      * @param  list<string>  $declared  catégories du flux et rubriques de l'adresse
      */
@@ -146,19 +151,31 @@ final class DictionaryMatcher
     {
         $roots = $this->genreRoots[$genre] ?? [];
         foreach ($declared as $value) {
+            $normalized = $this->normalizer->normalize($value);
+            if (mb_strlen($normalized) > self::MAX_GENRE_CATEGORY || $this->isGenreExcluded($genre, $normalized)) {
+                continue;
+            }
             if ($this->matchingRoots($roots, $this->words($value)) !== []) {
                 return true;
             }
         }
 
-        $normalized = $this->normalizer->normalize($text);
-        foreach ($this->genreExclusions[$genre] ?? [] as $pattern) {
-            if (preg_match($pattern, $normalized) === 1) {
-                return false;
-            }
+        if ($this->isGenreExcluded($genre, $this->normalizer->normalize($text))) {
+            return false;
         }
 
         return $this->matchingRoots($roots, $this->words($text)) !== [];
+    }
+
+    private function isGenreExcluded(string $genre, string $normalized): bool
+    {
+        foreach ($this->genreExclusions[$genre] ?? [] as $pattern) {
+            if (preg_match($pattern, $normalized) === 1) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     public function hasPaywallMarker(string $text): bool

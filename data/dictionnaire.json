@@ -316,21 +316,34 @@
       "reportage"
     ]
   },
-  "_note_genres_exclusions": "Motifs (expressions régulières) comparés au titre normalisé (minuscules, sans accents, ponctuation en espaces), avec le dernier segment de l'adresse. Un motif qui répond empêche le titre seul de donner le genre : « le parquet ouvre une enquête » parle d'une procédure, pas d'un travail d'enquête du média. Une catégorie ou une rubrique d'adresse du média (« Enquêtes ») donne toujours le genre.",
+  "_note_genres_exclusions": "Motifs (expressions régulières) comparés au titre normalisé (minuscules, sans accents, ponctuation en espaces), avec le dernier segment de l'adresse, et à chaque catégorie du flux. Un motif qui répond empêche le titre seul de donner le genre : « le parquet ouvre une enquête » parle d'une procédure, pas d'un travail d'enquête du média ; « réagit à notre enquête » parle d'une enquête déjà publiée. Une catégorie qui répond à un motif (« Enquête sociale », « Enquêter ») ne donne pas le genre ; une catégorie ou une rubrique d'adresse du média (« Enquêtes ») le donne toujours.",
   "genres_exclusions": {
     "enquete": [
-      "\\b(ouvre|ouvrent|ouvert|ouverte|ouverts|ouvertes|ouverture|ouvrir|rouvre|rouvert|rouverte|reouverture|classe|classee|cloture|confie|confiee|charge|chargee|chargees)( (d|de|une|l|un|des|la|son|sa|leur|cette|nouvelle|deux|plusieurs)){0,2} enquetes?\\b",
+      "\\b(ouvre|ouvrent|ouvert|ouverte|ouverts|ouvertes|ouverture|ouvrir|rouvre|rouvert|rouverte|reouverture|classe|classee|cloture|confie|confiee|charge|chargee|chargees)( (d|de|une|l|un|des|la|son|sa|leur|cette|nouvelle|deux|plusieurs|enfin|aussi|egalement|deja)){0,2} enquetes?\\b",
       "\\benquetes? (judiciaires?|preliminaires?|penales?|administratives?|internes?|disciplinaires?|publiques?|ouvertes?|en cours|de flagrance|de voisinage|d opinion|criminelles?)\\b",
       "\\benquetes? (de la |de l |du |des |de )(police|gendarmerie|gendarmes|policiers|igpn|igs|iggn|parquet|pnf|pnat|juges?|justice|douanes?|enqueteurs|insee)\\b",
       "\\bsous (le coup d )?(une |l |cette )?enquetes?\\b",
-      "\\b(objet|cible|vise|visee|vises|visees|visant) (d |par )?(une |l |plusieurs |des )?enquetes?\\b",
+      "\\b(objet|cible|vise|visee|vises|visees|visant) (d |par )?(une |l |plusieurs |des |deux |trois )?enquetes?\\b",
       "\\b(selon|d apres|revele par|revelee par|reveles par|revelees par) (une |l |la |les |cette |des )?(enquetes?|revelations?|investigations?)\\b",
-      "\\bcommissions? d enquete\\b",
+      "\\bcommissions? d enquetes?\\b",
       "\\benqueteurs?\\b",
       "\\bl enquete (est|etait|a|avait|avance|avancent|pietine|traine|patine|se poursuit|continue|reste|n a|n est|n avance)\\b",
       "\\b(sur|de|a propos d|autour d|lecture d) enquete sur\\b",
       "\\benquet(er|ent|ait|aient)\\b",
-      "\\b(censure|retrait|suppression|attaque contre|plainte contre) (de |d )?l enquete\\b"
+      "\\b(censure|retrait|suppression|attaque contre|plainte contre) (de |d )?l enquete\\b",
+      "\\bimpliques? dans (l |une |cette )?enquete\\b",
+      "\\benquetes? pour (violences?|escroqueries?|viols?|agressions?|harcelement|meurtres?|homicides?|fraudes?|corruption|detournements?|abus|diffamation|menaces?|vols?|trafics?|blanchiment|prise illegale|favoritisme)\\b",
+      "\\benquetes? (americaines?|federales?)\\b",
+      "\\b(repondez|repondre|participez|participer|remplissez|remplir) a (l |une |notre |cette )?enquete\\b",
+      "\\benquetes? (lecteurs?|lectrices?|de lectorat|de satisfaction)\\b",
+      "\\b(complements? au|suite au|suite du) reportage\\b",
+      "\\bjournalis(me|tes?) d investigation\\b",
+      "\\bapres (les |la )?revelations? d",
+      "\\bles dessous de (l |notre |cette )?enquete\\b",
+      "\\belements? d enquetes?\\b",
+      "\\b(reclame|reclament|reclamer|demande|demandent|demander|exige|exigent|exiger|appelle a|appellent a) (une |l |d une |des |de nouvelles )?enquetes?\\b",
+      "\\b(repond|repondent|reagit|reagissent|reaction|reactions|suite|suites) a (notre |l |cette )?enquete\\b",
+      "\\benquetes? sociales?( rapides?)?\\b"
     ]
   },
   "bruit": [
@@ -406,15 +419,36 @@
     "emission radio",
     "photos",
     "brochures",
-    "discussions debats"
+    "discussions debats",
+    "category",
+    "sous la manchette",
+    "premiere sous manchette",
+    "infos locales",
+    "sans etiquette",
+    "journaux",
+    "les articles",
+    "newsfeed",
+    "index php",
+    "api",
+    "shorts",
+    "pod",
+    "show",
+    "episodes",
+    "episode"
   ],
-  "_note_bruit_motifs": "Motifs (expressions régulières) comparés à la catégorie normalisée (minuscules, sans accents, ponctuation en espaces) : une catégorie qui y répond est ignorée, comme la liste « bruit ». Pour les rubriques qui changent à chaque numéro ou chaque jour : dates d'édition, numéros, codes de mise en page.",
+  "_note_bruit_motifs": "Motifs (expressions régulières) comparés à la catégorie normalisée (minuscules, sans accents, ponctuation en espaces) : une catégorie qui y répond est ignorée, comme la liste « bruit ». Pour les rubriques qui changent à chaque numéro ou chaque jour : dates d'édition, numéros, saisons, codes de mise en page (« A1 », « Une-1 »), listes de numéros, et les catégories de plus de 100 caractères (bouts de phrase collés dans les étiquettes).",
   "bruit_motifs": [
     "^edition du \\d",
     "\\d{4} \\d{1,2} \\d{1,2}",
     "\\b(numero|no|n) ?\\d+\\b",
     "^\\d+$",
-    "^\\d{2} \\d{2} "
+    "^\\d{2} \\d{2} ",
+    "^[a-z]\\d$",
+    "^une \\d+$",
+    "^\\d+( \\d+)+$",
+    "^\\d{1,2} (janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre)( \\d{4})?$",
+    "^(printemps|ete|automne|hiver) \\d{4}$",
+    "^.{101,}$"
   ],
   "payant": [
     "edition abonnes",
@@ -422,7 +456,8 @@
     "abonnes",
     "reserve aux abonnes",
     "premium",
-    "payant"
+    "payant",
+    "reserve aux membres"
   ],
   "_note_libre": "Marqueurs d'accès libre, cherchés dans les catégories seulement (pas dans les titres : « transports gratuits »). Pour un média mixte, un article marqué libre n'est pas réservé aux abonnés. Liste à relire.",
   "libre": [
@@ -448,7 +483,9 @@
     "brand content",
     "sponsored",
     "publi communique",
-    "publicommunique"
+    "publicommunique",
+    "infos partenaires",
+    "article partenaire"
   ],
   "_note_sponsorise_debut_extrait": "Mentions de contenu sponsorisé cherchées au tout début de l'extrait seulement (ADR 027, révisé le 7 décembre 2026) : certains médias n'écrivent la mention qu'en tête du texte (« Article publié dans le cadre d'un partenariat »). L'extrait n'est jamais lu ailleurs pour cela : un article qui parle de publicité ne doit pas être écarté. Mêmes règles que les mots des thèmes.",
   "sponsorise_debut_extrait": [
@@ -490,6 +527,9 @@
     "infos globales",
     "ailleurs en France",
     "vu d'ailleurs",
-    "ailleurs dans le monde"
+    "ailleurs dans le monde",
+    "Ça marche ailleurs",
+    "À lire sur d'autres sites",
+    "Jusqu'au bout du monde"
   ]
 }

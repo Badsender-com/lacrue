@@ -40,7 +40,10 @@
     "Agde",
     "Réunion",
     "Digne",
-    "Champagne"
+    "Champagne",
+    "Vire",
+    "L'Aigle",
+    "Corse"
   ],
   "_note_personnes": "Noms de lieu qui sont aussi des prénoms ou des noms de famille. Ils ne comptent pas quand ils touchent un autre mot à majuscule qui n'est pas un lieu (« Aude Lancelin », « Lucas Digne », « Cher Teddy Riner »), sauf juste après une préposition de lieu (« à Nancy Métropole »). La liste dit une propriété du nom, pas des articles : une nouvelle « Aude X » est écartée sans rien ajouter. Elle reste courte, parce que la règle coûte de vrais lieux dans les noms d'organisation (« FC Metz », « Lorraine Cœur d'Acier » n'y sont donc pas).",
   "aussi_des_personnes": [
@@ -83,7 +86,16 @@
     "Réunion du",
     "Réunion de",
     "Réunion des",
-    "Réunion d'"
+    "Réunion d'",
+    "Grande-Bretagne",
+    "du Nord et du Sud",
+    "perdre le Nord",
+    "perd le Nord",
+    "passage de la Manche",
+    "traversée de la Manche",
+    "Accord de Paris",
+    "Accords de Paris",
+    "gare de Lyon"
   ],
   "_note_composes": "Noms reconnus seulement seuls, pas liés à un autre mot par un trait d'union : « Nord » est le département, mais « Nord-Kivu » (RDC), « Rhénanie-du-Nord » ou « Nord-Ouest » ne sont pas en France. Les noms composés de la liste (« Nord-Pas-de-Calais ») restent reconnus.",
   "hors_noms_composes": [
@@ -525,11 +537,13 @@
         "Meaux",
         "Mantes-la-Jolie",
         "Gennevilliers",
-        "Bagnolet"
+        "Bagnolet",
+        "Noisy-le-Sec"
       ],
       "alias": [
         "Région parisienne",
-        "Grand Paris"
+        "Grand Paris",
+        "iledefrance"
       ]
     },
     {
@@ -570,7 +584,16 @@
         "Lisieux",
         "Coutances",
         "Fécamp",
-        "Flers"
+        "Flers",
+        "Vire",
+        "Avranches",
+        "Granville",
+        "Argentan",
+        "L'Aigle",
+        "Mortagne-au-Perche",
+        "Bellême",
+        "Bernay",
+        "Condé-sur-Sarthe"
       ],
       "alias": [
         "Cotentin",
@@ -665,7 +688,11 @@
         "Périgord",
         "Plateau de Millevaches",
         "Millevaches",
-        "Entre-deux-Mers"
+        "Entre-deux-Mers",
+        "Pays basque Nord",
+        "Iparralde",
+        "nouvelleaquitaine",
+        "paysbasque"
       ]
     },
     {
@@ -796,7 +823,7 @@
         "Notre-Dame-des-Landes"
       ],
       "alias": [
-        "Sarthe, Mayenne"
+        "paysdelaloire"
       ]
     },
     {
@@ -971,7 +998,13 @@
         "Anvers",
         "Gand",
         "Mons",
-        "Louvain-la-Neuve"
+        "Louvain-la-Neuve",
+        "Hainaut",
+        "Brabant wallon",
+        "Brabant flamand",
+        "Flandre-Occidentale",
+        "Flandre-Orientale",
+        "Limbourg"
       ]
     },
     {
@@ -986,7 +1019,22 @@
         "Fribourg",
         "Valais",
         "Vaud",
-        "Bienne"
+        "Bienne",
+        "Suisse romande",
+        "Tessin",
+        "Argovie",
+        "Bâle",
+        "Lucerne",
+        "Saint-Gall",
+        "Grisons",
+        "Soleure",
+        "Thurgovie",
+        "Schwytz",
+        "Zoug",
+        "Glaris",
+        "Schaffhouse",
+        "Jura bernois",
+        "canton du Jura"
       ]
     },
     {

@@ -69,6 +69,22 @@ it('neutralise les expressions où un nom de département n’est pas un lieu', 
     ['Les missiles de la Corée du Nord'],
     ['Pétrole en mer du Nord'],
     ['Un projet de loi pour le fleuve Loire'],
+    ['La Grande-Bretagne quitte l’accord'],
+    ['Le passage de la Manche reste mortel'],
+    ['Il ne faut pas perdre le Nord'],
+    ['L’Accord de Paris a dix ans'],
+    ['Grève à la gare de Lyon'],
+    ['Un plat très corsé'],
+]);
+
+it('reconnaît les lieux ajoutés après la revue des médias', function (string $text, array $expected): void {
+    expect($this->places->regions($text))->toEqualCanonicalizing($expected);
+})->with([
+    ['Manifestation à Vire', ['normandie']],
+    ['Le centre pénitentiaire de Condé-sur-Sarthe', ['normandie']],
+    ['Tribune depuis le Pays Basque Nord', ['nouvelle-aquitaine']],
+    ['#nouvelleaquitaine', ['nouvelle-aquitaine']],
+    ['Un projet à Noisy-le-Sec', ['ile-de-france']],
 ]);
 
 it('reconnaît encore le Nord quand c’est le département', function (): void {
