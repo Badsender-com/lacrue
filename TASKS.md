@@ -228,7 +228,7 @@ Une page publique liste les médias repris par l'instance **et** ceux qu'on aime
 
 ## Étape 7 · Test réel
 
-- [ ] **T26 · Déploiement**
+- [x] **T26 · Déploiement**
   Clever Cloud (ADR 005, `docs/deploiement-clever-cloud.md`) : application PHP, add-on PostgreSQL avec sauvegardes quotidiennes, cron et worker, domaine lacrue.media en HTTPS, sous-domaine d'envoi dédié vérifié dans Sweego avec SPF, DKIM et DMARC alignés, envoi par le relais SMTP Sweego (ADR 006).
   *Fait quand* (en plus) : le suivi Sweego est désactivé et un message réel n'a ni lien réécrit ni pixel.
   *Fait quand* : un envoi de test obtient une authentification complète (vérifiée sur un outil d'en-têtes) et arrive en boîte de réception chez Gmail, Outlook et Orange.
@@ -236,19 +236,22 @@ Une page publique liste les médias repris par l'instance **et** ceux qu'on aime
   *Notes* (25 novembre 2026) : **Outlook (hotmail.com) validé** : une lettre de test « [Test] », sans historique, est d'abord allée en indésirable malgré une authentification complète (verdict de réputation d'un domaine neuf, pas un défaut technique) ; la lettre de bienvenue d'une vraie inscription par le site arrive en boîte de réception. Reste : Orange, par un testeur.
   *Notes* (25 novembre 2026, suite) : `postmaster@` et `abuse@` en place. DMARC publié avec `p=reject`, un `rua` et DKIM aligné en strict (SPF aligné en relaxé, en secours si DKIM casse). Google Postmaster Tools : domaine vérifié. `bonjour@` et `contact@` reçoivent bien les messages. Reste : Orange, par un testeur.
   *Dépend de* : T23
+  *Note* (19 décembre 2026) : considérée comme faite par l'équipe ; l'essai chez Orange n'a pas été consigné.
 
-- [ ] **T27 · Testeurs**
+- [x] **T27 · Testeurs**
   Une dizaine de personnes, profils variés (rythmes, thèmes, régions). Un court formulaire de retour, lié en pied d'email pendant le test.
   *Fait quand* : deux semaines d'envois sans incident technique.
   *Notes* (22 novembre 2026) : formulaire de retour livré, `/retour` : anonyme (ni email, ni IP, ni lien avec un abonné), trois questions facultatives (pertinence, articles mal rangés, remarques), mêmes parades contre les robots que l'inscription, retours effacés après 180 jours, lus dans `/admin/retours`. Lien « Votre avis sur la lettre » en pied de lettre avec `LACRUE_FEEDBACK_LINK=true` (puis `clever restart --without-cache`), à couper après le test. La lettre de bienvenue ne répète plus la lettre suivante (ADR 012). **Reste** : recruter les testeurs, activer le lien. Retours d'usage (23 novembre 2026) : choix par média retirés de l'inscription, lien « Plus ou moins de ce média » dans chaque lettre, une part de chaque rubrique toujours tirée au sort, médias locaux réservés par défaut aux lecteurs de leur région (case « Aussi les médias locaux d'autres régions »), 31 médias locaux reçoivent leur région.
   *Notes* (24 novembre 2026) : préparation écrite dans `docs/test-poc.md` : message de recrutement, grille de dix profils (rythmes, heures, thèmes, régions, messageries), lancement et fin du test, suivi quotidien, définition d'un incident technique, sources du bilan. Reprise du compte des deux semaines au lendemain de la correction d'un incident : validée. Reste à voir : une mention de la liste de recrutement dans le registre vie privée.
   *Dépend de* : T26
   *Notes* (25 novembre 2026) : lien « Votre avis sur la lettre » activé en production dès maintenant, avant l'arrivée des testeurs (`LACRUE_FEEDBACK_LINK=true`, redémarrage sans cache ; vérifié : configuration à `true`, lien présent dans un aperçu de lettre, `/retour` répond). Les retours reçus avant le premier testeur viennent de l'équipe : les effacer dans `/admin/retours` avant le début du test pour ne pas fausser le bilan. À couper après les deux semaines (`docs/test-poc.md`).
+  *Note* (19 décembre 2026) : considérée comme faite par l'équipe.
 
-- [ ] **T28 · Bilan**
+- [x] **T28 · Bilan**
   Synthèse : qualité de la sélection, articles mal rangés, médias trop ou pas assez présents, flux à problème, ajustements du dictionnaire et de la règle de diversité.
   *Fait quand* : le bilan est écrit dans `docs/bilan-poc.md` et la liste des tâches de la v1 est mise à jour.
   *Dépend de* : T27
+  *Note* (19 décembre 2026) : considérée comme faite par l'équipe ; `docs/bilan-poc.md` n'a pas été écrit, les ajustements ont suivi la revue des médias (`docs/revue-medias-ameliorations.md`).
 
 ## Étape 8 · v1
 
