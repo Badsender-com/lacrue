@@ -14,7 +14,7 @@ namespace App\Domain\Classification;
  * - une racine de plusieurs mots se reconnaît dans cet ordre, chaque mot suivant les deux règles
  *   (« mega bassine » : « méga-bassines ») ;
  * - un mot exclu d'un thème (ADR 031) ne compte pour aucune racine de ce thème, avec la même règle
- *   de début de mot (« livreur » écarte « livreurs » de la racine « livre » de Culture et idées).
+ *   de début de mot (« livreur » écarte « livreurs » de la racine « livre » de Culture et arts).
  */
 final class DictionaryMatcher
 {

@@ -57,6 +57,37 @@
       ]
     },
     {
+      "slug": "villes-campagnes-et-transports",
+      "label": "Villes, campagnes et transports",
+      "mots": [
+        "urbanis",
+        "urbain",
+        "periurbain",
+        "amenagement du territoire",
+        "transport",
+        "mobilite",
+        "velo",
+        "trains",
+        "ferroviaire",
+        "sncf",
+        "tgv",
+        "tramway",
+        "le metro",
+        "du metro",
+        "en metro",
+        "autobus",
+        "covoiturage",
+        "voiture",
+        "pieton",
+        "aeroport",
+        "rural",
+        "ruraux",
+        "centre ville",
+        "petites villes",
+        "villes moyennes"
+      ]
+    },
+    {
       "slug": "politique-et-institutions",
       "label": "Politique et institutions",
       "mots": [
@@ -260,8 +291,8 @@
       ]
     },
     {
-      "slug": "culture-et-idees",
-      "label": "Culture et idées",
+      "slug": "culture-et-arts",
+      "label": "Culture et arts",
       "mots": [
         "culture",
         "litterature",
@@ -270,20 +301,25 @@
         "musique",
         "art",
         "theatre",
-        "histoire",
-        "philosophie",
-        "idees",
-        "essai",
         "bd",
         "bande dessinee",
         "poesie",
-        "critique",
-        "expo",
-        "chronique",
-        "entretien",
-        "debat",
+        "expo"
+      ]
+    },
+    {
+      "slug": "idees-histoire-et-sciences",
+      "label": "Idées, histoire et sciences",
+      "mots": [
+        "histoire",
+        "historien",
+        "idees",
+        "philosoph",
         "religion",
-        "science"
+        "science",
+        "sociolog",
+        "anthropolog",
+        "intellectuel"
       ]
     },
     {

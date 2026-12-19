@@ -20,7 +20,7 @@ Le logiciel et sa première instance portent le même nom. Cette instance, **La 
 
 La Crue est en ligne depuis novembre 2026 et passe son premier test réel avec une dizaine de lecteurs. Ce qui fonctionne :
 
-- collecte des flux (relève adaptée au rythme de chaque média), classement en 14 thèmes et en rubriques locales ;
+- collecte des flux (relève adaptée au rythme de chaque média), classement en 16 thèmes et en rubriques locales ;
 - inscription sans compte, où la première lettre sert de confirmation ; centre de préférences, pause et désinscription en un clic (`List-Unsubscribe`) ;
 - envois quotidiens, biquotidiens ou hebdomadaires, à l'heure du lecteur et dans son fuseau ;
 - pages publiques : les médias repris et leur fiche, la règle de sélection, les mentions légales et le registre des traitements ;

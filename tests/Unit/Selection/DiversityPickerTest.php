@@ -124,7 +124,7 @@ it('ne dépasse pas la limite, même avec les médias prioritaires, et garde sa 
 });
 
 it('trie la rubrique du plus récent au plus ancien', function (): void {
-    $picked = $this->picker->pick([candidate(1, 1, '2026-11-21 06:00'), candidate(2, 2, '2026-11-21 11:00'), candidate(3, 3, '2026-11-21 09:00')], 3, 'culture-et-idees', '2026-11-21');
+    $picked = $this->picker->pick([candidate(1, 1, '2026-11-21 06:00'), candidate(2, 2, '2026-11-21 11:00'), candidate(3, 3, '2026-11-21 09:00')], 3, 'culture-et-arts', '2026-11-21');
 
     expect(ids($picked))->toBe([2, 3, 1]);
 });

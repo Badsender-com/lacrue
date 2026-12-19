@@ -115,9 +115,9 @@ describe('les outils', function (): void {
             ->assertOk()->assertSee('"articles_changed"');
         expect(ThemeWord::where('word', 'semenci')->exists())->toBeFalse();
 
-        AdminServer::actingAs($this->admin)->tool(Tools\ChangeDictionaryWordsTool::class, ['theme' => 'culture-et-idees', 'exclude' => ['livreur'], 'apply' => true])
+        AdminServer::actingAs($this->admin)->tool(Tools\ChangeDictionaryWordsTool::class, ['theme' => 'culture-et-arts', 'exclude' => ['livreur'], 'apply' => true])
             ->assertOk()->assertSee('"excluded"');
-        AdminServer::actingAs($this->admin)->tool(Tools\DictionaryTool::class, ['theme' => 'culture-et-idees', 'text' => 'Les livreurs et leurs livres'])
+        AdminServer::actingAs($this->admin)->tool(Tools\DictionaryTool::class, ['theme' => 'culture-et-arts', 'text' => 'Les livreurs et leurs livres'])
             ->assertOk()->assertSee('"exclusions"')->assertSee('livreur');
     });
 
@@ -165,9 +165,9 @@ describe('les outils', function (): void {
         $feed = Feed::whereHas('media', fn ($q) => $q->where('slug', 'alpha'))->firstOrFail();
         $article = Article::create(['media_id' => $feed->media_id, 'feed_id' => $feed->id, 'guid' => 'serie', 'url' => 'https://alpha.example/serie', 'title' => 'Épisode 12', 'published_at' => now(), 'first_seen_at' => now()]);
 
-        AdminServer::actingAs($this->admin)->tool(Tools\UpdateFeedTool::class, ['feed_id' => $feed->id, 'theme' => 'culture-et-idees', 'apply' => true])
-            ->assertOk()->assertSee('"theme":"culture-et-idees"');
-        expect($article->themes()->pluck('theme')->all())->toBe(['culture-et-idees']);
+        AdminServer::actingAs($this->admin)->tool(Tools\UpdateFeedTool::class, ['feed_id' => $feed->id, 'theme' => 'culture-et-arts', 'apply' => true])
+            ->assertOk()->assertSee('"theme":"culture-et-arts"');
+        expect($article->themes()->pluck('theme')->all())->toBe(['culture-et-arts']);
 
         AdminServer::actingAs($this->admin)->tool(Tools\UpdateFeedTool::class, ['feed_id' => $feed->id, 'theme' => 'pas-un-theme', 'apply' => true])
             ->assertHasErrors();

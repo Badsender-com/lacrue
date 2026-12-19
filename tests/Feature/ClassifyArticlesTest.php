@@ -68,10 +68,10 @@ it('remplace le classement précédent quand on reclasse', function (): void {
     expect($article->themes()->pluck('theme')->all())->toBe(['luttes-et-mouvements']);
 
     $media->themes()->delete();
-    $media->themes()->create(['theme' => 'culture-et-idees', 'rank' => 1]);
+    $media->themes()->create(['theme' => 'culture-et-arts', 'rank' => 1]);
     $this->artisan('lacrue:classify', ['--all' => true])->assertSuccessful()->expectsOutputToContain('1 articles classés');
 
-    expect($article->themes()->pluck('theme')->all())->toBe(['culture-et-idees']);
+    expect($article->themes()->pluck('theme')->all())->toBe(['culture-et-arts']);
 });
 
 it('range d’après les mots quand aucune catégorie validée ne le fait, puis d’après le média en dernier recours', function (): void {
@@ -129,7 +129,7 @@ it('reclasse à l’essai sans rien enregistrer, et dit ce qui changerait', func
     app(ArticleClassifier::class)->classify([$article]);
 
     $media->themes()->delete();
-    $media->themes()->create(['theme' => 'culture-et-idees', 'rank' => 1]);
+    $media->themes()->create(['theme' => 'culture-et-arts', 'rank' => 1]);
     $this->artisan('lacrue:classify', ['--all' => true, '--dry-run' => true])
         ->assertSuccessful()
         ->expectsOutputToContain('Essai : 1 articles sur 1 changeraient de thèmes')

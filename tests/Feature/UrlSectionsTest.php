@@ -31,7 +31,7 @@ function sectionsFeedBody(): string
 function sectionsMedia(): Media
 {
     $media = Media::create(['slug' => 'radio-vallees', 'name' => 'Radio des vallées', 'website_url' => 'https://radio-vallees.example/']);
-    $media->themes()->create(['theme' => 'culture-et-idees', 'rank' => 1]);
+    $media->themes()->create(['theme' => 'culture-et-arts', 'rank' => 1]);
     $media->feeds()->create(['url' => SECTIONS_FEED]);
 
     return $media;
@@ -59,7 +59,7 @@ it('ne range pas un article par les mots de sa rubrique d’adresse, mais par sa
     $article = Article::where('guid', 'a1')->sole();
     $mapping = CategoryMapping::where('media_id', $media->id)->where('normalized_value', 'penser les luttes')->sole();
 
-    expect($article->themes()->pluck('theme')->all())->toBe(['culture-et-idees']) // thème du média : « luttes » n'est pas lu comme un mot
+    expect($article->themes()->pluck('theme')->all())->toBe(['culture-et-arts']) // thème du média : « luttes » n'est pas lu comme un mot
         ->and($mapping->status)->toBe(MappingStatus::Proposed)
         ->and($mapping->value)->toBe('/penser-les-luttes/')
         ->and($mapping->theme)->toBe('luttes-et-mouvements'); // suggestion du dictionnaire, à valider

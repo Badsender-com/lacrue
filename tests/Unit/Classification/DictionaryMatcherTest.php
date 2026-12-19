@@ -240,6 +240,6 @@ describe('dictionnaire réel', function (): void {
     });
 
     it('ne range pas « article » en culture', function (): void {
-        expect($this->real->themes('Un article de fond'))->not->toHaveKey('culture-et-idees');
+        expect($this->real->themes('Un article de fond'))->not->toHaveKey('culture-et-arts');
     });
 });

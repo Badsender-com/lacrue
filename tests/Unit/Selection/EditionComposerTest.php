@@ -14,7 +14,7 @@ use App\Enums\Paywalled;
 
 const BASTA = 1;
 const MEDIAPART = 2;
-const ALL_THEMES = ['ecologie-et-climat', 'social-et-travail', 'politique-et-institutions', 'luttes-et-mouvements', 'international', 'culture-et-idees'];
+const ALL_THEMES = ['ecologie-et-climat', 'social-et-travail', 'politique-et-institutions', 'luttes-et-mouvements', 'international', 'culture-et-arts'];
 
 function card(int $id, int $media, array $themes, array $overrides = []): ArticleCard
 {
@@ -39,15 +39,15 @@ function fixedArticles(): array
         card(10, 4, ['ecologie-et-climat', 'social-et-travail'], ['hasImage' => true]), card(11, 5, ['social-et-travail']),
         card(12, 6, ['social-et-travail'], ['format' => ContentFormat::Podcast]), card(13, 7, ['luttes-et-mouvements']),
         card(14, 8, ['politique-et-institutions'], ['isInvestigation' => true]), card(15, 9, ['international']),
-        card(16, 9, ['culture-et-idees'], ['format' => ContentFormat::Video]),
+        card(16, 9, ['culture-et-arts'], ['format' => ContentFormat::Video]),
         // Médias locaux d'Auvergne-Rhône-Alpes (10, 11)
-        card(20, 10, ['culture-et-idees'], ['regions' => ['auvergne-rhone-alpes']]), card(21, 10, ['luttes-et-mouvements'], ['regions' => ['auvergne-rhone-alpes']]),
+        card(20, 10, ['culture-et-arts'], ['regions' => ['auvergne-rhone-alpes']]), card(21, 10, ['luttes-et-mouvements'], ['regions' => ['auvergne-rhone-alpes']]),
         card(22, 11, [], ['regions' => ['auvergne-rhone-alpes']]),
         // Médias étrangers : belge (12), tunisien (13), international (14)
         card(30, 12, ['social-et-travail'], ['mediaCountry' => 'BE']), card(31, 13, ['international'], ['mediaCountry' => 'TN']),
         card(32, 14, ['international'], ['mediaCountry' => 'INT']),
         // Une revue (15)
-        card(40, 15, ['culture-et-idees'], ['format' => ContentFormat::Magazine]),
+        card(40, 15, ['culture-et-arts'], ['format' => ContentFormat::Magazine]),
     ];
 }
 

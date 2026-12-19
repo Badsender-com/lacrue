@@ -47,9 +47,9 @@ it('donne le thème principal du média, seul, quand rien ne range l’article (
 });
 
 it('donne le thème du flux avant celui du média (ADR 043)', function (): void {
-    $result = $this->classifier->classify(input(['mediaThemes' => ['luttes-et-mouvements'], 'feedTheme' => 'culture-et-idees']));
+    $result = $this->classifier->classify(input(['mediaThemes' => ['luttes-et-mouvements'], 'feedTheme' => 'culture-et-arts']));
 
-    expect(sources($result))->toBe(['culture-et-idees / media_default']);
+    expect(sources($result))->toBe(['culture-et-arts / media_default']);
 });
 
 it('garde toujours le thème principal d’un média sur un seul sujet (ADR 043)', function (): void {
@@ -68,7 +68,7 @@ it('fait passer un thème du titre avant un thème de l’extrait seul (ADR 043)
         'excerpt' => 'Les salariés en grève, les syndicats et la CGT réclament des salaires, une grève dure.',
     ]));
 
-    expect($result->themes[0]->theme)->toBe('culture-et-idees');
+    expect($result->themes[0]->theme)->toBe('culture-et-arts');
 });
 
 it('ne range pas en International un média qui parle de son pays (ADR 043)', function (): void {
@@ -145,18 +145,18 @@ it('range une rubrique de l’adresse par sa correspondance validée, jamais par
         'title' => 'Un rire à contretemps',
         'url' => 'https://m.example/penser-les-luttes/un-rire-a-contretemps',
         'categories' => ['/penser-les-luttes/'],
-        'mediaThemes' => ['culture-et-idees'],
+        'mediaThemes' => ['culture-et-arts'],
     ];
 
     $pending = $this->classifier->classify(input($article));
     $ignored = $this->classifier->classify(input($article + ['validatedMappings' => ['penser les luttes' => null], 'knownMappings' => ['penser les luttes' => true]]));
     $validated = $this->classifier->classify(input($article + ['validatedMappings' => ['penser les luttes' => 'luttes-et-mouvements'], 'knownMappings' => ['penser les luttes' => true]]));
 
-    expect(sources($pending))->toBe(['culture-et-idees / media_default'])
+    expect(sources($pending))->toBe(['culture-et-arts / media_default'])
         ->and($pending->proposedMappings)->toHaveCount(1)
         ->and($pending->proposedMappings[0]->normalizedValue)->toBe('penser les luttes')
         ->and($pending->proposedMappings[0]->suggestedTheme)->toBe('luttes-et-mouvements')
-        ->and(sources($ignored))->toBe(['culture-et-idees / media_default'])
+        ->and(sources($ignored))->toBe(['culture-et-arts / media_default'])
         ->and(sources($validated))->toBe(['luttes-et-mouvements / category']);
 });
 
@@ -172,7 +172,7 @@ it('lit le titre même quand une catégorie est validée (ADR 024)', function ()
 });
 
 it('garde la catégorie du média quand les mots donnent deux autres thèmes (ADR 030)', function (): void {
-    $mappings = ['fiction' => 'culture-et-idees', 'nouvelle' => 'culture-et-idees'];
+    $mappings = ['fiction' => 'culture-et-arts', 'nouvelle' => 'culture-et-arts'];
     $result = $this->classifier->classify(input([
         'title' => 'Grève des enseignants pour le climat',
         'url' => 'https://m.example/a/12345',
@@ -181,7 +181,7 @@ it('garde la catégorie du média quand les mots donnent deux autres thèmes (AD
         'knownMappings' => array_fill_keys(array_keys($mappings), true),
     ]));
 
-    expect(sources($result)[0])->toBe('culture-et-idees / category')
+    expect(sources($result)[0])->toBe('culture-et-arts / category')
         ->and(count($result->themes))->toBe(Classifier::MAX_THEMES);
 });
 

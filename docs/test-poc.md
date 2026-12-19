@@ -74,7 +74,7 @@ La grille couvre chaque rythme, les heures extrêmes (06:00 et 22:00), deux heur
 | 4 | deux fois par jour, 07:00 et 18:30 | Luttes et mouvements, Politique et institutions | Auvergne-Rhône-Alpes | défauts | un média en priorité | Gmail |
 | 5 | deux fois par jour, 12:00 et 12:30 | Justice, police et libertés ; Racisme, migrations et extrême droite | Occitanie, case “Aussi les médias locaux d'autres régions” | clics comptés | | iCloud |
 | 6 | une fois par semaine, samedi 08:00 | les 14 thèmes | aucune région | “Pas de médias payants”, 30 articles | un média écarté | Orange |
-| 7 | une fois par semaine, lundi 06:30 | Culture et idées, Médias et numérique | aucune région | formats : vidéos, podcasts et radio | | autre (Free, SFR, La Poste, Proton…) |
+| 7 | une fois par semaine, lundi 06:30 | Culture et idées (Culture et arts, Idées, histoire et sciences depuis l’ADR 046), Médias et numérique | aucune région | formats : vidéos, podcasts et radio | | autre (Free, SFR, La Poste, Proton…) |
 | 8 | une fois par jour, 18:00 | International, Économie | pays : Belgique, Suisse, Québec, Maghreb (sans la France) | | | Outlook ou Hotmail |
 | 9 | une fois par jour, 07:30 | Féminismes et genres, Éducation et jeunesse | Nouvelle-Aquitaine, Bretagne | “seulement les enquêtes” | retire “seulement les enquêtes” si aucune lettre ne part pendant trois jours | Gmail |
 | 10 | deux fois par jour, 06:00 et 22:00 | Sport et grand air, Écologie et climat | La Réunion | 10 articles, “Pas de médias payants” | | Gmail, lu sur téléphone |

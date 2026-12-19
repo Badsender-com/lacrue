@@ -28,16 +28,16 @@ Elles priment sur toute considération technique. Si une tâche semble demander 
 | Réglage | Valeurs |
 |---|---|
 | Rythme | une fois par jour, deux fois par jour, une fois par semaine. Heures (et jour pour l'hebdo) choisies dès l'inscription, dans le fuseau horaire du lecteur (choisi dans une liste, proposé d'après la région d'outre-mer ou le pays cochés, Paris sinon ; jamais deviné de l'adresse IP ou de l'appareil). Le fuseau ne change que l'heure d'envoi et les dates de la lettre, pas la sélection |
-| Thèmes | au moins un parmi les 14 thèmes (voir `data/dictionnaire.json`) |
+| Thèmes | au moins un parmi les 16 thèmes (voir `data/dictionnaire.json`) |
 | Territoires | pays (France, Belgique, Suisse, Québec, Maghreb) ; en France, une ou plusieurs régions, chacune ajoute une rubrique locale ; sous une région, des départements à privilégier : les médias locaux qui y publient et les articles qui les citent passent d'abord dans la rubrique |
 | Formats | articles, vidéos, podcasts et radio, revues ; option « seulement les enquêtes » |
 | Articles réservés aux abonnés | inclus par défaut avec la mention « Réservé aux abonnés », ou retirés |
 | Médias | tous par défaut ; certains en priorité, d'autres exclus |
 | Volume | nombre maximum d'articles par envoi (10, 20, 30) |
 
-## Les 14 thèmes
+## Les 16 thèmes
 
-Écologie et climat · Social et travail · Politique et institutions · Justice, police et libertés · Racisme, migrations et extrême droite · International · Médias et numérique · Féminismes et genres · Luttes et mouvements · Économie · Santé · Éducation et jeunesse · Culture et idées · Sport et grand air
+Écologie et climat · Social et travail · Villes, campagnes et transports · Politique et institutions · Justice, police et libertés · Racisme, migrations et extrême droite · International · Médias et numérique · Féminismes et genres · Luttes et mouvements · Économie · Santé · Éducation et jeunesse · Culture et arts · Idées, histoire et sciences · Sport et grand air (ADR 046 : « Culture et idées » scindé en deux, et un thème pour les villes, les campagnes et les transports, le 19 décembre 2026)
 
 Le local n'est pas un thème : il vient du territoire du média. Les enquêtes ne sont pas un thème : c'est un genre, filtré à part.
 

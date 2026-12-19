@@ -30,7 +30,7 @@
     <div class="lc-texte lc-section">
         <p>Les catégories que lui donne son média comptent aussi, mais seulement celles que nous avons validées et rattachées à un thème. Un article garde {{ \App\Domain\Classification\Classifier::MAX_THEMES }} thèmes au plus : d’abord ceux que donnent à la fois une catégorie et ces mots, puis ceux des mots, puis ceux des catégories.</p>
         <p>Une racine de quatre lettres ou plus reconnaît les mots qui commencent par elle : «&nbsp;ecolog&nbsp;» reconnaît «&nbsp;écologie&nbsp;» et «&nbsp;écologiques&nbsp;». Une racine de trois lettres ou moins doit être le mot entier : «&nbsp;art&nbsp;» ne reconnaît pas «&nbsp;article&nbsp;».</p>
-        <p>Un mot exclu ne compte pour aucune racine de son thème, avec la même règle : exclure «&nbsp;livreur&nbsp;» de Culture et idées empêche la racine «&nbsp;livre&nbsp;» de reconnaître «&nbsp;livreurs&nbsp;», sans l’empêcher de reconnaître «&nbsp;livres&nbsp;».</p>
+        <p>Un mot exclu ne compte pour aucune racine de son thème, avec la même règle : exclure «&nbsp;livreur&nbsp;» de Culture et arts empêche la racine «&nbsp;livre&nbsp;» de reconnaître «&nbsp;livreurs&nbsp;», sans l’empêcher de reconnaître «&nbsp;livres&nbsp;».</p>
     </div>
 
     <section class="lc-section" aria-labelledby="racines">

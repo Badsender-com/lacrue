@@ -103,34 +103,34 @@ it('exclut un mot d’un thème, reclasse, et le publie avec la date (ADR 031)',
     $editor = app(DictionaryEditor::class);
     $operation = app(AdminOperation::class);
 
-    $try = $operation->run(fn () => $editor->change('culture-et-idees', exclude: ['Livreur']), apply: false);
+    $try = $operation->run(fn () => $editor->change('culture-et-arts', exclude: ['Livreur']), apply: false);
     expect($try['result']['excluded'])->toBe(['livreur'])
         ->and($try['result']['articles_changed'])->toBe(1)
-        ->and($try['result']['examples'][0]['before'])->toContain('culture-et-idees')
-        ->and($try['result']['examples'][0]['after'])->not->toContain('culture-et-idees')
+        ->and($try['result']['examples'][0]['before'])->toContain('culture-et-arts')
+        ->and($try['result']['examples'][0]['after'])->not->toContain('culture-et-arts')
         ->and(ThemeWordExclusion::count())->toBe(0);
 
-    $this->actingAs($this->admin)->post('/admin/dictionnaire', ['theme' => 'culture-et-idees', 'exclude' => 'livreur', 'mode' => 'apply'])
+    $this->actingAs($this->admin)->post('/admin/dictionnaire', ['theme' => 'culture-et-arts', 'exclude' => 'livreur', 'mode' => 'apply'])
         ->assertRedirect()->assertSessionHas('status', fn (string $s): bool => str_contains($s, '1 mot(s) exclu(s)'));
-    expect($this->article->themes()->where('theme', 'culture-et-idees')->exists())->toBeFalse()
-        ->and($book->themes()->where('theme', 'culture-et-idees')->exists())->toBeTrue()
+    expect($this->article->themes()->where('theme', 'culture-et-arts')->exists())->toBeFalse()
+        ->and($book->themes()->where('theme', 'culture-et-arts')->exists())->toBeTrue()
         ->and(AdminChange::where('action', 'dictionary.words')->sole()->after['exclusions'])->toBe(['livreur']);
 
     $this->get('/admin/dictionnaire')->assertOk()->assertSee('name="unexclude[]" value="livreur"', false);
     auth()->logout();
     $this->get('/la-regle/mots')->assertOk()->assertSee('Mots exclus')->assertSee('livreur');
 
-    $editor->change('culture-et-idees', unexclude: ['livreur']);
+    $editor->change('culture-et-arts', unexclude: ['livreur']);
     expect(ThemeWordExclusion::count())->toBe(0)
-        ->and($this->article->themes()->where('theme', 'culture-et-idees')->exists())->toBeTrue();
+        ->and($this->article->themes()->where('theme', 'culture-et-arts')->exists())->toBeTrue();
 });
 
 it('refuse un mot exclu qu’aucune racine ne reconnaît, une racine, ou plusieurs mots', function (): void {
     $editor = app(DictionaryEditor::class);
 
-    expect(fn () => $editor->change('culture-et-idees', exclude: ['tracteur']))->toThrow(ValidationException::class, 'Aucune racine')
-        ->and(fn () => $editor->change('culture-et-idees', exclude: ['livre']))->toThrow(ValidationException::class, 'retirez-la')
-        ->and(fn () => $editor->change('culture-et-idees', exclude: ['livreur vélo']))->toThrow(ValidationException::class, 'Un seul mot');
+    expect(fn () => $editor->change('culture-et-arts', exclude: ['tracteur']))->toThrow(ValidationException::class, 'Aucune racine')
+        ->and(fn () => $editor->change('culture-et-arts', exclude: ['livre']))->toThrow(ValidationException::class, 'retirez-la')
+        ->and(fn () => $editor->change('culture-et-arts', exclude: ['livreur vélo']))->toThrow(ValidationException::class, 'Un seul mot');
 });
 
 it('dit en français ce qui manque', function (): void {

@@ -9,8 +9,10 @@ beforeEach(function (): void {
     $this->dictionary = Dictionary::fromFile(dirname(__DIR__, 3).'/data/dictionnaire.json');
 });
 
-it('contient les 14 thèmes du concept, dans l’ordre', function (): void {
-    expect($this->dictionary->themeLabels())->toHaveCount(14)
+it('contient les 16 thèmes du concept, dans l’ordre (ADR 046)', function (): void {
+    expect($this->dictionary->themeLabels())->toHaveCount(16)
+        ->and($this->dictionary->themeLabels())->toHaveKeys(['culture-et-arts', 'idees-histoire-et-sciences', 'villes-campagnes-et-transports'])
+        ->and($this->dictionary->themeLabels())->not->toHaveKey('culture-et-idees')
         ->and(array_key_first($this->dictionary->themeLabels()))->toBe('ecologie-et-climat')
         ->and(array_key_last($this->dictionary->themeLabels()))->toBe('sport-et-grand-air');
 });
