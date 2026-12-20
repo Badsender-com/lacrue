@@ -32,13 +32,15 @@ final class AdminJournal
         // Seuls les champs qui changent : l'avant et l'après restent lisibles.
         $keys = array_unique([...array_keys($before), ...array_keys($after)]);
         $diffBefore = $diffAfter = [];
+        $changed = false;
         foreach ($keys as $key) {
             if (($before[$key] ?? null) !== ($after[$key] ?? null)) {
+                $changed = true;
                 $diffBefore[$key] = $before[$key] ?? null;
                 $diffAfter[$key] = $after[$key] ?? null;
             }
         }
-        if ($diffBefore === [] && $diffAfter === [] && $before !== [] && $after !== []) {
+        if (! $changed && $before !== [] && $after !== []) {
             return;
         }
 
