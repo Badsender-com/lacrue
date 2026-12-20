@@ -31,3 +31,10 @@ it('dit qui porte l’instance d’après la configuration', function (): void {
     $this->get('/la-regle')->assertOk()->assertSee('porté par l’association Exemple.')->assertDontSee('équipe de Badsender');
     $this->get('/')->assertOk()->assertSee('Porté par l’association Exemple.');
 });
+
+it('dit la vérification des domaines sur les listes de réputation, et la tait sans liste (T37)', function (): void {
+    $this->get('/la-regle')->assertOk()->assertSee('Spamhaus DBL, SURBL, URIBL')->assertSee('la lettre part quand même');
+
+    config(['lacrue.reputation.lists' => []]);
+    $this->get('/la-regle')->assertOk()->assertDontSee('Spamhaus DBL');
+});

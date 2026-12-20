@@ -12,6 +12,7 @@ use App\Domain\Feeds\ArticleNormalizer;
 use App\Domain\Feeds\FeedCollector;
 use App\Domain\Feeds\FetchPolicy;
 use App\Domain\Reports\MediaReports;
+use App\Domain\Reputation\ReputationList;
 use App\Domain\Subscriptions\ReconfirmationCalendar;
 use App\Domain\Subscriptions\Timezones;
 use App\Enums\FollowStatus;
@@ -76,6 +77,12 @@ final class RuleFacts
             'priorityMaxPerSection' => app(DiversityPicker::class)->priorityCap(),
             'priorityLetterSharePercent' => app(DiversityPicker::class)->priorityLetterSharePercent(),
             'volumes' => array_map('intval', (array) config('lacrue.volumes')),
+            // Listes de réputation des domaines (T37, ADR 047).
+            'reputationLists' => array_values(array_map(
+                static fn (string $n): string => ReputationList::LABELS[$n],
+                array_filter((array) config('lacrue.reputation.lists'), static fn (mixed $n): bool => is_string($n) && isset(ReputationList::LABELS[$n])),
+            )),
+            'reputationTtlHours' => max(1, (int) config('lacrue.reputation.ttl_hours')),
             'pendingDays' => (int) config('lacrue.signup.pending_days'),
             // Rapport mensuel aux médias (T38) : seuil effectif (jamais sous 1) et nombre de mois.
             'reportMinCount' => app(MediaReports::class)->threshold(),

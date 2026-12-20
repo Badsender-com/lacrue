@@ -15,6 +15,7 @@ use App\Enums\Paywalled;
 use App\Mail\EditionMail;
 use App\Mail\ReconfirmationPauseMail;
 use App\Models\Article;
+use App\Models\DomainCheck;
 use App\Models\ImageCopy;
 use App\Models\Media;
 use Carbon\CarbonImmutable;
@@ -153,6 +154,17 @@ it('ne propose aucun flux quand le média n’a qu’une chaîne vidéo', functi
     [, $html] = render();
 
     expect($html)->not->toContain('Pas d’infolettre')->not->toContain('youtube.com/feeds');
+});
+
+it('ne propose ni l’infolettre ni le flux d’un domaine inscrit sur une liste de spam (T37)', function (): void {
+    $this->basta->update(['newsletter_url' => 'https://lettres.basta.example/inscription']);
+    DomainCheck::create(['domain' => 'lettres.basta.example', 'listed_on' => ['spamhaus-dbl'], 'seen_at' => now()]);
+    DomainCheck::create(['domain' => 'postillon.example', 'listed_on' => ['surbl'], 'seen_at' => now()]);
+
+    [, $html] = render();
+
+    expect($html)->not->toContain('lettres.basta.example')->not->toContain('postillon.example/feed')
+        ->not->toContain('Pas d’infolettre : <a href="https://postillon.example');
 });
 
 it('a une rubrique locale, le sommaire, les réglages et le lien de personnalisation', function (): void {

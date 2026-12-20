@@ -11,6 +11,7 @@ use App\Domain\Images\ImageUrls;
 use App\Domain\Media\SocialLinks;
 use App\Domain\Media\Subdivisions;
 use App\Domain\Media\UnfollowedChannels;
+use App\Domain\Reputation\ListedDomains;
 use App\Models\Article;
 use App\Models\CategoryMapping;
 use App\Models\Feed;
@@ -69,6 +70,8 @@ final class GetMediaTool extends AdminTool
             'status' => $media->follow_status?->value,
             'excluded_reason' => $media->excluded_reason,
             'diagnostic' => $reason === null ? 'aucun problème bloquant' : "{$reason['label']} : {$reason['text']}",
+            // Domaines inscrits sur une liste de spam (T37) : leurs liens ne partent plus dans les lettres.
+            'listed_domains' => ListedDomains::forMedia($media)->map(static fn ($c): array => ['domain' => $c->domain, 'lists' => $c->listed_on, 'since' => $c->listed_since?->toAtomString()])->all(),
             'team_note' => $media->team_note,
             // Prise de contact, jamais publiée (mêmes noms que les paramètres d'update-media).
             'outreach_note' => $media->outreach_note,

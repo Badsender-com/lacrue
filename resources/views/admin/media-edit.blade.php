@@ -37,6 +37,16 @@
         Chaque modification est notée au journal. La note de l’équipe, l’indépendance et l’écart d’un média se règlent dans le suivi.
     </p>
 
+    @if ($listedDomains->isNotEmpty())
+        <div class="errors" role="alert" id="reputation">
+            <p><strong>Liens écartés des lettres :</strong> ce média renvoie vers un domaine inscrit sur une liste de spam ou d’hameçonnage. Ses liens vers ce domaine ne partent plus dans les lettres tant qu’il y reste ; le site a peut-être été piraté.</p>
+            <ul>
+                @foreach ($listedDomains as $check)
+                    <li>{{ $check->domain }} : {{ implode(', ', $check->listed_on ?? []) }}@if ($check->listed_since), depuis le {{ $check->listed_since->timezone(config('lacrue.timezone'))->format('d/m/Y H:i') }}@endif</li>
+                @endforeach
+            </ul>
+        </div>
+    @endif
     @if (session('status'))
         <p class="status" role="status">{{ session('status') }}</p>
     @endif

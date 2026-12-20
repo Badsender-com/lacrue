@@ -109,6 +109,7 @@ Les migrations (`database/migrations/2026_11_21_*`) et les modèles (`app/Models
 | `project_message_deliveries` | project_message_id, subscriber_id, delivered_at |
 | `trusted_browsers` | user_id, token_hash (SHA-256 du secret du cookie `lacrue_admin_browser`, jamais le secret), label (« Firefox · Linux »), last_used_at, expires_at : navigateurs qui sautent le second facteur de l'administration, oubliés quand le mot de passe ou le second facteur change (ADR 039) |
 | `image_copies` | hash (SHA-256 de l'adresse d'origine, précédée de `logo:` ou `icon:` pour un logo ou un favicon ; clé), source_url, mime_type, width, height, size, content (octets en base64), attempts, failure, attempted_at, last_used_at : copies allégées des images de tête, des logos et des favicons, rien sur les abonnés (T39, ADR 019) |
+| `domain_checks` | domain (unique), listed_on (listes qui l'inscrivent, vide s'il est sain), checked_at, failed_at, listed_since, seen_at : réputation des domaines vers lesquels renvoient les lettres, rien sur les abonnés (T37, ADR 047) |
 
 Colonnes ajoutées en T03 par rapport au tableau du haut : `feeds.cms`, `default_format` (flux marqué podcast ou vidéo), `audit_status` et `is_active` (flux cassés ou en sommeil, T04), `last_fetched_at` (page d'état, T08) ; `category_mappings.value` (valeur affichée à la validation) ; `subscribers.paused_until` (pause, T21) ; `links.kind`, `article_id` et `valid_on` (un code par article et par jour, clics d'inscription à part).
 
@@ -226,6 +227,8 @@ Commande `lacrue:preview {email|profil}` : compose sans envoyer et écrit le HTM
 - Liens d'articles : réécrits en `/r/{code}`, code partagé par article et par jour, sans identifiant d'abonné. Paramètres UTM ajoutés à l'url finale (`utm_source=lacrue&utm_medium=email`).
 - Lien « Personnaliser ma lettre » : `/preferences/{cle}`. Lien de désinscription : URL signée.
 - Lissage : les envois sont étalés naturellement par les heures choisies ; la file limite en plus le débit par minute (configurable).
+
+- Réputation des domaines (T37, ADR 047) : `lacrue:check-domains` (toutes les heures) vérifie à l'avance, par DNS, les domaines des articles récents, des sites, des infolettres et des flux des médias sur Spamhaus DBL, SURBL et URIBL (`lacrue.reputation.lists`) ; résultat dans `domain_checks`, gardé 6 heures. La composition lit seulement la table (`ListedDomains`) : un article d'un domaine inscrit n'entre pas dans la sélection, une infolettre ou un flux inscrits ne sont pas proposés. Une liste qui refuse ou ne répond pas ne bloque rien.
 
 ## Inscription et préférences
 

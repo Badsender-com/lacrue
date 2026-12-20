@@ -6,6 +6,7 @@ namespace App\Domain\Selection;
 
 use App\Domain\Classification\Dictionary;
 use App\Domain\Network\OutboundUrlGuard;
+use App\Domain\Reputation\ListedDomains;
 use App\Enums\FollowStatus;
 use App\Models\Article;
 use App\Models\Feed;
@@ -81,6 +82,7 @@ final class EditionBuilder
     public function articles(CarbonImmutable $from, CarbonImmutable $to): array
     {
         $rules = InstanceRules::fromConfig();
+        $listed = $this->listedDomains();
 
         return Article::query()
             ->with(['themes:id,article_id,theme', 'places:id,article_id,region', 'media:id,country,region,subdivisions,follow_status'])
@@ -95,6 +97,8 @@ final class EditionBuilder
             // Articles collectés avant le contrôle des liens (FeedParser) : un lien vers 127.0.0.1
             // ou un hôte interne ne part jamais dans une lettre.
             ->filter(static fn (Article $a): bool => OutboundUrlGuard::isReachableLink($a->url))
+            // Domaine inscrit sur une liste de spam ou d'hameçonnage (T37, ADR 047).
+            ->filter(static fn (Article $a): bool => ! $listed->blocks($a->url))
             ->filter(static fn (Article $a): bool => $rules->admits($a->language, $a->is_sponsored, $a->in_excluded_category, $a->is_wire))
             ->map(fn (Article $a): ArticleCard => new ArticleCard(
                 id: $a->id,
@@ -117,17 +121,26 @@ final class EditionBuilder
             ->all();
     }
 
-    /** @return list<DiscoverOption> médias repris qui ont une infolettre */
+    /** @return list<DiscoverOption> médias repris qui ont une infolettre, hors domaine inscrit (T37) */
     public function discoverable(): array
     {
+        $listed = $this->listedDomains();
+
         return Media::query()
             ->with('themes:id,media_id,theme')
             ->where('follow_status', FollowStatus::Included->value)
             ->where(fn ($q) => $q->where('has_newsletter', true)->orWhereNotNull('newsletter_url'))
             ->get()
+            ->reject(static fn (Media $m): bool => $listed->blocks($m->newsletter_url ?? $m->website_url))
             ->map(static fn (Media $m): DiscoverOption => new DiscoverOption($m->id, $m->themes->pluck('theme')->all(), $m->region))
             ->values()
             ->all();
+    }
+
+    /** Domaines inscrits, lus une fois par passe d'envoi. */
+    private function listedDomains(): ListedDomains
+    {
+        return $this->remember('listed-domains', static fn (): ListedDomains => ListedDomains::load());
     }
 
     /**

@@ -51,6 +51,7 @@ Générer la clé une fois, sur votre poste : `echo "base64:$(openssl rand -base
 | `SESSION_DRIVER`, `CACHE_STORE`, `QUEUE_CONNECTION` | `database` |
 | `SESSION_SECURE_COOKIE` | `true` (cookie de session envoyé seulement en HTTPS ; vrai par défaut quand `APP_ENV=production`) |
 | `LOG_LEVEL` | `info` (sinon `debug`, trop bavard en production) |
+| `LACRUE_REPUTATION_LISTS` | `spamhaus-dbl,surbl,uribl` par défaut : listes de domaines de spam vérifiées avant les lettres (ADR 047). Gratuites sous conditions de volume ; Spamhaus réserve l'accès gratuit à un usage non commercial et refuse les résolveurs DNS publics. Vide : aucune vérification |
 | `MAIL_REQUIRE_TLS` | `true` par défaut en production : le relais doit accepter STARTTLS, sinon aucun email ne part (`false` seulement pour un relais local sans TLS) |
 | `LACRUE_CONTACT_EMAIL` | adresse de contact publique, qui doit exister (fiches des médias, robot de collecte) |
 | `MAIL_MAILER` | `smtp` |

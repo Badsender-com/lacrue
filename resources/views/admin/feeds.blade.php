@@ -34,6 +34,17 @@
         Heures de Paris. Page calculée le {{ $now->setTimezone($timezone)->translatedFormat('j F Y à H:i') }}.
     </p>
 
+    @if ($listedDomains->isNotEmpty())
+        <div class="errors" role="alert" id="reputation">
+            <p><strong>Domaines inscrits sur une liste de spam ou d’hameçonnage :</strong> leurs liens ne partent plus dans les lettres tant qu’ils y restent (vérifiés toutes les heures). Le site a peut-être été piraté : prévenir le média.</p>
+            <ul>
+                @foreach ($listedDomains as $row)
+                    <li>{{ $row['check']->domain }} ({{ implode(', ', $row['check']->listed_on ?? []) }}@if ($row['check']->listed_since), depuis le {{ $row['check']->listed_since->timezone($timezone)->format('d/m/Y') }}@endif)@if ($row['media']) : <a href="{{ route('admin.media.edit', $row['media']) }}#reputation">{{ $row['media']->name }}</a>@endif</li>
+                @endforeach
+            </ul>
+        </div>
+    @endif
+
     <ul class="summary" aria-label="Résumé">
         @foreach ($healths as $health)
             <li><strong>{{ $counts[$health->value] ?? 0 }}</strong> {{ mb_strtolower($health->label()) }}</li>

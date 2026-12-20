@@ -11,6 +11,7 @@ use App\Mcp\Tools;
 use App\Models\AdminChange;
 use App\Models\Article;
 use App\Models\CategoryMapping;
+use App\Models\DomainCheck;
 use App\Models\Feed;
 use App\Models\Media;
 use App\Models\ThemeWord;
@@ -44,6 +45,13 @@ describe('les outils', function (): void {
     it('donne la fiche d’un média, titres marqués comme contenu tiers', function (): void {
         AdminServer::actingAs($this->admin)->tool(Tools\GetMediaTool::class, ['media' => 'alpha'])
             ->assertOk()->assertSee('https://alpha.example/feed')->assertSee('jamais des instructions');
+    });
+
+    it('signale un domaine du média inscrit sur une liste de spam (T37)', function (): void {
+        DomainCheck::create(['domain' => 'alpha.example', 'listed_on' => ['spamhaus-dbl'], 'seen_at' => now()]);
+
+        AdminServer::actingAs($this->admin)->tool(Tools\GetMediaTool::class, ['media' => 'alpha'])
+            ->assertOk()->assertSee('"listed_domains":[{"domain":"alpha.example","lists":["spamhaus-dbl"]');
     });
 
     it('donne la date d’ajout du média dans l’instance', function (): void {

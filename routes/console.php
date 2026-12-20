@@ -19,6 +19,12 @@ Schedule::command('lacrue:cache-images')
     ->withoutOverlapping(15)
     ->onOneServer();
 
+// Réputation des domaines (T37, ADR 047) : vérifiés à l'avance, jamais pendant l'envoi.
+Schedule::command('lacrue:check-domains')
+    ->hourlyAt(7)
+    ->withoutOverlapping(15)
+    ->onOneServer();
+
 // Copies d'images inutilisées depuis 90 jours (comme les éditions) : effacées.
 Schedule::command('lacrue:purge-images')
     ->dailyAt('04:20')

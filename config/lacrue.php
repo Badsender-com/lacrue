@@ -258,6 +258,23 @@ return [
         'retention_days' => (int) env('LACRUE_IMAGES_RETENTION_DAYS', (int) env('LACRUE_SEND_EDITIONS_RETENTION_DAYS', 90)),
     ],
 
+    // Réputation des domaines (T37, ADR 047) : les domaines des articles, des sites et des infolettres
+    // sont vérifiés à l'avance, par DNS, sur des listes de domaines de spam ; un domaine inscrit ne
+    // part plus dans les lettres. Vide (LACRUE_REPUTATION_LISTS=) : aucune vérification.
+    'reputation' => [
+        'lists' => array_values(array_filter(array_map('trim', explode(',', (string) env('LACRUE_REPUTATION_LISTS', 'spamhaus-dbl,surbl,uribl'))))),
+        // Un résultat est gardé N heures ; une liste qui n'a pas répondu est réessayée après M minutes.
+        'ttl_hours' => (int) env('LACRUE_REPUTATION_TTL_HOURS', 6),
+        'retry_minutes' => 60,
+        // Une passe vérifie au plus N domaines et s'arrête après N secondes (le reste attend la suivante).
+        'per_pass' => 300,
+        'pass_seconds' => 240,
+        // Domaines suivis : articles collectés depuis N jours (la plus longue fenêtre de fraîcheur).
+        'article_days' => 10,
+        // Domaines plus vérifiés depuis N jours (plus aucun article, média retiré) : effacés.
+        'forget_days' => 30,
+    ],
+
     // Nombres maximum d'articles par envoi proposés au lecteur.
     'volumes' => [10, 20, 30],
 

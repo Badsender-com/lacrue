@@ -46,6 +46,7 @@ Copiez `.env.example` vers `.env` et remplissez au moins :
 | `SESSION_DRIVER`, `CACHE_STORE`, `QUEUE_CONNECTION` | `database` |
 | `SESSION_SECURE_COOKIE` | `true` (cookie de session envoyé seulement en HTTPS ; vrai par défaut quand `APP_ENV=production`) |
 | `LOG_LEVEL` | `info` (sinon `debug`, trop bavard en production) |
+| `LACRUE_REPUTATION_LISTS` | `spamhaus-dbl,surbl,uribl` par défaut : listes de domaines de spam vérifiées avant les lettres (ADR 047). Gratuites sous conditions de volume ; Spamhaus réserve l'accès gratuit à un usage non commercial et refuse les résolveurs DNS publics. Vide : aucune vérification |
 | `MAIL_REQUIRE_TLS` | `true` par défaut en production : le relais doit accepter STARTTLS, sinon aucun email ne part (`false` seulement pour un relais local sans TLS) |
 | `LACRUE_INSTANCE_NAME` | le nom affiché dans les pages et les lettres |
 | `LACRUE_DOMAIN` | le domaine du site, sans `https://` |

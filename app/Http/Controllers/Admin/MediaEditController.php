@@ -7,6 +7,7 @@ namespace App\Http\Controllers\Admin;
 use App\Domain\Classification\Dictionary;
 use App\Domain\Media\MediaEditor;
 use App\Domain\Media\Subdivisions;
+use App\Domain\Reputation\ListedDomains;
 use App\Enums\PaywallStatus;
 use App\Http\Controllers\Controller;
 use App\Models\Media;
@@ -36,6 +37,7 @@ final class MediaEditController extends Controller
             'themes' => $dictionary->themeLabels(),
             'paywallOptions' => ['' => 'Non renseigné', PaywallStatus::Free->value => 'Gratuit', PaywallStatus::Mixed->value => 'Mixte', PaywallStatus::Paid->value => 'Payant'],
             'zoneLabels' => $media->subdivisions ? $subdivisions->labels($media->subdivisions) : [],
+            'listedDomains' => ListedDomains::forMedia($media),
         ]);
     }
 

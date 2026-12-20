@@ -8,6 +8,7 @@ use App\Domain\Classification\Dictionary;
 use App\Domain\Feeds\LinkPlatform;
 use App\Domain\Images\ImageLibrary;
 use App\Domain\Media\MediaDirectory;
+use App\Domain\Reputation\ListedDomains;
 use App\Domain\Selection\ComposedEdition;
 use App\Domain\Selection\ReaderSettings;
 use App\Domain\Selection\Section;
@@ -31,6 +32,21 @@ final class EditionViewFactory
         private readonly LinkBuilder $links,
         private readonly ImageLibrary $images,
     ) {}
+
+    private ?ListedDomains $listed = null;
+
+    private int $listedAt = 0;
+
+    /** Domaines inscrits sur une liste de réputation (T37) : relus au plus toutes les 5 minutes. */
+    private function listedDomains(): ListedDomains
+    {
+        if ($this->listed === null || time() - $this->listedAt > 300) {
+            $this->listed = ListedDomains::load();
+            $this->listedAt = time();
+        }
+
+        return $this->listed;
+    }
 
     /**
      * @param  list<string>  $sendTimes  « 07:00 », heure locale du lecteur
@@ -166,6 +182,12 @@ final class EditionViewFactory
         $date = ($article->published_at ?? $article->first_seen_at)->toImmutable()->setTimezone($timezone)->locale('fr');
         $format = $article->format;
         $newsletter = $media->newsletter_url ?? ($media->has_newsletter ? $media->website_url : null);
+        // Domaine inscrit sur une liste de spam (T37) : ni infolettre ni flux proposés.
+        $listed = $this->listedDomains();
+        if ($listed->blocks($newsletter)) {
+            $newsletter = null;
+        }
+        $feed = $newsletter === null ? MediaDirectory::mainFeed(MediaDirectory::publicFeeds($media))?->url : null;
         // Le lien mène-t-il sur une plateforme (YouTube, Ausha…) plutôt que chez le média (ADR 035) ?
         $destination = LinkPlatform::name($article->url, $media->website_url) ?? $media->name;
 
@@ -185,7 +207,7 @@ final class EditionViewFactory
             },
             newsletterUrl: $newsletter === null ? null : $links->newsletter($media->id, $newsletter),
             // Même flux que la fiche publique : celui des articles, jamais le podcast ni la chaîne vidéo.
-            feedUrl: $newsletter === null ? MediaDirectory::mainFeed(MediaDirectory::publicFeeds($media))?->url : null,
+            feedUrl: $listed->blocks($feed) ? null : $feed,
             paywalled: $article->paywalled === Paywalled::Yes,
             // Seulement la copie servie par l'instance (ADR 019) ; sans copie, pas d'image, jamais
             // l'adresse d'origine : le serveur du média ne voit pas l'adresse IP des lecteurs.
