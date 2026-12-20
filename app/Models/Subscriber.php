@@ -27,6 +27,8 @@ use Illuminate\Support\Carbon;
  * @property Carbon|null $reconfirmation_asked_at
  * @property Carbon|null $reconfirmation_paused_at
  * @property int $welcome_steps_sent
+ * @property string $preferences_key clé du centre de préférences, chiffrée en base (T46)
+ * @property string $preferences_key_hash empreinte SHA-256 de la clé, pour la retrouver
  */
 class Subscriber extends Model
 {
@@ -47,7 +49,33 @@ class Subscriber extends Model
             'reconfirmation_asked_at' => 'datetime',
             'reconfirmation_paused_at' => 'datetime',
             'welcome_steps_sent' => 'integer',
+            // Chiffrée avec APP_KEY (T46) : une copie de la base seule ne donne pas les liens personnels.
+            'preferences_key' => 'encrypted',
         ];
+    }
+
+    /** L'empreinte suit la clé : c'est par elle qu'on retrouve la personne à partir d'un lien. */
+    protected static function booted(): void
+    {
+        static::saving(function (Subscriber $subscriber): void {
+            if ($subscriber->isDirty('preferences_key')) {
+                $subscriber->preferences_key_hash = self::keyHash((string) $subscriber->preferences_key);
+            }
+        });
+    }
+
+    public static function keyHash(string $key): string
+    {
+        return hash('sha256', $key);
+    }
+
+    /**
+     * @param  Builder<Subscriber>  $query
+     * @return Builder<Subscriber>
+     */
+    public function scopeWithPreferencesKey(Builder $query, string $key): Builder
+    {
+        return $query->where('preferences_key_hash', self::keyHash($key));
     }
 
     /**

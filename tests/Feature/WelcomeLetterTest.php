@@ -16,6 +16,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\URL;
 
 uses(RefreshDatabase::class);
 
@@ -144,6 +145,29 @@ describe('la confirmation', function (): void {
         Carbon::setTestNow('2026-11-28 09:01:00');
         $this->get($url)->assertForbidden();
         expect(Subscriber::sole()->status)->toBe(SubscriberStatus::Pending);
+    });
+
+    it('ne vaut que pour l’inscription qui a reçu le lien (T46)', function (): void {
+        welcomeSignup();
+        $subscriber = Subscriber::sole();
+        $confirm = app(WelcomeLinks::class)->confirm($subscriber);
+        $decline = app(WelcomeLinks::class)->decline($subscriber);
+        // Une autre inscription qui porterait le même numéro a une autre clé.
+        $subscriber->update(['preferences_key' => bin2hex(random_bytes(32))]);
+
+        $this->get($confirm)->assertStatus(410);
+        $this->post($confirm)->assertStatus(410);
+        $this->post($decline)->assertStatus(410);
+        expect(Subscriber::sole()->status)->toBe(SubscriberStatus::Pending);
+    });
+
+    it('accepte encore un lien envoyé avant T46, sans v, jusqu’à sa date limite', function (): void {
+        welcomeSignup();
+        $subscriber = Subscriber::sole();
+        $old = URL::temporarySignedRoute('signup.confirm', app(WelcomeLinks::class)->expiresAt($subscriber), ['subscriber' => $subscriber->id]);
+
+        $this->post($old)->assertOk();
+        expect(Subscriber::sole()->status)->toBe(SubscriberStatus::Active);
     });
 
     it('ne dépose aucun cookie', function (): void {

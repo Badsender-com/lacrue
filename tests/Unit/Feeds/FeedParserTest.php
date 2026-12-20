@@ -439,3 +439,33 @@ it('ignore les comptes techniques donnés comme auteurs', function (): void {
 
     expect(array_map(fn ($i) => $i->author, (new FeedParser)->parse($xml)->items))->toBe([null, 'Camille Martin']);
 });
+
+describe('entités XML (T46)', function (): void {
+    it('retire les entités externes, paramètres et imbriquées, garde les simples', function (): void {
+        $doctype = '<!DOCTYPE rss [<!ENTITY nbsp "&#160;"><!ENTITY ext SYSTEM "file:///etc/passwd"><!ENTITY % p SYSTEM "http://10.0.0.1/x"><!ENTITY a "x"><!ENTITY b "&a;&a;&a;">]>';
+
+        $clean = FeedParser::withoutDangerousEntities($doctype);
+
+        expect($clean)->toContain('<!ENTITY nbsp "&#160;">')->toContain('<!ENTITY a "x">')
+            ->not->toContain('SYSTEM')->not->toContain('<!ENTITY %')->not->toContain('<!ENTITY b');
+    });
+
+    it('ne lit pas un fichier local et ne déplie pas une bombe d’entités', function (): void {
+        $laughs = '<!ENTITY lol "lol">';
+        foreach (range(1, 9) as $i) {
+            $laughs .= '<!ENTITY lol'.$i.' "'.str_repeat('&lol'.($i > 1 ? $i - 1 : '').';', 10).'">';
+        }
+        $xml = '<?xml version="1.0"?><!DOCTYPE rss [<!ENTITY nbsp "&#160;"><!ENTITY ext SYSTEM "file:///etc/hostname">'.$laughs.']>'
+            .'<rss version="2.0"><channel><title>Test</title><link>https://exemple.org/</link>'
+            .'<item><title>Un&nbsp;titre &ext; &lol9;</title><link>https://exemple.org/a</link><guid>a</guid></item></channel></rss>';
+
+        try {
+            $title = (new FeedParser)->parse($xml)->items[0]->title ?? '';
+        } catch (InvalidFeedException) {
+            $title = '';
+        }
+
+        expect(strlen($title))->toBeLessThan(200)
+            ->and($title)->not->toContain(trim((string) @file_get_contents('/etc/hostname')) ?: 'jamais-vide');
+    });
+});

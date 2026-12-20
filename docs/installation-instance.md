@@ -46,6 +46,7 @@ Copiez `.env.example` vers `.env` et remplissez au moins :
 | `SESSION_DRIVER`, `CACHE_STORE`, `QUEUE_CONNECTION` | `database` |
 | `SESSION_SECURE_COOKIE` | `true` (cookie de session envoyé seulement en HTTPS ; vrai par défaut quand `APP_ENV=production`) |
 | `LOG_LEVEL` | `info` (sinon `debug`, trop bavard en production) |
+| `MAIL_REQUIRE_TLS` | `true` par défaut en production : le relais doit accepter STARTTLS, sinon aucun email ne part (`false` seulement pour un relais local sans TLS) |
 | `LACRUE_INSTANCE_NAME` | le nom affiché dans les pages et les lettres |
 | `LACRUE_DOMAIN` | le domaine du site, sans `https://` |
 | `LACRUE_CONTACT_EMAIL` | l'adresse de contact publique |

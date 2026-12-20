@@ -306,6 +306,12 @@ return [
         'max_seconds' => (int) env('LACRUE_SIGNUP_MAX_SECONDS', 86400),
         'per_minute' => (int) env('LACRUE_SIGNUP_PER_MINUTE', 10),
         'per_day' => (int) env('LACRUE_SIGNUP_PER_DAY', 50),
+
+        // Plafond de l'instance entière, toutes IP confondues (T46) : au-delà, les nouvelles
+        // inscriptions sont refusées jusqu'à l'heure ou au jour suivant. Large pour ne pas gêner
+        // un afflux réel, assez bas pour qu'un robot ne fasse pas partir des milliers de lettres.
+        'global_per_hour' => (int) env('LACRUE_SIGNUP_GLOBAL_PER_HOUR', 200),
+        'global_per_day' => (int) env('LACRUE_SIGNUP_GLOBAL_PER_DAY', 1000),
     ],
 
 ];

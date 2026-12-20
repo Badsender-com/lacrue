@@ -148,3 +148,47 @@ describe('limite par IP', function (): void {
         expect(Subscriber::count())->toBe(2);
     });
 });
+
+describe('garde-fous de l’instance (T46)', function (): void {
+    it('n’accepte un jeton de formulaire qu’une fois, sans rien dire au robot', function (): void {
+        $first = protectedSignup(['email' => 'a@exemple.fr']);
+        $this->post('/inscription', $first)->assertRedirect('/inscription/merci');
+        $this->post('/inscription', ['email' => 'b@exemple.fr'] + $first)->assertRedirect('/inscription/merci');
+
+        expect(Subscriber::pluck('email')->all())->toBe(['a@exemple.fr']);
+    });
+
+    it('donne un jeton différent à deux pages affichées dans la même seconde', function (): void {
+        $now = Carbon::now()->toDateTimeImmutable();
+
+        expect(app(FormToken::class)->issue($now))->not->toBe(app(FormToken::class)->issue($now));
+    });
+
+    it('suspend les inscriptions au-delà du plafond de l’instance, toutes IP confondues, et le note une fois', function (): void {
+        config(['lacrue.signup.global_per_hour' => 2, 'lacrue.signup.per_minute' => 100]);
+        Log::spy();
+
+        foreach (['a', 'b'] as $i => $name) {
+            $this->withServerVariables(['REMOTE_ADDR' => "203.0.113.{$i}"])->post('/inscription', protectedSignup(['email' => "{$name}@exemple.fr"]))->assertRedirect('/inscription/merci');
+        }
+        foreach (['c', 'd'] as $name) {
+            $this->withServerVariables(['REMOTE_ADDR' => '198.51.100.9'])->post('/inscription', protectedSignup(['email' => "{$name}@exemple.fr"]))
+                ->assertStatus(429)
+                ->assertSee('Beaucoup d’inscriptions en ce moment');
+        }
+
+        expect(Subscriber::count())->toBe(2);
+        Log::shouldHaveReceived('warning')->once();
+    });
+
+    it('ne compte pas les envois de robots dans le plafond', function (): void {
+        config(['lacrue.signup.global_per_hour' => 1, 'lacrue.signup.per_minute' => 100]);
+
+        foreach (range(1, 3) as $i) {
+            $this->post('/inscription', protectedSignup(['email' => "robot{$i}@exemple.fr", 'website' => 'https://spam.example']));
+        }
+        $this->post('/inscription', protectedSignup(['email' => 'lectrice@exemple.fr']))->assertRedirect('/inscription/merci');
+
+        expect(Subscriber::pluck('email')->all())->toBe(['lectrice@exemple.fr']);
+    });
+});

@@ -188,7 +188,7 @@ final class PreferencesController extends Controller
     {
         $subscriber = Subscriber::query()
             ->with(['preferences', 'mediaChoices'])
-            ->where('preferences_key', $key)
+            ->withPreferencesKey($key)
             ->where('status', '!=', SubscriberStatus::Unsubscribed)
             ->first();
 

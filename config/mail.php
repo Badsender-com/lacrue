@@ -49,6 +49,10 @@ return [
             'password' => env('MAIL_PASSWORD'),
             'timeout' => null,
             'local_domain' => env('MAIL_EHLO_DOMAIN', parse_url((string) env('APP_URL', 'http://localhost'), PHP_URL_HOST)),
+            // STARTTLS exigé (T46) : sans lui, un intermédiaire sur le réseau pourrait retirer le
+            // chiffrement et lire l'identifiant SMTP et les lettres. Vrai par défaut en production ;
+            // faux en local (Mailpit n'a pas de TLS).
+            'require_tls' => filter_var(env('MAIL_REQUIRE_TLS', env('APP_ENV') === 'production'), FILTER_VALIDATE_BOOLEAN),
         ],
 
         'ses' => [

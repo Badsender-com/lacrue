@@ -99,7 +99,29 @@ final class FeedParser
             $body = substr($body, 0, $cut);
         }
 
-        return (string) preg_replace('/[\x00-\x08\x0B\x0C\x0E-\x1F]/', '', $body);
+        $body = (string) preg_replace('/[\x00-\x08\x0B\x0C\x0E-\x1F]/', '', $body);
+
+        return self::withoutDangerousEntities($body);
+    }
+
+    /**
+     * Retire les déclarations d'entités qui ne servent qu'à attaquer (T46), sans dépendre de la
+     * version de libxml : entités externes (SYSTEM, PUBLIC : lecture de fichiers, requêtes vers le
+     * réseau interne), entités paramètres (%), et entités qui en appellent d'autres (« billion
+     * laughs » : quelques Ko qui se déplient en Go). Les déclarations simples, comme
+     * <!ENTITY nbsp "&#160;">, restent : certains flux en ont besoin.
+     */
+    public static function withoutDangerousEntities(string $body): string
+    {
+        if (stripos($body, '<!ENTITY') === false) {
+            return $body;
+        }
+
+        return (string) preg_replace([
+            '/<!ENTITY\s+%[^>]*>/i',
+            '/<!ENTITY\s+[^\s>]+\s+(?:SYSTEM|PUBLIC)\b[^>]*>/i',
+            '/<!ENTITY\s+[^\s>]+\s+(["\'])[^"\']*&[A-Za-z_:][^"\']*\1\s*>/i',
+        ], '', $body);
     }
 
     /** Marques des pages de vérification anti-robots : Anubis, Cloudflare, Sucuri, DDoS-Guard, hébergeurs. */

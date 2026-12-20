@@ -30,6 +30,7 @@ use App\Domain\Subscriptions\FormToken;
 use App\Domain\Subscriptions\Mailbox\ImapUnsubscribeMailbox;
 use App\Domain\Subscriptions\Mailbox\UnsubscribeMailbox;
 use App\Domain\Subscriptions\MailDomainChecker;
+use App\Domain\Subscriptions\SignupBudget;
 use App\Models\User;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Client\Factory as Http;
@@ -79,6 +80,14 @@ class AppServiceProvider extends ServiceProvider
             (string) config('app.key'),
             (int) config('lacrue.signup.min_seconds'),
             (int) config('lacrue.signup.max_seconds'),
+        ));
+        // Plafond d'inscriptions de l'instance et jetons à usage unique (T46). Lu à chaque requête :
+        // les tests changent la configuration.
+        $this->app->bind(SignupBudget::class, fn (): SignupBudget => new SignupBudget(
+            cache()->store(),
+            max(1, (int) config('lacrue.signup.global_per_hour')),
+            max(1, (int) config('lacrue.signup.global_per_day')),
+            max(60, (int) config('lacrue.signup.max_seconds')),
         ));
         $this->app->singleton(DisposableDomains::class, fn (): DisposableDomains => DisposableDomains::fromFile((string) config('lacrue.data.disposable_domains')));
         $this->app->bind(MailDomainChecker::class, DnsMailDomainChecker::class);

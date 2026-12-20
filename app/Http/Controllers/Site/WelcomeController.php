@@ -6,6 +6,7 @@ namespace App\Http\Controllers\Site;
 
 use App\Domain\Subscriptions\Confirmation;
 use App\Domain\Subscriptions\SignupStats;
+use App\Domain\Subscriptions\WelcomeLinks;
 use App\Enums\SubscriberStatus;
 use App\Http\Controllers\Controller;
 use App\Models\Subscriber;
@@ -23,7 +24,7 @@ final class WelcomeController extends Controller
 {
     public function showConfirm(Request $request, Subscriber $subscriber): View|Response
     {
-        if ($subscriber->status === SubscriberStatus::Unsubscribed) {
+        if ($subscriber->status === SubscriberStatus::Unsubscribed || ! $this->sameSignup($request, $subscriber)) {
             return $this->gone();
         }
 
@@ -34,9 +35,9 @@ final class WelcomeController extends Controller
         ]);
     }
 
-    public function confirm(Subscriber $subscriber, Confirmation $confirmation): View|Response
+    public function confirm(Request $request, Subscriber $subscriber, Confirmation $confirmation): View|Response
     {
-        if ($subscriber->status === SubscriberStatus::Unsubscribed) {
+        if ($subscriber->status === SubscriberStatus::Unsubscribed || ! $this->sameSignup($request, $subscriber)) {
             return $this->gone();
         }
 
@@ -45,13 +46,21 @@ final class WelcomeController extends Controller
         return view('public.welcome.confirmed', ['subscriber' => $subscriber->refresh(), 'justConfirmed' => $confirmed]);
     }
 
-    public function showDecline(Request $request, Subscriber $subscriber): View
+    public function showDecline(Request $request, Subscriber $subscriber): View|Response
     {
+        if (! $this->sameSignup($request, $subscriber)) {
+            return $this->gone();
+        }
+
         return view('public.welcome.decline', ['action' => $request->fullUrl()]);
     }
 
-    public function decline(Subscriber $subscriber, SignupStats $stats): View
+    public function decline(Request $request, Subscriber $subscriber, SignupStats $stats): View|Response
     {
+        if (! $this->sameSignup($request, $subscriber)) {
+            return $this->gone();
+        }
+
         DB::transaction(function () use ($subscriber, $stats): void {
             $fresh = Subscriber::query()->lockForUpdate()->find($subscriber->id);
             if ($fresh === null) {
@@ -64,6 +73,14 @@ final class WelcomeController extends Controller
         });
 
         return view('public.welcome.declined');
+    }
+
+    /** Le lien a été envoyé à cette inscription-là (clé actuelle, T46). */
+    private function sameSignup(Request $request, Subscriber $subscriber): bool
+    {
+        $version = $request->query('v');
+
+        return WelcomeLinks::matches($subscriber, is_string($version) ? $version : null);
     }
 
     /** Inscription désinscrite depuis : le lien de la lettre de bienvenue ne vaut plus. */

@@ -7,6 +7,7 @@ namespace App\Http\Controllers\Site;
 use App\Domain\Subscriptions\FormToken;
 use App\Domain\Subscriptions\FormTokenCheck;
 use App\Domain\Subscriptions\Signup;
+use App\Domain\Subscriptions\SignupBudget;
 use App\Domain\Subscriptions\SignupData;
 use App\Enums\Frequency;
 use App\Http\Controllers\Controller;
@@ -34,7 +35,7 @@ final class SignupController extends Controller
         return $this->view($this->defaults(), new MessageBag);
     }
 
-    public function store(Request $request, Signup $signup, FormToken $tokens): RedirectResponse|Response
+    public function store(Request $request, Signup $signup, FormToken $tokens, SignupBudget $budget): RedirectResponse|Response
     {
         $input = $this->form->normalize($request);
 
@@ -42,7 +43,8 @@ final class SignupController extends Controller
         // si l'inscription était acceptée, sans rien garder ni journaliser : le robot n'apprend rien.
         $token = Text::of($request, 'form_token');
         $check = $tokens->check($token !== '' ? $token : null, Carbon::now()->toDateTimeImmutable());
-        if ($request->filled('website') || in_array($check, [FormTokenCheck::Invalid, FormTokenCheck::TooFast], true)) {
+        // Un jeton déjà utilisé (T46) est traité de même : une page lue une fois ne sert qu'une fois.
+        if ($request->filled('website') || in_array($check, [FormTokenCheck::Invalid, FormTokenCheck::TooFast], true) || $budget->tokenUsed($token)) {
             return redirect()->route('signup.thanks', status: 303);
         }
         if ($check === FormTokenCheck::Expired) {
@@ -54,6 +56,13 @@ final class SignupController extends Controller
             // Même jeton : une correction renvoyée aussitôt ne doit pas passer pour un robot.
             return response($this->view($input, $validator->errors(), $token), 422);
         }
+
+        // Plafond de l'instance entière (T46) : au-delà, on le dit, sans rien garder.
+        $now = Carbon::now()->getTimestamp();
+        if ($budget->exhausted($now)) {
+            return response($this->view($input, new MessageBag(['form' => 'Beaucoup d’inscriptions en ce moment : nous les avons suspendues un temps pour protéger nos envois. Réessayez un peu plus tard.']), $token), 429);
+        }
+        $budget->spend($token, $now);
 
         $subscriber = $signup->register(new SignupData(
             email: $input['email'],

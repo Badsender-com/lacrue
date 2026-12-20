@@ -65,3 +65,11 @@ it('dit si un lien venu d’un flux peut s’ouvrir chez un lecteur', function (
     'nom interne' => ['https://serveur.internal/a', false],
     'sans hôte' => ['https:///a', false],
 ]);
+
+it('refuse les adresses IP non publiques, IPv4 comme IPv6 (T46)', function (string $ip): void {
+    expect(OutboundUrlGuard::isPublic($ip))->toBeFalse();
+})->with(['0.0.0.0', '::', '::1', 'fd00::1', 'fc00::1', 'fe80::1', '100.64.0.1', '169.254.169.254', '127.0.0.1', '10.0.0.1', '192.168.1.1', '::ffff:127.0.0.1']);
+
+it('accepte une adresse IP publique', function (string $ip): void {
+    expect(OutboundUrlGuard::isPublic($ip))->toBeTrue();
+})->with(['8.8.8.8', '2001:4860:4860::8888']);

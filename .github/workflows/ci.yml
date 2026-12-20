@@ -45,7 +45,7 @@ jobs:
     runs-on: ubuntu-latest
     services:
       postgres:
-        image: postgres:18   # même version majeure que l'add-on Clever Cloud
+        image: postgres:18@sha256:5bf055c7e002b432aea71501b03b09c53097f68e4456a87529efb48637fae579   # même version majeure que l'add-on Clever Cloud
         env:
           POSTGRES_DB: lacrue
           POSTGRES_USER: lacrue
