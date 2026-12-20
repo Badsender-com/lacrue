@@ -7,6 +7,7 @@ namespace App\Domain\Mail;
 use App\Domain\Classification\Dictionary;
 use App\Domain\Feeds\LinkPlatform;
 use App\Domain\Images\ImageLibrary;
+use App\Domain\Media\MediaDirectory;
 use App\Domain\Selection\ComposedEdition;
 use App\Domain\Selection\ReaderSettings;
 use App\Domain\Selection\Section;
@@ -57,7 +58,7 @@ final class EditionViewFactory
         $timezone = $timezone === null ? $instanceZone : Timezones::resolve($timezone);
         $articles = Article::query()->whereIn('id', $edition->articleIds())->get()->keyBy('id');
         $mediaIds = array_values(array_unique(array_filter([...$articles->pluck('media_id')->all(), $edition->discoverMediaId])));
-        $media = Media::query()->with('feeds:id,media_id,url')->whereIn('id', $mediaIds)->get()->keyBy('id');
+        $media = Media::query()->with('feeds:id,media_id,url,is_active,default_format')->whereIn('id', $mediaIds)->get()->keyBy('id');
         $regions = (array) config('lacrue.regions');
         $themes = $this->dictionary->themeLabels();
 
@@ -183,7 +184,8 @@ final class EditionViewFactory
                 default => 'Lire sur '.$destination,
             },
             newsletterUrl: $newsletter === null ? null : $links->newsletter($media->id, $newsletter),
-            feedUrl: $newsletter === null ? $media->feeds->first()?->url : null,
+            // Même flux que la fiche publique : celui des articles, jamais le podcast ni la chaîne vidéo.
+            feedUrl: $newsletter === null ? MediaDirectory::mainFeed(MediaDirectory::publicFeeds($media))?->url : null,
             paywalled: $article->paywalled === Paywalled::Yes,
             // Seulement la copie servie par l'instance (ADR 019) ; sans copie, pas d'image, jamais
             // l'adresse d'origine : le serveur du média ne voit pas l'adresse IP des lecteurs.

@@ -133,6 +133,28 @@ it('propose le flux RSS d’un média sans infolettre', function (): void {
     expect($html)->toContain('Pas d’infolettre : <a href="https://postillon.example/feed"');
 });
 
+it('propose le flux des articles, jamais la chaîne vidéo, le podcast ni un flux arrêté (Le Courrier)', function (): void {
+    // La chaîne YouTube a été ajoutée avant le flux d'articles : elle ne doit pas passer devant.
+    // (Le flux existant devient la chaîne : l'effacer emporterait l'article.)
+    $this->postillon->feeds()->update(['url' => 'https://www.youtube.com/feeds/videos.xml?channel_id=UC123', 'default_format' => ContentFormat::Video->value]);
+    $this->postillon->feeds()->create(['url' => 'https://postillon.example/podcast', 'default_format' => ContentFormat::Podcast]);
+    $this->postillon->feeds()->create(['url' => 'https://postillon.example/ancien', 'is_active' => false]);
+    $this->postillon->feeds()->create(['url' => 'https://postillon.example/articles']);
+
+    [, $html] = render();
+
+    expect($html)->toContain('Pas d’infolettre : <a href="https://postillon.example/articles"')
+        ->not->toContain('youtube.com/feeds');
+});
+
+it('ne propose aucun flux quand le média n’a qu’une chaîne vidéo', function (): void {
+    $this->postillon->feeds()->update(['url' => 'https://www.youtube.com/feeds/videos.xml?channel_id=UC123', 'default_format' => ContentFormat::Video->value]);
+
+    [, $html] = render();
+
+    expect($html)->not->toContain('Pas d’infolettre')->not->toContain('youtube.com/feeds');
+});
+
 it('a une rubrique locale, le sommaire, les réglages et le lien de personnalisation', function (): void {
     [, $html] = render();
 

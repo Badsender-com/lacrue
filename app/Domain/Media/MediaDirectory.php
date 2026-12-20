@@ -93,7 +93,7 @@ final class MediaDirectory
             }
             // Flux lus par l'instance : le premier de chaque sorte (écrit, podcast, vidéo).
             $feeds = self::publicFeeds($item);
-            $main = $feeds->first(fn ($f): bool => $f->default_format !== ContentFormat::Podcast && $f->default_format !== ContentFormat::Video);
+            $main = self::mainFeed($feeds);
             $podcast = $feeds->first(fn ($f): bool => $f->default_format === ContentFormat::Podcast);
             $video = $feeds->first(fn ($f): bool => $f->default_format === ContentFormat::Video);
             $entries[] = new DirectoryEntry(
@@ -120,6 +120,17 @@ final class MediaDirectory
         usort($entries, static fn (DirectoryEntry $a, DirectoryEntry $b): int => strcmp($a->searchKey(), $b->searchKey()));
 
         return $entries;
+    }
+
+    /**
+     * Le flux d'articles à proposer pour suivre le média (fiche publique, lettre) : le premier flux
+     * public qui n'est ni un podcast ni une chaîne vidéo. Null si le média n'a que ceux-là.
+     *
+     * @param  Collection<int, Feed>  $publicFeeds  flux publics, dans l'ordre (publicFeeds)
+     */
+    public static function mainFeed(Collection $publicFeeds): ?Feed
+    {
+        return $publicFeeds->first(fn (Feed $f): bool => $f->default_format !== ContentFormat::Podcast && $f->default_format !== ContentFormat::Video);
     }
 
     /**

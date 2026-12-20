@@ -9,6 +9,7 @@ use App\Domain\Mail\EditionView;
 use App\Domain\Mail\EditionViewFactory;
 use App\Domain\Mail\ItemView;
 use App\Domain\Mail\SectionView;
+use App\Domain\Media\MediaDirectory;
 use App\Domain\Selection\EditionBuilder;
 use App\Domain\Selection\ReaderSettings;
 use App\Mail\EditionMail;
@@ -177,7 +178,7 @@ final class LetterMockups extends Command
                 url: $longest->url,
                 readLabel: 'Lire sur '.$media->name,
                 newsletterUrl: null,
-                feedUrl: $media->feeds()->value('url'),
+                feedUrl: MediaDirectory::mainFeed(MediaDirectory::publicFeeds($media))?->url,
                 paywalled: false,
             )]);
         }
