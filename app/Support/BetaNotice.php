@@ -23,7 +23,7 @@ final class BetaNotice
 
     public static function body(): string
     {
-        return 'Nous ajoutons souvent de nouvelles fonctions, et des bugs peuvent apparaître. Vous voyez un problème ? Écrivez-nous à';
+        return "Nous ajoutons souvent de nouvelles fonctions, et des bugs peuvent apparaître. Vous voyez un problème\u{202F}? Écrivez-nous à";
     }
 
     public static function email(): string

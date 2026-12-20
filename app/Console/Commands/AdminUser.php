@@ -42,7 +42,7 @@ final class AdminUser extends Command
 
         if ($this->option('delete')) {
             if ($user !== null) {
-                $this->closeSessions($user);
+                $this->closeSessions($user, 'compte supprimé');
             }
             $user?->delete();
             $this->info($user ? "Compte {$email} supprimé." : "Aucun compte {$email}.");
@@ -65,8 +65,7 @@ final class AdminUser extends Command
                 'two_factor_confirmed_at' => null,
                 'password' => Hash::make($password),
             ])->save();
-            $this->closeSessions($user);
-            app(OAuthAccess::class)->revoke($user, reason: 'mcp.revoke_all', label: 'second facteur réinitialisé');
+            $this->closeSessions($user, 'second facteur réinitialisé');
             $this->info("Second facteur effacé pour {$email}, sessions, navigateurs de confiance et accès MCP fermés.");
             $this->line("Nouveau mot de passe provisoire (affiché une seule fois) : {$password}");
             $this->line('À la connexion : réactiver le second facteur, puis changer ce mot de passe.');
@@ -82,19 +81,24 @@ final class AdminUser extends Command
         ])->save();
 
         if (! $user->wasRecentlyCreated) {
-            $this->closeSessions($user);
+            $this->closeSessions($user, 'mot de passe réinitialisé');
         }
-        $this->info(($user->wasRecentlyCreated ? 'Compte créé' : 'Mot de passe réinitialisé, sessions et navigateurs de confiance fermés')." pour {$email}.");
+        $this->info(($user->wasRecentlyCreated ? 'Compte créé' : 'Mot de passe réinitialisé, sessions, navigateurs de confiance et accès MCP fermés')." pour {$email}.");
         $this->line("Mot de passe provisoire (affiché une seule fois) : {$password}");
         $this->line('À la connexion sur /admin : activer le second facteur, puis changer ce mot de passe.');
 
         return self::SUCCESS;
     }
 
-    /** Ferme les sessions ouvertes du compte (sessions en base, SESSION_DRIVER=database) et oublie ses navigateurs de confiance. */
-    private function closeSessions(User $user): void
+    /**
+     * Ferme les sessions ouvertes du compte (sessions en base, SESSION_DRIVER=database), oublie ses navigateurs
+     * de confiance et retire ses accès MCP (jetons et renouvellements) : reprendre la main sur un compte
+     * compromis ne laisse rien à la personne qui l'a pris.
+     */
+    private function closeSessions(User $user, string $label): void
     {
         app(TrustedBrowsers::class)->revokeAll($user);
+        app(OAuthAccess::class)->revoke($user, reason: 'mcp.revoke_all', label: $label);
         if (config('session.driver') === 'database') {
             DB::table((string) config('session.table', 'sessions'))->where('user_id', $user->id)->delete();
         }

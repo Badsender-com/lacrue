@@ -89,3 +89,15 @@ Schedule::command('lacrue:process-unsubscribe-mail')
     ->hourly()
     ->withoutOverlapping(30)
     ->onOneServer();
+
+// Cache en base : entrées expirées effacées (empreintes d'IP des limites de débit, vie privée).
+Schedule::command('lacrue:purge-cache')
+    ->hourly()
+    ->onOneServer();
+
+// Jetons OAuth du serveur MCP (ADR 015) : jetons et codes révoqués, ou expirés depuis plus de 31 jours
+// (au-delà des 30 jours de renouvellement, pour ne jamais couper un accès encore valable).
+Schedule::command('passport:purge', ['--hours' => 744])
+    ->dailyAt('04:55')
+    ->timezone((string) config('lacrue.timezone'))
+    ->onOneServer();

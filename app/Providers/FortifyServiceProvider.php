@@ -36,9 +36,17 @@ final class FortifyServiceProvider extends ServiceProvider
         Fortify::twoFactorChallengeView(fn () => view('admin.auth.two-factor-challenge', ['trustDays' => app(TrustedBrowsers::class)->days()]));
         Fortify::confirmPasswordView(fn () => view('admin.auth.confirm-password'));
 
-        // 5 essais par minute pour une même adresse depuis une même IP ; 5 codes par minute par connexion.
-        RateLimiter::for('login', fn (Request $request): Limit => Limit::perMinute(5)
-            ->by(Str::transliterate(Str::lower((string) $request->input(Fortify::username())).'|'.$request->ip())));
+        // 5 essais par minute pour une même adresse depuis une même IP, et 20 par heure pour une même
+        // adresse toutes IP confondues (une attaque répartie sur beaucoup d'IP a aussi un plafond) ;
+        // 5 codes par minute par connexion.
+        RateLimiter::for('login', function (Request $request): array {
+            $email = Str::transliterate(Str::lower((string) $request->input(Fortify::username())));
+
+            return [
+                Limit::perMinute(5)->by($email.'|'.$request->ip()),
+                Limit::perHour(20)->by('compte|'.$email),
+            ];
+        });
         RateLimiter::for('two-factor', fn (Request $request): Limit => Limit::perMinute(5)
             ->by((string) $request->session()->get('login.id')));
     }

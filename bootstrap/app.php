@@ -20,8 +20,10 @@ return Application::configure(basePath: dirname(__DIR__))
     )
     ->withMiddleware(function (Middleware $middleware): void {
         // Derrière le répartiteur de charge (Clever Cloud) : schéma https et IP réelle,
-        // indispensables aux URL signées (désinscription) et à la limite par IP.
-        $middleware->trustProxies(at: '*');
+        // indispensables aux URL signées (désinscription) et à la limite par IP. Seuls ces deux
+        // en-têtes sont crus : X-Forwarded-Host et X-Forwarded-Prefix, qu'un client peut envoyer,
+        // ne changent pas les adresses que l'application écrit.
+        $middleware->trustProxies(at: '*', headers: Request::HEADER_X_FORWARDED_FOR | Request::HEADER_X_FORWARDED_PROTO);
 
         // Une seule adresse (www vers le domaine principal) et en-têtes de sécurité partout.
         $middleware->prepend(RedirectWww::class);

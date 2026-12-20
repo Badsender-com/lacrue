@@ -49,6 +49,8 @@ Générer la clé une fois, sur votre poste : `echo "base64:$(openssl rand -base
 | `DB_CONNECTION` | `pgsql` |
 | `LOG_CHANNEL` | `stderr` |
 | `SESSION_DRIVER`, `CACHE_STORE`, `QUEUE_CONNECTION` | `database` |
+| `SESSION_SECURE_COOKIE` | `true` (cookie de session envoyé seulement en HTTPS ; vrai par défaut quand `APP_ENV=production`) |
+| `LOG_LEVEL` | `info` (sinon `debug`, trop bavard en production) |
 | `LACRUE_CONTACT_EMAIL` | adresse de contact publique, qui doit exister (fiches des médias, robot de collecte) |
 | `MAIL_MAILER` | `smtp` |
 | `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD` | accès SMTP Sweego (port 587 ou 2525, STARTTLS) |

@@ -241,7 +241,7 @@ describe('bandeau « La Crue change vite » (T43)', function (): void {
             ->toContain('des bugs peuvent apparaître')
             ->toContain('href="mailto:contact@lacrue.media?subject=Un%20probl%C3%A8me%20sur%20La%20Crue"')
             ->and(strpos($html, 'La Crue change vite.'))->toBeLessThan(strpos($html, 'la-crue-logo'))
-            ->and($text)->toContain('La Crue change vite. Nous ajoutons souvent de nouvelles fonctions, et des bugs peuvent apparaître. Vous voyez un problème ? Écrivez-nous à contact@lacrue.media.');
+            ->and($text)->toContain('La Crue change vite. Nous ajoutons souvent de nouvelles fonctions, et des bugs peuvent apparaître. Vous voyez un problème ? Écrivez-nous à contact@lacrue.media.');
     });
 
     it('s’efface dans la lettre de bienvenue, qui demande déjà une action', function (): void {

@@ -69,3 +69,16 @@ it('lit le statut payant quand il est rempli', function (): void {
     expect($this->reader->parse(mediaCsvRow(['statut_payant' => 'mixte']))->paywallStatus)->toBe(PaywallStatus::Mixed)
         ->and($this->reader->parse(mediaCsvRow(['cms' => 'inconnu']))->cms)->toBeNull();
 });
+
+it('écarte les adresses qui ne sont pas en http ou https', function (): void {
+    $row = $this->reader->parse(mediaCsvRow([
+        'inscription_infolettre' => 'javascript:alert(1)', 'don' => 'data:text/html,x', 'abonnement' => 'https://exemple.org/abonnement',
+        'mastodon' => 'http://mastodon.example/@media',
+    ]));
+
+    expect($row->newsletterUrl)->toBeNull()
+        ->and($row->donationUrl)->toBeNull()
+        ->and($row->subscriptionUrl)->toBe('https://exemple.org/abonnement')
+        ->and($row->mastodonUrl)->toBeNull()
+        ->and(fn () => $this->reader->parse(mediaCsvRow(['site' => 'javascript:alert(1)'])))->toThrow(InvalidArgumentException::class, 'http ou https');
+});

@@ -100,6 +100,43 @@ it('accorde à un flux la taille maximale qu’on lui a donnée', function (): v
         ->and($fetcher->fetch(FEED_URL, maxBytes: 1000)->error)->toContain('trop volumineux');
 });
 
+it('décompresse un flux gzip ou deflate', function (): void {
+    $xml = '<rss><channel><title>Ok</title></channel></rss>';
+    $fetcher = new FeedFetcher(app(Factory::class), 'LaCrue/test', maxBytes: 1024);
+
+    Http::fake([FEED_URL => Http::response(gzencode($xml), 200, ['Content-Encoding' => 'gzip'])]);
+    expect($fetcher->fetch(FEED_URL)->body)->toBe($xml);
+
+    expect(FeedFetcher::decode(gzdeflate($xml), 'deflate', 1024))->toBe($xml)
+        ->and(FeedFetcher::decode(gzcompress($xml), 'deflate', 1024))->toBe($xml)
+        ->and(FeedFetcher::decode($xml, '', 1024))->toBe($xml);
+});
+
+it('refuse une bombe de décompression sans la déplier en mémoire', function (): void {
+    // 50 Mo de zéros tiennent en quelques dizaines de Ko une fois compressés.
+    $bomb = gzencode(str_repeat("\0", 50 * 1024 * 1024), 9);
+    Http::fake([FEED_URL => Http::response($bomb, 200, ['Content-Encoding' => 'gzip'])]);
+    $fetcher = new FeedFetcher(app(Factory::class), 'LaCrue/test', maxBytes: 1024 * 1024);
+
+    $result = $fetcher->fetch(FEED_URL);
+
+    expect(strlen($bomb))->toBeLessThan(1024 * 1024)
+        ->and($result->status)->toBe(FetchStatus::Error)
+        ->and($result->error)->toContain('décompressé');
+});
+
+it('refuse une compression inconnue ou un corps compressé illisible', function (): void {
+    expect(FeedFetcher::decode('abc', 'br', 1024))->toBeNull()
+        ->and(FeedFetcher::decode('pas du gzip', 'gzip', 1024))->toBeNull();
+});
+
+it('refuse un flux dont la taille annoncée dépasse le plafond', function (): void {
+    Http::fake([FEED_URL => Http::response('<rss/>', 200, ['Content-Length' => '999999999'])]);
+    $fetcher = new FeedFetcher(app(Factory::class), 'LaCrue/test', maxBytes: 1024);
+
+    expect($fetcher->fetch(FEED_URL)->error)->toContain('annoncés');
+});
+
 it('transmet tel quel le corps d’une page HTML, que FeedParser refusera', function (): void {
     Http::fake([FEED_URL => Http::response(feedFixture('page-html.html'), 200, ['Content-Type' => 'text/html; charset=utf-8'])]);
 

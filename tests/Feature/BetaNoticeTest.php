@@ -13,7 +13,7 @@ it('s’affiche en tête des pages publiques, avant l’en-tête du site', funct
 
     expect($html)->toContain('<div class="lc-beta" role="note">')
         ->toContain('La Crue change vite.')
-        ->toContain('Vous voyez un problème ? Écrivez-nous à')
+        ->toContain('Vous voyez un problème ? Écrivez-nous à')
         ->toContain('href="mailto:contact@lacrue.media?subject=Un%20probl%C3%A8me%20sur%20La%20Crue"')
         ->and(strpos($html, 'lc-beta" role="note"'))->toBeLessThan(strpos($html, '<header class="lc-entete">'))
         ->and(strpos($html, 'class="lc-evitement"'))->toBeLessThan(strpos($html, 'lc-beta" role="note"'));

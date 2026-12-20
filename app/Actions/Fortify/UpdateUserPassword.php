@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Actions\Fortify;
 
 use App\Models\User;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rules\Password;
@@ -29,5 +30,15 @@ final class UpdateUserPassword implements UpdatesUserPasswords
         ])->validateWithBag('updatePassword');
 
         $user->forceFill(['password' => Hash::make($input['password'])])->save();
+
+        // Les autres sessions du compte sont fermées : un cookie de session volé ne survit pas au
+        // changement. La session en cours reste ouverte. (Jetons MCP et navigateurs de confiance :
+        // retirés par les écouteurs de l'événement de Fortify.)
+        if (config('session.driver') === 'database') {
+            DB::table((string) config('session.table', 'sessions'))
+                ->where('user_id', $user->id)
+                ->where('id', '!=', session()->getId())
+                ->delete();
+        }
     }
 }

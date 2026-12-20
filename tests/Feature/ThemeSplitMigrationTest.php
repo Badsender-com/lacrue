@@ -83,3 +83,24 @@ it('se défait', function (): void {
         ->and($this->media->themes()->pluck('theme')->all())->toBe(['culture-et-idees'])
         ->and(DB::table('theme_words')->where('theme', 'culture-et-idees')->count())->toBe(2);
 });
+
+it('ajoute le nouveau thème aux lecteurs qui avaient coché tous les anciens, et à eux seuls', function (): void {
+    $old = ['ecologie-et-climat', 'social-et-travail', 'politique-et-institutions', 'justice-police-et-libertes',
+        'racisme-migrations-et-extreme-droite', 'international', 'medias-et-numerique', 'feminismes-et-genres',
+        'luttes-et-mouvements', 'economie', 'sante', 'education-et-jeunesse', 'culture-et-idees', 'sport-et-grand-air'];
+    $everything = subscriberWithThemes('tout@example.org', $old);
+    $almost = subscriberWithThemes('presque@example.org', array_values(array_diff($old, ['sport-et-grand-air'])));
+    $chosenLater = subscriberWithThemes('apres@example.org', $old);
+    DB::table('subscriber_preferences')->update(['updated_at' => '2026-12-18 10:00:00']);
+
+    themeSplit()->up();
+    // Après la mise en production, ce lecteur a revu ses thèmes et gardé tous sauf le nouveau.
+    DB::table('subscriber_preferences')->where('subscriber_id', $chosenLater->id)->update(['updated_at' => '2026-12-19 21:00:00']);
+    (require database_path('migrations/2026_12_20_000100_add_cities_theme_to_all_themes_readers.php'))->up();
+
+    $themes = $everything->preferences()->first()->themes;
+    expect($themes)->toContain('villes-campagnes-et-transports')->toHaveCount(16)
+        ->and(array_search('villes-campagnes-et-transports', $themes, true))->toBe(array_search('social-et-travail', $themes, true) + 1)
+        ->and($almost->preferences()->first()->themes)->not->toContain('villes-campagnes-et-transports')
+        ->and($chosenLater->preferences()->first()->themes)->not->toContain('villes-campagnes-et-transports');
+});

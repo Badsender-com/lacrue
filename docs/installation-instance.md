@@ -44,6 +44,8 @@ Copiez `.env.example` vers `.env` et remplissez au moins :
 | `APP_LOCALE`, `APP_FALLBACK_LOCALE` | `fr` |
 | `DB_CONNECTION` | `sqlite` (fichier `database/database.sqlite`) ou `pgsql` avec `DB_URL` |
 | `SESSION_DRIVER`, `CACHE_STORE`, `QUEUE_CONNECTION` | `database` |
+| `SESSION_SECURE_COOKIE` | `true` (cookie de session envoyé seulement en HTTPS ; vrai par défaut quand `APP_ENV=production`) |
+| `LOG_LEVEL` | `info` (sinon `debug`, trop bavard en production) |
 | `LACRUE_INSTANCE_NAME` | le nom affiché dans les pages et les lettres |
 | `LACRUE_DOMAIN` | le domaine du site, sans `https://` |
 | `LACRUE_CONTACT_EMAIL` | l'adresse de contact publique |

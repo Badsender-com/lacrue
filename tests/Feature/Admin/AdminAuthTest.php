@@ -64,6 +64,16 @@ describe('la connexion', function (): void {
         $this->post('/admin/login', ['email' => $user->email, 'password' => 'mot-de-passe-de-test'])->assertStatus(429);
     });
 
+    it('limite aussi les essais sur un compte depuis beaucoup d’adresses IP', function (): void {
+        $user = adminUser();
+        foreach (range(1, 20) as $i) {
+            $this->withServerVariables(['REMOTE_ADDR' => "203.0.113.{$i}"])->post('/admin/login', ['email' => $user->email, 'password' => 'faux']);
+        }
+
+        $this->withServerVariables(['REMOTE_ADDR' => '198.51.100.7'])
+            ->post('/admin/login', ['email' => $user->email, 'password' => 'mot-de-passe-de-test'])->assertStatus(429);
+    });
+
     it('déconnecte', function (): void {
         $this->actingAs(adminUser())->post('/admin/logout')->assertRedirect();
         $this->assertGuest();
@@ -115,6 +125,17 @@ it('change le mot de passe : 12 caractères au moins, l’actuel exigé', functi
     $this->put('/admin/user/password', ['current_password' => 'mot-de-passe-de-test', 'password' => 'un-nouveau-mot-de-passe-long', 'password_confirmation' => 'un-nouveau-mot-de-passe-long'])->assertSessionHasNoErrors();
 
     expect(Hash::check('un-nouveau-mot-de-passe-long', $user->refresh()->password))->toBeTrue();
+});
+
+it('ferme les autres sessions du compte quand le mot de passe change', function (): void {
+    $user = adminUser();
+    config(['session.driver' => 'database']);
+    DB::table('sessions')->insert(['id' => 'session-volee', 'user_id' => $user->id, 'payload' => '', 'last_activity' => time()]);
+    $this->actingAs($user);
+
+    $this->put('/admin/user/password', ['current_password' => 'mot-de-passe-de-test', 'password' => 'un-nouveau-mot-de-passe-long', 'password_confirmation' => 'un-nouveau-mot-de-passe-long'])->assertSessionHasNoErrors();
+
+    expect(DB::table('sessions')->where('id', 'session-volee')->exists())->toBeFalse();
 });
 
 describe('la commande lacrue:admin-user', function (): void {

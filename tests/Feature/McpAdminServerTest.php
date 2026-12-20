@@ -379,3 +379,14 @@ it('retire les accès quand le mot de passe ou le second facteur change', functi
 
     expect($token->refresh()->revoked)->toBeTrue()->and(AdminChange::where('action', 'mcp.revoke_all')->count())->toBe(1);
 });
+
+it('retire les accès quand la commande réinitialise le mot de passe ou supprime le compte', function (): void {
+    $client = app(ClientRepository::class)->createAuthorizationCodeGrantClient('Claude', ['https://claude.ai/api/mcp/auth_callback'], false);
+    $token = Token::forceCreate(['id' => 'jeton-reset', 'user_id' => $this->admin->id, 'client_id' => $client->getKey(), 'scopes' => ['mcp:use'], 'revoked' => false, 'expires_at' => now()->addHour()]);
+
+    $this->artisan('lacrue:admin-user', ['email' => $this->admin->email])
+        ->expectsOutputToContain('accès MCP fermés')
+        ->assertSuccessful();
+
+    expect($token->refresh()->revoked)->toBeTrue();
+});

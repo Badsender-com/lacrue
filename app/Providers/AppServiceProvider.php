@@ -35,6 +35,7 @@ use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Client\Factory as Http;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Facades\URL;
 use Illuminate\Support\ServiceProvider;
 use Laravel\Passport\Passport;
 use Symfony\Component\HttpFoundation\Response as SymfonyResponse;
@@ -136,6 +137,13 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        // En production, toutes les adresses écrites par l'application partent d'APP_URL, en https,
+        // quel que soit l'en-tête Host reçu.
+        if ($this->app->environment('production') && is_string(config('app.url')) && config('app.url') !== '') {
+            URL::forceRootUrl((string) config('app.url'));
+            URL::forceScheme('https');
+        }
+
         // Inscriptions par adresse IP (T19), comptées dans le cache : l'adresse n'est pas gardée en base.
         RateLimiter::for('signup', fn (Request $request): array => [
             Limit::perMinute(max(1, (int) config('lacrue.signup.per_minute')))->by('minute|'.$request->ip()),

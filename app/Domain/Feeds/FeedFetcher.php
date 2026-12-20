@@ -60,14 +60,23 @@ final class FeedFetcher
             }
 
             $connectedTo = null;
+            $tooBig = false;
+            $max = $maxBytes ?? $this->maxBytes;
             try {
                 $response = $this->http
                     ->withUserAgent($this->userAgent)
-                    ->withHeaders($headers)
+                    // Compression acceptée (bande passante), mais décompressée par nous, avec un plafond.
+                    ->withHeaders($headers + ['Accept-Encoding' => 'gzip, deflate'])
                     ->timeout($this->timeout)
                     ->connectTimeout($this->connectTimeout)
                     ->withOptions([
                         'allow_redirects' => false,
+                        'decode_content' => false,
+                        // Transfert coupé dès que le plafond est dépassé (annoncé ou reçu) : un flux
+                        // sans fin ne remplit pas la mémoire avant la vérification de taille.
+                        'progress' => function (int $total, int $received) use ($max, &$tooBig): bool {
+                            return $tooBig = $total > $max || $received > $max;
+                        },
                         // http et https seulement (option de Guzzle, qui la passe à cURL ; il refuse
                         // qu'on la donne directement en option cURL).
                         'protocols' => ['http', 'https'],
@@ -80,8 +89,16 @@ final class FeedFetcher
                     ])
                     ->get($url);
             } catch (ConnectionException $e) {
+                if ($tooBig) {
+                    return $this->error(null, $started, 'Flux trop volumineux (plus de '.$max.' octets)');
+                }
+
                 return $this->error(null, $started, 'Connexion impossible : '.$e->getMessage());
             } catch (Throwable $e) {
+                if ($tooBig) {
+                    return $this->error(null, $started, 'Flux trop volumineux (plus de '.$max.' octets)');
+                }
+
                 return $this->error(null, $started, 'Requête impossible : '.$e->getMessage());
             }
 
@@ -91,7 +108,7 @@ final class FeedFetcher
 
             $location = $response->header('Location');
             if (! $response->redirect() || $location === '') {
-                return $this->toResult($response, $started, $maxBytes ?? $this->maxBytes, $movedTo);
+                return $this->toResult($response, $started, $max, $movedTo);
             }
             if ($hop >= $this->maxRedirects) {
                 return $this->error($response->status(), $started, 'Trop de redirections');
@@ -115,9 +132,17 @@ final class FeedFetcher
             return $this->error($status, $started, "Réponse HTTP {$status}", self::retryAfter($response->header('Retry-After'), CarbonImmutable::now()->getTimestamp()));
         }
 
+        $announced = $response->header('Content-Length');
+        if ($announced !== '' && ctype_digit($announced) && (int) $announced > $maxBytes) {
+            return $this->error($status, $started, 'Flux trop volumineux ('.$announced.' octets annoncés)');
+        }
         $body = $response->body();
         if (strlen($body) > $maxBytes) {
             return $this->error($status, $started, 'Flux trop volumineux ('.strlen($body).' octets)');
+        }
+        $body = self::decode($body, strtolower(trim($response->header('Content-Encoding'))), $maxBytes);
+        if ($body === null) {
+            return $this->error($status, $started, 'Flux trop volumineux une fois décompressé, ou compression illisible');
         }
 
         return new FetchResult(
@@ -130,6 +155,33 @@ final class FeedFetcher
             lastModified: $this->header($response, 'Last-Modified'),
             movedTo: $movedTo,
         );
+    }
+
+    /**
+     * Décompresse le corps (gzip, deflate) sans dépasser le plafond : une petite archive qui se
+     * déplierait en plusieurs Go (« bombe de décompression ») est refusée, pas chargée en mémoire.
+     * Null : trop gros une fois décompressé, compression inconnue ou corps illisible.
+     */
+    public static function decode(string $body, string $encoding, int $maxBytes): ?string
+    {
+        if ($encoding === '' || $encoding === 'identity') {
+            return $body;
+        }
+        if (! in_array($encoding, ['gzip', 'x-gzip', 'deflate'], true)) {
+            return null;
+        }
+
+        try {
+            // zlib_decode lit gzip et zlib ; certains serveurs envoient du deflate brut.
+            $decoded = @zlib_decode($body, $maxBytes + 1);
+            if ($decoded === false && $encoding === 'deflate') {
+                $decoded = @gzinflate($body, $maxBytes + 1);
+            }
+        } catch (Throwable) {
+            return null;
+        }
+
+        return is_string($decoded) && strlen($decoded) <= $maxBytes ? $decoded : null;
     }
 
     private function error(?int $status, int $started, string $message, ?int $retryAfter = null): FetchResult

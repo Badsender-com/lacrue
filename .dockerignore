@@ -8,3 +8,9 @@ storage/framework/cache/data/*
 storage/framework/sessions/*
 storage/framework/views/*
 database/*.sqlite
+.env.*
+!.env.example
+storage/*.key
+storage/previews
+storage/maquettes
+storage/app/*

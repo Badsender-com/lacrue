@@ -65,6 +65,18 @@ final class MediaCsvReader
         return $rows;
     }
 
+    /** Adresse web valide en http ou https (https seul si demandé), sinon null ; au plus 2048 caractères. */
+    private static function webUrl(string $value, bool $httpsOnly = false): ?string
+    {
+        $pattern = $httpsOnly ? '/^https:\/\//i' : '/^https?:\/\//i';
+        // Pas de filter_var : il refuse les adresses accentuées, courantes chez les médias.
+        if ($value === '' || strlen($value) > 2048 || preg_match($pattern, $value) !== 1 || preg_match('/[\s\x00-\x1F\x7F]/', $value) === 1) {
+            return null;
+        }
+
+        return $value;
+    }
+
     /** Retire l'apostrophe posée par l'export devant une valeur qui ressemblerait à une formule. */
     private static function unescape(string $value): string
     {
@@ -86,18 +98,25 @@ final class MediaCsvReader
         $theme = $themeLabel === '' ? null : $this->dictionary->slugForLabel($themeLabel);
         $interval = (int) ($row['intervalle_releve_min'] ?? 0);
 
+        // Mêmes règles d'adresse qu'à l'édition (MediaEditor) : http ou https, jamais javascript: ni data:,
+        // puisque ces adresses deviennent des liens sur les pages publiques.
+        $website = self::webUrl($row['site']);
+        if ($website === null) {
+            throw new InvalidArgumentException("Adresse du site refusée pour « {$row['slug']} » : http ou https seulement.");
+        }
+
         return new MediaRow(
             slug: $row['slug'],
             name: $row['nom'],
-            websiteUrl: $row['site'],
+            websiteUrl: $website,
             country: $country,
             location: $location,
             region: $region,
             network: ($row['reseau'] ?? '') === '' ? null : $row['reseau'],
             hasNewsletter: strtolower($row['infolettre'] ?? '') === 'oui',
-            feedUrl: ($row['flux'] ?? '') === '' ? null : $row['flux'],
-            newsletterUrl: ($row['inscription_infolettre'] ?? '') === '' ? null : $row['inscription_infolettre'],
-            mastodonUrl: ($row['mastodon'] ?? '') === '' ? null : $row['mastodon'],
+            feedUrl: self::webUrl($row['flux'] ?? ''),
+            newsletterUrl: self::webUrl($row['inscription_infolettre'] ?? ''),
+            mastodonUrl: self::webUrl($row['mastodon'] ?? '', httpsOnly: true),
             feedFormat: ($row['format'] ?? '') === '' ? null : $row['format'],
             cms: in_array($row['cms'] ?? '', ['', 'inconnu'], true) ? null : $row['cms'],
             auditStatus: self::AUDIT[$row['etat_audit'] ?? ''] ?? null,
@@ -110,8 +129,8 @@ final class MediaCsvReader
             feedContentFormat: ContentFormat::tryFrom($row['format_contenu'] ?? ''),
             description: ($row['description'] ?? '') === '' ? null : mb_substr($row['description'], 0, 300),
             excludedReason: ($row['raison_ecart'] ?? '') === '' ? null : $row['raison_ecart'],
-            donationUrl: ($row['don'] ?? '') === '' ? null : $row['don'],
-            subscriptionUrl: ($row['abonnement'] ?? '') === '' ? null : $row['abonnement'],
+            donationUrl: self::webUrl($row['don'] ?? ''),
+            subscriptionUrl: self::webUrl($row['abonnement'] ?? ''),
             socialLinks: SocialLinks::clean(preg_split('/\s+/u', trim($row['reseaux_sociaux'] ?? '')) ?: []),
             // Codes inconnus de data/lieux.json écartés : ils seraient refusés à l'édition (ADR 037).
             subdivisions: array_values(array_filter(Subdivisions::clean(preg_split('/[\s,;]+/u', $row['zones'] ?? '', -1, PREG_SPLIT_NO_EMPTY) ?: []) ?? [], fn (string $c): bool => $this->subdivisions->has($c))),
