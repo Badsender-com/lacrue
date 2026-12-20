@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Domain\Reputation;
 
+use App\Models\Article;
 use App\Models\DomainCheck;
 use App\Models\Media;
 use Illuminate\Support\Carbon;
@@ -60,5 +61,23 @@ final class ListedDomains
 
         return DomainCheck::query()->whereIn('domain', $domains)->whereNotNull('listed_on')->orderBy('domain')->get()
             ->filter(static fn (DomainCheck $c): bool => $c->isListed())->values();
+    }
+
+    /** Média vers lequel renvoie un domaine (site, infolettre, flux, puis articles récents), pour l'alerte. */
+    public static function mediaFor(string $domain): ?Media
+    {
+        foreach (Media::query()->with('feeds:id,media_id,url')->orderBy('id')->get() as $media) {
+            $hosts = [DomainNames::fromUrl($media->website_url), DomainNames::fromUrl($media->newsletter_url), ...$media->feeds->map(static fn ($f): ?string => DomainNames::fromUrl($f->url))->all()];
+            if (in_array($domain, $hosts, true)) {
+                return $media;
+            }
+        }
+
+        $article = Article::query()
+            ->where('first_seen_at', '>=', Carbon::now()->subDays(max(1, (int) config('lacrue.reputation.article_days'))))
+            ->where(fn ($q) => $q->where('url', 'like', '%://'.$domain.'/%')->orWhere('url', 'like', '%://www.'.$domain.'/%'))
+            ->first(['id', 'media_id']);
+
+        return $article?->media;
     }
 }

@@ -7,14 +7,19 @@ namespace App\Console\Commands;
 use App\Domain\Reputation\DnsLookup;
 use App\Domain\Reputation\DomainChecker;
 use App\Domain\Reputation\DomainNames;
+use App\Domain\Reputation\ListedDomains;
+use App\Domain\Reputation\ReputationList;
 use App\Enums\FollowStatus;
+use App\Mail\DomainReputationAlert;
 use App\Models\Article;
 use App\Models\DomainCheck;
 use App\Models\Feed;
 use App\Models\Media;
+use App\Models\User;
 use Illuminate\Console\Command;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Mail;
 
 /**
  * Vérifie à l'avance, sur les listes de réputation, les domaines vers lesquels les lettres
@@ -52,6 +57,7 @@ final class CheckDomains extends Command
 
         $deadline = microtime(true) + max(10, (int) config('lacrue.reputation.pass_seconds'));
         $checked = $unknown = 0;
+        $newlyListed = $cleared = [];
         foreach ($due as $check) {
             if (microtime(true) > $deadline) {
                 break;
@@ -72,11 +78,15 @@ final class CheckDomains extends Command
             $check->save();
 
             if ($check->isListed() && ! $wasListed) {
+                $newlyListed[] = $check;
                 Log::warning('Domaine inscrit sur une liste de réputation : ses liens sortent des lettres', ['domain' => $check->domain, 'lists' => $check->listed_on]);
             } elseif ($wasListed && ! $check->isListed()) {
+                $cleared[] = $check;
                 Log::info('Domaine retiré des listes de réputation : ses liens reviennent dans les lettres', ['domain' => $check->domain]);
             }
         }
+
+        $this->alertTeam($newlyListed, $cleared);
 
         $forgotten = DomainCheck::query()->where('seen_at', '<', $now->copy()->subDays(max(1, (int) config('lacrue.reputation.forget_days'))))->delete();
         if ($unknown > 0) {
@@ -121,6 +131,37 @@ final class CheckDomains extends Command
                 ['domain'],
                 ['seen_at', 'updated_at'],
             );
+        }
+    }
+
+    /**
+     * Un email aux comptes d'administration pour les domaines entrés ou sortis pendant la passe.
+     *
+     * @param  list<DomainCheck>  $listed
+     * @param  list<DomainCheck>  $cleared
+     */
+    private function alertTeam(array $listed, array $cleared): void
+    {
+        $recipients = User::query()->orderBy('id')->pluck('email')->filter()->values()->all();
+        if (($listed === [] && $cleared === []) || $recipients === []) {
+            return;
+        }
+
+        $row = static function (DomainCheck $check): array {
+            $media = ListedDomains::mediaFor($check->domain);
+
+            return [
+                'domain' => $check->domain,
+                'lists' => array_map(static fn (string $n): string => ReputationList::LABELS[$n] ?? $n, $check->listed_on ?? []),
+                'media' => $media?->name,
+                'mediaUrl' => $media?->website_url,
+                'editUrl' => $media === null ? null : route('admin.media.edit', $media),
+            ];
+        };
+
+        $mail = new DomainReputationAlert((string) config('lacrue.instance_name'), array_map($row, $listed), array_map($row, $cleared), route('admin.feeds').'#reputation');
+        foreach ($recipients as $email) {
+            Mail::to((string) $email)->queue(clone $mail);
         }
     }
 }

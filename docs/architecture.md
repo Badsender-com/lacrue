@@ -228,7 +228,7 @@ Commande `lacrue:preview {email|profil}` : compose sans envoyer et écrit le HTM
 - Lien « Personnaliser ma lettre » : `/preferences/{cle}`. Lien de désinscription : URL signée.
 - Lissage : les envois sont étalés naturellement par les heures choisies ; la file limite en plus le débit par minute (configurable).
 
-- Réputation des domaines (T37, ADR 047) : `lacrue:check-domains` (toutes les heures) vérifie à l'avance, par DNS, les domaines des articles récents, des sites, des infolettres et des flux des médias sur Spamhaus DBL, SURBL et URIBL (`lacrue.reputation.lists`) ; résultat dans `domain_checks`, gardé 6 heures. La composition lit seulement la table (`ListedDomains`) : un article d'un domaine inscrit n'entre pas dans la sélection, une infolettre ou un flux inscrits ne sont pas proposés. Une liste qui refuse ou ne répond pas ne bloque rien.
+- Réputation des domaines (T37, ADR 047) : `lacrue:check-domains` (toutes les heures) vérifie à l'avance, par DNS, les domaines des articles récents, des sites, des infolettres et des flux des médias sur Spamhaus DBL, SURBL et URIBL (`lacrue.reputation.lists`) ; résultat dans `domain_checks`, gardé 6 heures. La composition lit seulement la table (`ListedDomains`) : un article d'un domaine inscrit n'entre pas dans la sélection, une infolettre ou un flux inscrits ne sont pas proposés. Une liste qui refuse ou ne répond pas ne bloque rien. Un domaine qui entre sur une liste ou en sort déclenche un email aux comptes d'administration (`DomainReputationAlert`, un par passe).
 
 ## Inscription et préférences
 

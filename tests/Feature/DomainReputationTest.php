@@ -4,12 +4,14 @@ declare(strict_types=1);
 
 use App\Domain\Reputation\DnsLookup;
 use App\Domain\Selection\EditionBuilder;
+use App\Mail\DomainReputationAlert;
 use App\Models\Article;
 use App\Models\DomainCheck;
 use App\Models\Media;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Mail;
 
 uses(RefreshDatabase::class);
 
@@ -170,4 +172,53 @@ it('ne montre rien quand aucun domaine n’est inscrit', function (): void {
     DomainCheck::create(['domain' => 'sain.example', 'seen_at' => now()]);
 
     $this->actingAs(adminUser())->get('/admin/flux')->assertOk()->assertDontSee('Domaines inscrits sur une liste de spam');
+});
+
+describe('alerte à l’équipe', function (): void {
+    it('écrit aux comptes d’administration quand un domaine entre sur une liste, avec le média', function (): void {
+        Mail::fake();
+        $first = adminUser();
+        $second = adminUser();
+        $media = reputationMedia('pirate');
+        reputationArticle($media, 'https://pirate.example/a');
+        $this->app->instance(DnsLookup::class, new ListsDns(['pirate.example.dbl.spamhaus.org' => ['127.0.1.2']]));
+
+        $this->artisan('lacrue:check-domains')->assertSuccessful();
+
+        Mail::assertQueued(DomainReputationAlert::class, 2);
+        Mail::assertQueued(DomainReputationAlert::class, fn ($mail): bool => $mail->hasTo($first->email)
+            && $mail->envelope()->subject === '[La Crue] Domaine inscrit sur une liste de spam : pirate.example');
+
+        $mail = new DomainReputationAlert('La Crue', [['domain' => 'pirate.example', 'lists' => ['Spamhaus DBL'], 'media' => 'Pirate', 'mediaUrl' => 'https://www.pirate.example/', 'editUrl' => route('admin.media.edit', $media)]], [], route('admin.feeds').'#reputation');
+        $mail->assertSeeInText('pirate.example (Spamhaus DBL)')->assertSeeInText('Média : Pirate')
+            ->assertSeeInText(route('admin.media.edit', $media))->assertSeeInText('Prévenez le média');
+        expect($mail->headers()->text)->toHaveKey('x-swg-dis-t-o', 'yes');
+    });
+
+    it('n’écrit qu’une fois : pas de nouvel email tant que le domaine reste inscrit', function (): void {
+        Mail::fake();
+        adminUser();
+        reputationArticle(reputationMedia('pirate'), 'https://pirate.example/a');
+        $this->app->instance(DnsLookup::class, new ListsDns(['pirate.example.dbl.spamhaus.org' => ['127.0.1.2']]));
+
+        $this->artisan('lacrue:check-domains');
+        CarbonImmutable::setTestNow('2026-12-20 19:00:00');
+        $this->artisan('lacrue:check-domains');
+
+        Mail::assertQueued(DomainReputationAlert::class, 1);
+    });
+
+    it('prévient aussi quand le domaine sort des listes, et se tait quand rien ne change', function (): void {
+        Mail::fake();
+        adminUser();
+        reputationArticle(reputationMedia('repenti'), 'https://repenti.example/a');
+        reputationArticle(reputationMedia('calme'), 'https://calme.example/a');
+        DomainCheck::create(['domain' => 'repenti.example', 'listed_on' => ['uribl'], 'checked_at' => now()->subDay(), 'seen_at' => now()]);
+        $this->app->instance(DnsLookup::class, new ListsDns);
+
+        $this->artisan('lacrue:check-domains');
+
+        Mail::assertQueued(DomainReputationAlert::class, fn ($mail): bool => $mail->envelope()->subject === '[La Crue] Domaine sorti des listes de spam : repenti.example');
+        Mail::assertQueuedCount(1);
+    });
 });
