@@ -337,7 +337,7 @@ Découpage du 24 novembre 2026, d'après `docs/roadmap.md` (« Après le POC »)
   *Fait quand* : toutes les pages publiques sur le design system avec les textes validés (fait), les trois points restants traités, et la note de retour remise avec celle de la lettre.
   *Notes* (19 décembre 2026) : les trois points restants sont traités. Textes du diagnostic à la troisième personne (« le flux », « ses articles »), conseils à l'infinitif, pour les fiches publiques comme pour l'administration. `docs/vie-privee.md` : cellules longues de la fiche 1 découpées en plusieurs lignes, écriture inclusive (« personnes inscrites »), sans changer les faits. Note de retour : `docs/refonte-lettre/note-design-system.md`, à transmettre par l'équipe.
 
-La première phase de test externe (T27) démarre une fois T44, T45a et T45b terminées.
+Phase de test externe (T27) supprimée le 20 décembre 2026 par décision de l'équipe : les essais faits pendant le POC et la revue des médias la couvrent déjà. `docs/test-poc.md` reste comme trace de la préparation.
 
 - [ ] **T42 · Dépôt public et installation d'une instance tierce**
   Licence choisie (AGPL envisagée), dépôt rendu public, liens vers le code source et `data/dictionnaire.json` sur « La règle », documentation d'installation (serveur de base avec SQLite et sur Clever Cloud), configuration d'une instance (nom, domaine, médias, couleurs).

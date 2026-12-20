@@ -1,5 +1,7 @@
 # Test du POC avec une dizaine de testeurs (T27)
 
+> **Abandonné le 20 décembre 2026** : l'équipe a jugé que les essais faits pendant le POC et la revue des médias couvraient déjà ce test. Ce document reste comme trace de la préparation ; il n'a pas été mis à jour depuis le 24 novembre 2026.
+
 Préparation de la tâche T27 de `TASKS.md` : une dizaine de personnes aux profils variés, deux semaines d'envois sans incident technique, le formulaire `/retour` lié en pied de lettre pendant le test. Le bilan qui suit est la tâche T28 (`docs/bilan-poc.md`).
 
 Ce document est dans un dépôt public : il ne contient ni adresse email de personne (seulement l'adresse de contact publiée sur `/confidentialite`), ni nom de testeur, ni identifiant d'abonné. La correspondance entre une personne et un profil de la grille reste hors du dépôt (voir « Lancement », étape 6).
