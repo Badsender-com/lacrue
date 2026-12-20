@@ -27,9 +27,7 @@
   <tr><td class="accent px" style="padding: 24px 32px;">
     <p class="libelle libelle-encre" style="margin:0 0 8px;">Bienvenue</p>
     <p class="text" style="margin:0 0 16px;">Voici votre première lettre : des médias indépendants que vous ne connaissez peut-être pas encore, sur vos thèmes. Pour recevoir les suivantes, confirmez votre inscription : sans confirmation sous {{ (int) config('lacrue.signup.pending_days', 7) }} jours, nous effaçons votre adresse.</p>
-    <table role="presentation" cellpadding="0" cellspacing="0" border="0" class="stack"><tr><td class="btn-primaire-cell">
-      <a href="{{ $view->urls->confirm }}" class="btn-primaire">Confirmer mon inscription</a>
-    </td></tr></table>
+    @include('mail.partials.button', ['href' => $view->urls->confirm, 'label' => 'Confirmer mon inscription', 'stack' => true])
     <p class="small" style="margin:14px 0 0;"><a href="{{ $view->urls->welcomeUnsubscribe }}">Je n’ai rien demandé : me désinscrire</a></p>
   </td></tr>
   @endif
@@ -39,9 +37,7 @@
   <tr><td class="accent px" style="padding: 24px 32px;">
     <p class="libelle libelle-encre" style="margin:0 0 8px;">Vous lisez toujours ?</p>
     <p class="text" style="margin:0 0 16px;">Nous ne savons pas si nos lettres sont lues : nous ne mesurons pas leur ouverture. Un clic suffit pour nous le dire.@if ($view->reconfirmBy) Sans réponse avant le {{ $view->reconfirmBy }}, nous mettons vos envois en pause.@endif</p>
-    <table role="presentation" cellpadding="0" cellspacing="0" border="0" class="stack"><tr><td class="btn-primaire-cell">
-      <a href="{{ $view->urls->reconfirm }}" class="btn-primaire">Oui, je lis toujours</a>
-    </td></tr></table>
+    @include('mail.partials.button', ['href' => $view->urls->reconfirm, 'label' => 'Oui, je lis toujours', 'stack' => true])
     <p class="small" style="margin:14px 0 0;">Plus envie de la recevoir ? <a href="{{ $view->urls->unsubscribe }}">Me désinscrire</a></p>
   </td></tr>
   @endif
@@ -57,9 +53,7 @@
     <h1 class="h1">{{ $step->title }}</h1>
     <p class="text" style="margin:12px 0 0;">{{ $step->text }}</p>
     @if ($step->actionLabel && $step->actionUrl)
-    <table role="presentation" cellpadding="0" cellspacing="0" border="0" class="stack" style="margin-top:16px;"><tr><td class="btn-secondaire-cell">
-      <a href="{{ $step->actionUrl }}" class="btn-secondaire">{{ $step->actionLabel }}</a>
-    </td></tr></table>
+    @include('mail.partials.button', ['href' => $step->actionUrl, 'label' => $step->actionLabel, 'variant' => 'secondaire', 'style' => 'margin-top:16px;'])
     @endif
     @if ($step->links !== [])
     <p class="text" style="margin:16px 0 0;">@foreach ($step->links as $link)<a href="{{ $link['url'] }}" class="lien-action">{{ $link['name'] }}</a>@if (! $loop->last)&nbsp;· @endif @endforeach</p>
@@ -128,9 +122,7 @@
       <p class="libelle libelle-encre" style="margin:0 0 10px;"><span class="repere" aria-hidden="true">▸</span>&nbsp;Découvrir un média</p>
       <h2 class="h2" style="margin:0 0 10px;">{{ $view->discover['name'] }}</h2>
       <p class="text" style="margin:0 0 16px;">{{ $view->discover['description'] ?: 'Un média indépendant de vos thèmes, que vous ne suivez pas encore.' }}</p>
-      <table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td class="btn-secondaire-cell">
-        <a href="{{ $view->discover['newsletterUrl'] }}" class="btn-secondaire">S’abonner à son infolettre</a>
-      </td></tr></table>
+      @include('mail.partials.button', ['href' => $view->discover['newsletterUrl'], 'label' => 'S’abonner à son infolettre', 'variant' => 'secondaire'])
     </td></tr></table>
   </td></tr>
   @endif
@@ -165,13 +157,9 @@
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td class="art regle" style="padding: 24px 0 0;">
       <p class="text" style="margin:0 0 16px;">Un article par média et par rubrique, tiré au sort, les plus récents ayant plus de chances. La même règle pour tous. <a href="{{ $view->urls->rule }}">Lire la règle</a></p>
       @if ($personalizePrimary)
-      <table role="presentation" cellpadding="0" cellspacing="0" border="0" class="stack"><tr><td class="btn-primaire-cell">
-        <a href="{{ $view->urls->preferences }}" class="btn-primaire">Personnaliser ma lettre</a>
-      </td></tr></table>
+      @include('mail.partials.button', ['href' => $view->urls->preferences, 'label' => 'Personnaliser ma lettre', 'stack' => true])
       @else
-      <table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td class="btn-secondaire-cell">
-        <a href="{{ $view->urls->preferences }}" class="btn-secondaire">Personnaliser ma lettre</a>
-      </td></tr></table>
+      @include('mail.partials.button', ['href' => $view->urls->preferences, 'label' => 'Personnaliser ma lettre', 'variant' => 'secondaire'])
       @endif
     </td></tr></table>
   </td></tr>

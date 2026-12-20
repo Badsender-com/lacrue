@@ -25,7 +25,8 @@
   .px { padding-left: 20px !important; padding-right: 20px !important; }
   .h1 { font-size: 26px !important; line-height: 31px !important; }
   .titre-article { font-size: 19px !important; line-height: 24px !important; }
-  .stack { display: block !important; width: 100% !important; }
+  /* Bouton principal en pleine largeur : la table, sa ligne et sa cellule (d'après Grégory). */
+  .stack, .stack tbody, .stack tr, .stack td { display: block !important; width: 100% !important; }
   .btn-primaire { display: block !important; text-align: center !important; }
   .hide-mobile { display: none !important; }
 }

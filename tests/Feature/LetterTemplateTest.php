@@ -209,3 +209,27 @@ it('dit qui porte l’instance d’après la configuration', function (): void {
     expect($html)->toContain('porté par l’association Exemple. Pas')->not->toContain('Badsender')
         ->and($text)->toContain('porté par l’association Exemple. Pas');
 });
+
+it('donne aux boutons une marge qu’Outlook respecte, sans réduire la zone de clic ailleurs (T45a)', function (bool $welcome, bool $reconfirm): void {
+    [, $html] = redesignRender($welcome, $reconfirm);
+
+    preg_match_all('#<td class="btn-(primaire|secondaire|bandeau)-cell" style="([^"]*)">\s*<a [^>]*class="btn-\1"[^>]*style="([^"]*)"#', $html, $buttons, PREG_SET_ORDER);
+    $expected = ['primaire' => '16px 24px', 'secondaire' => '10px 18px', 'bandeau' => '10px 16px'];
+
+    expect($buttons)->not->toBeEmpty()
+        ->and(substr_count($html, 'class="btn-primaire"') + substr_count($html, 'class="btn-secondaire"') + substr_count($html, 'class="btn-bandeau"'))->toBe(count($buttons));
+    foreach ($buttons as [, $variant, $cell, $link]) {
+        expect($cell)->toContain('mso-padding-alt: '.$expected[$variant])
+            ->and($link)->toContain('padding: '.$expected[$variant]);
+    }
+})->with([
+    'lettre courante' => [false, false],
+    'première lettre' => [true, false],
+    'vous lisez toujours' => [false, true],
+]);
+
+it('reste sous le seuil de Gmail (102 Ko)', function (): void {
+    [, $html] = redesignRender(true, true);
+
+    expect(strlen($html))->toBeLessThan(102 * 1024);
+});

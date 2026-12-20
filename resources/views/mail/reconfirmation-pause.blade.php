@@ -18,9 +18,7 @@
   <tr><td class="px" style="padding: 28px 32px 32px;">
     <p class="text" style="margin:0 0 14px;">Depuis quelques semaines, nous vous demandions en tête de chaque lettre si vous la lisiez toujours. Nous ne mesurons pas l’ouverture des lettres : sans réponse de votre part, nous avons arrêté les envois.</p>
     <p class="text" style="margin:0 0 20px;">Vous voulez les recevoir de nouveau ? Un clic suffit, vos réglages sont gardés.</p>
-    <table role="presentation" cellpadding="0" cellspacing="0" border="0" class="stack"><tr><td class="btn-primaire-cell">
-      <a href="{{ $resumeUrl }}" class="btn-primaire">Reprendre mes lettres</a>
-    </td></tr></table>
+    @include('mail.partials.button', ['href' => $resumeUrl, 'label' => 'Reprendre mes lettres', 'stack' => true])
     <p class="text" style="margin:20px 0 0;">Sans nouvelle de vous, nous effacerons votre adresse et vos réglages le {{ $eraseOn }}. Vous n’aurez rien d’autre à faire, et nous ne vous écrirons plus d’ici là.</p>
   </td></tr>
 
