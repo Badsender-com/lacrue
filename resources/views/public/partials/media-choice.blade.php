@@ -1,5 +1,5 @@
 {{-- Un média dans le centre de préférences : prioritaire, normal ou ne plus recevoir. --}}
-<fieldset class="lc-reglage-media" data-media data-name="{{ mb_strtolower($item->name) }}" data-themes="{{ implode(' ', $mediaThemes[$item->id] ?? []) }}" data-region="{{ $item->region }}">
+<fieldset class="lc-reglage-media" data-media data-name="{{ mb_strtolower($item->name) }}" data-themes="{{ implode(' ', $mediaThemes[$item->id] ?? []) }}" data-region="{{ $item->region }}" data-zones="{{ implode(' ', $item->subdivisions ?? []) }}">
     <legend>{{ $item->name }}</legend>
     <div>
         <div>

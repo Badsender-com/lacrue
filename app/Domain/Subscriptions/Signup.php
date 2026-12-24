@@ -64,7 +64,7 @@ final class Signup
                 'send_times' => $data->sendTimes,
                 'weekly_day' => $data->weeklyDay,
                 'themes' => $data->themes,
-                'countries' => [],
+                'countries' => $data->countries,
                 'regions' => $data->regions,
                 'subdivisions' => $data->subdivisions === [] ? null : $data->subdivisions,
                 'formats' => [],

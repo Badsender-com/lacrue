@@ -4,11 +4,15 @@ declare(strict_types=1);
 
 use App\Domain\Media\FollowUp;
 use App\Domain\Media\Subdivisions;
+use App\Domain\Selection\EditionBuilder;
+use App\Enums\FollowStatus;
 use App\Mcp\Servers\AdminServer;
 use App\Mcp\Tools;
 use App\Models\AdminChange;
+use App\Models\Article;
 use App\Models\Media;
 use App\Models\User;
+use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 
 uses(RefreshDatabase::class);
@@ -61,4 +65,19 @@ it('règle les zones depuis la page de suivi, et les vide', function (): void {
 
     $this->post("/admin/suivi/{$media->id}", ['subdivisions' => ''])->assertSessionHasNoErrors();
     expect($media->refresh()->subdivisions)->toBeNull();
+});
+
+it('rend local un média qui publie dans des zones d’un autre pays, pour la composition (ADR 048)', function (): void {
+    $alpha = Media::where('slug', 'alpha')->firstOrFail();
+    $alpha->update(['country' => 'BE', 'region' => null, 'subdivisions' => ['BE-BRU'], 'has_newsletter' => true, 'follow_status' => FollowStatus::Included]);
+    Article::create(['media_id' => $alpha->id, 'feed_id' => $alpha->feeds()->firstOrFail()->id, 'guid' => 'g1', 'url' => 'https://alpha.example/a', 'title' => 'Le marché du Midi déménage', 'first_seen_at' => now()->subHour(), 'published_at' => now()->subHours(2)]);
+    $builder = app(EditionBuilder::class);
+
+    $cards = $builder->articles(CarbonImmutable::now()->subDay(), CarbonImmutable::now());
+    $option = collect($builder->discoverable())->firstWhere('mediaId', $alpha->id);
+
+    expect($cards)->toHaveCount(1)
+        ->and($cards[0]->mediaLocalZones)->toBe(['BE-BRU'])
+        ->and($cards[0]->isLocal())->toBeTrue()
+        ->and($option?->zones)->toBe(['BE-BRU']);
 });

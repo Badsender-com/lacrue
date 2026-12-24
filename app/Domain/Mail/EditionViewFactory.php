@@ -8,6 +8,7 @@ use App\Domain\Classification\Dictionary;
 use App\Domain\Feeds\LinkPlatform;
 use App\Domain\Images\ImageLibrary;
 use App\Domain\Media\MediaDirectory;
+use App\Domain\Media\Subdivisions;
 use App\Domain\Reputation\ListedDomains;
 use App\Domain\Selection\ComposedEdition;
 use App\Domain\Selection\ReaderSettings;
@@ -76,12 +77,14 @@ final class EditionViewFactory
         $mediaIds = array_values(array_unique(array_filter([...$articles->pluck('media_id')->all(), $edition->discoverMediaId])));
         $media = Media::query()->with('feeds:id,media_id,url,is_active,default_format')->whereIn('id', $mediaIds)->get()->keyBy('id');
         $regions = (array) config('lacrue.regions');
+        $zones = app(Subdivisions::class);
         $themes = $this->dictionary->themeLabels();
 
         $sections = [];
         foreach ($edition->sections as $section) {
             $label = $section->kind === Section::REGION
-                ? 'Local : '.($regions[$section->slug] ?? $section->slug)
+                // Région française, ou zone d'un autre pays (« BE-BRU » : Bruxelles-Capitale, ADR 048).
+                ? 'Local : '.($regions[$section->slug] ?? $zones->labels([$section->slug])[0])
                 : ($themes[$section->slug] ?? $section->slug);
             $items = [];
             foreach ($section->items as $card) {
@@ -90,9 +93,13 @@ final class EditionViewFactory
                 if ($article instanceof Article && $item instanceof Media) {
                     // Un média local se signale par sa région, sauf dans la rubrique de cette région,
                     // qui la nomme déjà : le lecteur reconnaît le local où qu'il soit rangé.
-                    $place = $item->region !== null && ! ($section->kind === Section::REGION && $section->slug === $item->region)
-                        ? (string) ($regions[$item->region] ?? $item->region)
-                        : null;
+                    $localZones = $zones->localZones($item->subdivisions);
+                    $place = match (true) {
+                        $item->region !== null => $section->kind === Section::REGION && $section->slug === $item->region ? null : (string) ($regions[$item->region] ?? $item->region),
+                        // Média local d'un autre pays (ADR 048) : ses zones, sauf dans la rubrique de l'une d'elles.
+                        $localZones !== [] => $section->kind === Section::REGION && in_array($section->slug, $localZones, true) ? null : implode(', ', $zones->labels($localZones)),
+                        default => null,
+                    };
                     $items[] = $this->item($article, $item, $card->id === $edition->lead?->id, $timezone, $links, $place);
                 }
             }

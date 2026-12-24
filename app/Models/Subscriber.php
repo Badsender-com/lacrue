@@ -144,11 +144,14 @@ class Subscriber extends Model
             ->map(static fn (SubscriberMedia $c): int => (int) $c->media_id)
             ->values()->all();
 
+        // Zones locales (ADR 048) : régions françaises puis zones des autres pays, chacune sa rubrique.
+        [$areas, $near] = app(Subdivisions::class)->readerAreas($preferences->subdivisions ?? [], $preferences->regions ?? []);
+
         return new ReaderSettings(
             frequency: $preferences->frequency,
             themes: $preferences->themes ?? [],
             countries: $preferences->countries ?? [],
-            regions: $preferences->regions ?? [],
+            regions: $areas,
             formats: array_values(array_filter(array_map(static fn (string $f): ?ContentFormat => ContentFormat::tryFrom($f), $preferences->formats ?? []))),
             investigationsOnly: $preferences->investigations_only,
             excludePaywalled: $preferences->exclude_paywalled,
@@ -156,7 +159,7 @@ class Subscriber extends Model
             priorityMediaIds: $ids(SubscriberMediaMode::Priority),
             excludedMediaIds: $ids(SubscriberMediaMode::Excluded),
             otherLocalMedia: $preferences->other_local_media,
-            subdivisions: app(Subdivisions::class)->byChosenRegion($preferences->subdivisions ?? [], $preferences->regions ?? []),
+            subdivisions: $near,
         );
     }
 }

@@ -17,12 +17,14 @@ final readonly class ReaderSettings
     /**
      * @param  list<string>  $themes  slugs dans l'ordre du lecteur ; vide = tous les thèmes, rangés par nombre d'articles
      * @param  list<string>  $countries  codes de la colonne pays des médias (FR, BE, CH, QC, TN, MA, DZ) ; vide = tous
-     * @param  list<string>  $regions  slugs ; chacune ajoute une rubrique locale
+     * @param  list<string>  $regions  zones locales, chacune ajoute une rubrique : slug d'une région française, ou code
+     *                                 d'une zone d'un autre pays (« BE-BRU », « CH-GE », ADR 048)
      * @param  list<ContentFormat>  $formats  vide = tous
      * @param  list<int>  $priorityMediaIds
      * @param  list<int>  $excludedMediaIds
-     * @param  bool  $otherLocalMedia  médias locaux d'autres régions que les siennes aussi (sinon : seulement ceux de ses régions)
-     * @param  array<string, list<string>>  $subdivisions  région choisie => départements à privilégier dans sa rubrique (ADR 038)
+     * @param  bool  $otherLocalMedia  médias locaux d'autres zones que les siennes aussi (sinon : seulement ceux de ses zones)
+     * @param  array<string, list<string>>  $subdivisions  zone locale choisie => zones dont les médias passent en premier dans
+     *                                                     sa rubrique : départements choisis (ADR 038), ou la zone elle-même (ADR 048)
      */
     public function __construct(
         public Frequency $frequency,
@@ -39,7 +41,7 @@ final readonly class ReaderSettings
         public array $subdivisions = [],
     ) {}
 
-    /** @return list<string> tous les départements à privilégier */
+    /** @return list<string> toutes les zones à privilégier */
     public function allSubdivisions(): array
     {
         return array_merge([], ...array_values($this->subdivisions));
@@ -82,7 +84,11 @@ final readonly class ReaderSettings
             priorityMediaIds: $ids('medias_prioritaires'),
             excludedMediaIds: $ids('medias_exclus'),
             otherLocalMedia: (bool) ($profile['medias_locaux_ailleurs'] ?? false),
-            subdivisions: array_map(static fn (mixed $codes): array => array_values((array) $codes), (array) ($profile['departements'] ?? [])),
+            subdivisions: [
+                ...array_map(static fn (mixed $codes): array => array_values((array) $codes), (array) ($profile['departements'] ?? [])),
+                // Zone d'un autre pays choisie comme rubrique (« BE-BRU ») : ses médias sont ceux de la zone (ADR 048).
+                ...array_combine($zones = array_values(array_filter((array) ($profile['regions'] ?? []), static fn (mixed $r): bool => is_string($r) && preg_match('/^[A-Z]{2}-/', $r) === 1)), array_map(static fn (string $z): array => [$z], $zones)),
+            ],
         );
     }
 }

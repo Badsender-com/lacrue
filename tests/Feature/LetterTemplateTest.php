@@ -233,3 +233,21 @@ it('reste sous le seuil de Gmail (102 Ko)', function (): void {
 
     expect(strlen($html))->toBeLessThan(102 * 1024);
 });
+
+it('nomme la rubrique locale d’une zone d’un autre pays, et signale ce média local ailleurs (ADR 048)', function (): void {
+    $stuut = redesignMedia('stuut', 'Stuut', ['country' => 'BE', 'subdivisions' => ['BE-BRU']]);
+    $inLocal = redesignCard(redesignArticle($stuut, 'Le marché du Midi déménage'));
+    $inTheme = redesignCard(redesignArticle($stuut, 'Grève des crèches bruxelloises'));
+    $edition = new ComposedEdition([
+        new Section(Section::THEME, 'social-et-travail', [$inTheme]),
+        new Section(Section::REGION, 'BE-BRU', [$inLocal]),
+    ], null, null, null);
+    $settings = new ReaderSettings(Frequency::Daily, ['social-et-travail'], [], ['BE-BRU'], [], false, false, 20, [], [], false, ['BE-BRU' => ['BE-BRU']]);
+    $view = app(EditionViewFactory::class)->make($edition, $settings, redesignUrls(), CarbonImmutable::parse('2026-11-25 17:30:00', 'UTC'), ['07:00']);
+    $html = EditionMail::renderHtml($view, 'a');
+
+    expect($view->sections[1]->label)->toBe('Local : Bruxelles-Capitale')
+        ->and($view->sections[0]->items[0]->placeLabel)->toBe('Bruxelles-Capitale')
+        ->and($view->sections[1]->items[0]->placeLabel)->toBeNull()
+        ->and($html)->toContain('>Bruxelles-Capitale</h2>');
+});

@@ -69,7 +69,7 @@
                         <label class="lc-groupe"><span class="lc-label">Heure d’envoi</span><span class="lc-select"><select class="lc-champ"><option>8 h</option><option>18 h 30</option></select>@include('public.partials.icon', ['name' => 'chevron', 'small' => true])</span></label>
                         <label class="lc-groupe"><span class="lc-label">Fuseau horaire</span><span class="lc-select"><select class="lc-champ"><option>Selon les régions et territoires cochés (heure de Paris par défaut)</option></select>@include('public.partials.icon', ['name' => 'chevron', 'small' => true])</span></label>
                     </div>
-                    <label class="lc-option"><input class="lc-coche" type="checkbox"><span><strong>Aussi les médias locaux d’autres régions</strong><span>Sans cette case, un média local n’apparaît dans vos lettres que si vous avez choisi sa région.</span></span></label>
+                    <label class="lc-option"><input class="lc-coche" type="checkbox"><span><strong>Aussi les médias locaux d’ailleurs</strong><span>Sans cette case, un média local n’apparaît dans vos lettres que si vous avez choisi sa région.</span></span></label>
                     <div class="lc-consentement">
                         <p class="lc-ligne" style="margin:0;gap:8px">@include('public.partials.icon', ['name' => 'prive', 'small' => true])<span class="lc-libelle" style="color:var(--encre)">Facultatif · mesure des clics</span></p>
                         <label class="lc-option"><input class="lc-coche" type="checkbox"><span><strong>J’accepte que mes clics soient comptés</strong><span>Texte du consentement : repris de la page d’inscription au moment de sa refonte.</span></span></label>

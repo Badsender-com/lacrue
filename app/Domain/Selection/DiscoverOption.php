@@ -13,5 +13,7 @@ final readonly class DiscoverOption
         public array $themes,
         /** Région du média s'il est local. */
         public ?string $region = null,
+        /** @var list<string> zones locales du média hors pays découpés en régions (ADR 048) */
+        public array $zones = [],
     ) {}
 }

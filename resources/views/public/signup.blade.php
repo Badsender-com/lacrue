@@ -24,10 +24,11 @@
         'timezone' => $error('timezone'),
         'themes' => $error('themes', 'themes.*'),
         'regions' => $error('regions', 'regions.*', 'subdivisions', 'subdivisions.*'),
+        'countries' => $error('countries', 'countries.*'),
         'form' => $error('form'),
     ];
-    $labels = ['email' => 'Adresse email', 'frequency' => 'Rythme', 'time_1' => 'Heure d’envoi', 'time_2' => 'Seconde heure', 'weekly_day' => 'Jour d’envoi', 'timezone' => 'Fuseau horaire', 'themes' => 'Thèmes', 'regions' => 'Régions', 'form' => 'Formulaire'];
-    $anchors = ['frequency' => 'freq-daily', 'themes' => 'theme-'.array_key_first($themes), 'regions' => 'regions', 'form' => 'submit'];
+    $labels = ['email' => 'Adresse email', 'frequency' => 'Rythme', 'time_1' => 'Heure d’envoi', 'time_2' => 'Seconde heure', 'weekly_day' => 'Jour d’envoi', 'timezone' => 'Fuseau horaire', 'themes' => 'Thèmes', 'regions' => 'Actualité locale', 'countries' => 'Pays', 'form' => 'Formulaire'];
+    $anchors = ['frequency' => 'freq-daily', 'themes' => 'theme-'.array_key_first($themes), 'regions' => 'regions', 'countries' => 'territoires', 'form' => 'submit'];
     $described = static fn (string $key, ?string $hint = null): string => trim(($fieldErrors[$key] !== null ? $key.'-error ' : '').($hint ?? ''));
     $frequencies = ['daily' => 'Une fois par jour', 'twice_daily' => 'Deux fois par jour', 'weekly' => 'Une fois par semaine'];
     // Heures d'exemple de l'aide : celles proposées par défaut (lacrue.signup.default_times).
@@ -129,16 +130,9 @@
                     </div>
                 </fieldset>
 
-                <fieldset class="lc-groupe" id="regions" @if ($described('regions', 'regions-hint') !== '') aria-describedby="{{ $described('regions', 'regions-hint') }}" @endif>
-                    <legend class="lc-label">Actualité locale <small>(facultatif)</small></legend>
-                    <p class="lc-aide" id="regions-hint">Chaque région choisie ajoute une rubrique locale à votre lettre. Vous pouvez y préciser des départements : leurs médias passent en premier.</p>
-                    @include('public.partials.field-error', ['id' => 'regions-error', 'message' => $fieldErrors['regions']])
-                    <details class="lc-depliant" @if ($values['regions'] !== []) open @endif>
-                        <summary class="lc-lien lc-lien--action">{{ $values['regions'] === [] ? 'Choisir des régions' : 'Régions choisies : '.implode(', ', array_map(fn ($r) => $regions[$r] ?? $r, $values['regions'])) }}@include('public.partials.icon', ['name' => 'chevron', 'small' => true])</summary>
-                        @include('public.partials.region-choices')
-                    </details>
-                    <label class="lc-option"><input class="lc-coche" type="checkbox" id="other_local_media" name="other_local_media" value="1" {{ $values['other_local_media'] ? 'checked' : '' }} aria-describedby="other-local-hint"><span><strong>Aussi les médias locaux d’autres régions</strong><span id="other-local-hint">Sans cette case, un média local n’apparaît dans vos lettres que si vous avez choisi sa région.</span></span></label>
-                </fieldset>
+                @include('public.partials.country-choices')
+
+                @include('public.partials.local-areas')
 
                 <label class="lc-option"><input class="lc-coche" type="checkbox" id="exclude_paywalled" name="exclude_paywalled" value="1" {{ $values['exclude_paywalled'] ? 'checked' : '' }} aria-describedby="paywall-hint"><span><strong>Pas d’articles réservés aux abonnés</strong><span id="paywall-hint">Nous retirons de vos lettres les articles que le média signale comme réservés à ses abonnés. Sans cette case, ils y restent, avec l’étiquette “Abonnés”.</span></span></label>
 

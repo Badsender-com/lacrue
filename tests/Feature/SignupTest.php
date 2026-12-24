@@ -214,7 +214,7 @@ describe('cas limites (revue)', function (): void {
 });
 
 it('enregistre « aussi les médias locaux d’autres régions », décochée par défaut', function (): void {
-    $this->get('/')->assertSee('Aussi les médias locaux d’autres régions')->assertDontSee('name="other_local_media" value="1" checked', false);
+    $this->get('/')->assertSee('Aussi les médias locaux d’ailleurs')->assertDontSee('name="other_local_media" value="1" checked', false);
 
     $this->post('/inscription', signup(['other_local_media' => '1']))->assertRedirect('/inscription/merci');
     expect(Subscriber::sole()->readerSettings()->otherLocalMedia)->toBeTrue();
@@ -242,7 +242,40 @@ describe('les départements à privilégier (ADR 038)', function (): void {
 
     it('refuse un code inconnu', function (): void {
         $this->post('/inscription', signup(['regions' => ['bretagne'], 'subdivisions' => ['FR-99']]))
-            ->assertStatus(422)->assertSee('Choisissez des départements dans la liste.');
+            ->assertStatus(422)->assertSee('Choisissez des zones dans la liste.');
+        expect(Subscriber::count())->toBe(0);
+    });
+});
+
+describe('les pays et l’actualité locale de tous les pays (ADR 048)', function (): void {
+    it('propose les pays par ordre alphabétique, et les zones de chaque pays', function (): void {
+        $this->get('/')
+            ->assertSee('Médias de quels pays ?')
+            ->assertSeeInOrder(['value="be"', 'value="fr"', 'value="maghreb"', 'value="qc"', 'value="ch"'], false)
+            ->assertSeeInOrder(['data-pays="BE"', 'data-pays="FR"', 'data-pays="QC"', 'data-pays="CH"'], false)
+            ->assertSee('value="BE-BRU"', false)
+            ->assertSee('value="CH-GE"', false)
+            ->assertSee('value="QC-01"', false);
+    });
+
+    it('enregistre les pays et les zones des autres pays, chacune une rubrique locale', function (): void {
+        $this->post('/inscription', signup([
+            'countries' => ['be', 'maghreb'],
+            'regions' => ['bretagne'],
+            'subdivisions' => ['CH-GE', 'BE-BRU', 'FR-29'],
+        ]))->assertRedirect('/inscription/merci');
+
+        $subscriber = Subscriber::sole();
+        $settings = $subscriber->readerSettings();
+        expect($subscriber->preferences->countries)->toBe(['BE', 'DZ', 'MA', 'TN'])
+            ->and($subscriber->preferences->subdivisions)->toBe(['FR-29', 'BE-BRU', 'CH-GE'])
+            ->and($settings->regions)->toBe(['bretagne', 'BE-BRU', 'CH-GE'])
+            ->and($settings->subdivisions)->toBe(['bretagne' => ['FR-29'], 'BE-BRU' => ['BE-BRU'], 'CH-GE' => ['CH-GE']]);
+    });
+
+    it('refuse un pays inconnu', function (): void {
+        $this->post('/inscription', signup(['countries' => ['atlantide']]))
+            ->assertStatus(422)->assertSee('Choisissez des pays dans la liste.');
         expect(Subscriber::count())->toBe(0);
     });
 });

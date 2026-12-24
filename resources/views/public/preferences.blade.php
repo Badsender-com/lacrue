@@ -23,7 +23,7 @@
         'countries' => $error('countries', 'countries.*'), 'formats' => $error('formats', 'formats.*'), 'media' => $error('media', 'media.*'),
         'duration' => $error('duration'),
     ];
-    $labels = ['frequency' => 'Rythme', 'time_1' => 'Heure d’envoi', 'time_2' => 'Seconde heure', 'weekly_day' => 'Jour d’envoi', 'timezone' => 'Fuseau horaire', 'max_items' => 'Articles par lettre', 'themes' => 'Thèmes', 'regions' => 'Régions', 'countries' => 'Territoires', 'formats' => 'Formats', 'media' => 'Médias', 'duration' => 'Durée de la pause'];
+    $labels = ['frequency' => 'Rythme', 'time_1' => 'Heure d’envoi', 'time_2' => 'Seconde heure', 'weekly_day' => 'Jour d’envoi', 'timezone' => 'Fuseau horaire', 'max_items' => 'Articles par lettre', 'themes' => 'Thèmes', 'regions' => 'Actualité locale', 'countries' => 'Pays', 'formats' => 'Formats', 'media' => 'Médias', 'duration' => 'Durée de la pause'];
     $anchors = ['frequency' => 'freq-daily', 'themes' => 'theme-'.array_key_first($themes), 'regions' => 'regions', 'countries' => 'territoires', 'formats' => 'formats', 'media' => 'media-list', 'duration' => 'pause'];
     $described = static fn (string $key, ?string $hint = null): string => trim(($fieldErrors[$key] !== null ? $key.'-error ' : '').($hint ?? ''));
     $frequencies = ['daily' => 'Une fois par jour', 'twice_daily' => 'Deux fois par jour', 'weekly' => 'Une fois par semaine'];
@@ -168,16 +168,11 @@
                 </div>
 
                 <div class="lc-bloc">
-                <fieldset class="lc-groupe" id="territoires" aria-describedby="{{ $described('countries', 'countries-hint') }}">
-                    <legend class="lc-label">Territoires <small>(facultatif)</small></legend>
-                    <p class="lc-aide" id="countries-hint">Sans case cochée, vous recevez tous les territoires. Les médias internationaux sont toujours repris.</p>
-                    @include('public.partials.field-error', ['id' => 'countries-error', 'message' => $fieldErrors['countries']])
-                    <div class="lc-grille-2">
-                        @foreach ($countries as $slug => $label)
-                            <label class="lc-carte"><input class="lc-coche" type="checkbox" name="countries[]" value="{{ $slug }}" {{ in_array($slug, $values['countries'], true) ? 'checked' : '' }}>{{ $label }}</label>
-                        @endforeach
-                    </div>
-                </fieldset>
+                @include('public.partials.country-choices')
+                </div>
+
+                <div class="lc-bloc">
+                @include('public.partials.local-areas', ['otherLocalHint' => ' ou si vous le suivez en priorité'])
                 </div>
 
                 <div class="lc-bloc">
@@ -192,19 +187,6 @@
                     </div>
                     <label class="lc-option"><input class="lc-coche" type="checkbox" id="investigations_only" name="investigations_only" value="1" {{ $values['investigations_only'] ? 'checked' : '' }}><span><strong>Seulement les enquêtes</strong></span></label>
                     <label class="lc-option"><input class="lc-coche" type="checkbox" id="exclude_paywalled" name="exclude_paywalled" value="1" {{ $values['exclude_paywalled'] ? 'checked' : '' }} aria-describedby="paywall-hint"><span><strong>Pas d’articles réservés aux abonnés</strong><span id="paywall-hint">Nous retirons de vos lettres les articles que le média signale comme réservés à ses abonnés. Sans cette case, ils y restent, avec l’étiquette “Abonnés”.</span></span></label>
-                </fieldset>
-                </div>
-
-                <div class="lc-bloc">
-                <fieldset class="lc-groupe" id="regions" aria-describedby="{{ $described('regions', 'regions-hint') }}">
-                    <legend class="lc-label">Actualité locale <small>(facultatif)</small></legend>
-                    <p class="lc-aide" id="regions-hint">Chaque région choisie ajoute une rubrique locale à votre lettre. Vous pouvez y préciser des départements : leurs médias passent en premier.</p>
-                    @include('public.partials.field-error', ['id' => 'regions-error', 'message' => $fieldErrors['regions']])
-                    <details class="lc-depliant" @if ($values['regions'] !== []) open @endif>
-                        <summary class="lc-lien lc-lien--action">{{ $values['regions'] === [] ? 'Choisir des régions' : 'Régions choisies : '.implode(', ', array_map(fn ($r) => $regions[$r] ?? $r, $values['regions'])) }}@include('public.partials.icon', ['name' => 'chevron', 'small' => true])</summary>
-                        @include('public.partials.region-choices')
-                    </details>
-                    <label class="lc-option"><input class="lc-coche" type="checkbox" id="other_local_media" name="other_local_media" value="1" {{ $values['other_local_media'] ? 'checked' : '' }} aria-describedby="other-local-hint"><span><strong>Aussi les médias locaux d’autres régions</strong><span id="other-local-hint">Sans cette case, un média local n’apparaît dans vos lettres que si vous avez choisi sa région ou si vous le suivez en priorité.</span></span></label>
                 </fieldset>
                 </div>
 
@@ -320,8 +302,9 @@
                 <ol class="lc-sommaire">
                     <li><a class="lc-lien" href="#rythme">Rythme et heure d’envoi</a></li>
                     <li><a class="lc-lien" href="#themes">Thèmes</a></li>
-                    <li><a class="lc-lien" href="#territoires">Territoires et formats</a></li>
+                    <li><a class="lc-lien" href="#territoires">Pays</a></li>
                     <li><a class="lc-lien" href="#regions">Actualité locale</a></li>
+                    <li><a class="lc-lien" href="#formats">Formats</a></li>
                     <li><a class="lc-lien" href="#media-title">Vos médias</a></li>
                     <li><a class="lc-lien" href="#pause">Faire une pause</a></li>
                     <li><a class="lc-lien" href="#desinscription">Me désinscrire</a></li>

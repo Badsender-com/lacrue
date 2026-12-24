@@ -41,26 +41,29 @@
     function syncMedia() {
         var themes = Array.prototype.map.call(form.querySelectorAll('input[name="themes[]"]:checked'), function (i) { return i.value; });
         var regions = Array.prototype.map.call(form.querySelectorAll('input[name="regions[]"]:checked'), function (i) { return i.value; });
+        var zones = Array.prototype.map.call(form.querySelectorAll('input[name="subdivisions[]"]:checked'), function (i) { return i.value; });
         var text = (filter.value || '').trim().toLowerCase();
         var shown = 0;
         rows.forEach(function (row) {
             var rowThemes = row.getAttribute('data-themes').split(' ');
-            var inScope = all || (themes.length === 0 && regions.length === 0)
+            var rowZones = (row.getAttribute('data-zones') || '').split(' ');
+            var inScope = all || (themes.length === 0 && regions.length === 0 && zones.length === 0)
                 || themes.some(function (t) { return rowThemes.indexOf(t) !== -1; })
-                || regions.indexOf(row.getAttribute('data-region')) !== -1;
+                || regions.indexOf(row.getAttribute('data-region')) !== -1
+                || zones.some(function (z) { return rowZones.indexOf(z) !== -1; });
             var changed = !row.querySelector('input[value="included"]').checked;
             var visible = (inScope || changed) && (text === '' || row.getAttribute('data-name').indexOf(text) !== -1);
             row.hidden = !visible;
             if (visible) shown++;
         });
-        var scope = all || (themes.length === 0 && regions.length === 0) ? '' : ' dans vos thèmes et vos régions';
+        var scope = all || (themes.length === 0 && regions.length === 0 && zones.length === 0) ? '' : ' dans vos thèmes et vos zones';
         count.textContent = shown === 0 ? 'Aucun média' + scope : shown + (shown > 1 ? ' médias' : ' média') + scope;
         showAll.hidden = all;
     }
 
     if (filter && count && showAll) {
         form.addEventListener('change', function (e) {
-            if (e.target.name === 'themes[]' || e.target.name === 'regions[]') syncMedia();
+            if (e.target.name === 'themes[]' || e.target.name === 'regions[]' || e.target.name === 'subdivisions[]') syncMedia();
         });
         filter.addEventListener('input', syncMedia);
         showAll.addEventListener('click', function () { all = true; syncMedia(); filter.focus(); });

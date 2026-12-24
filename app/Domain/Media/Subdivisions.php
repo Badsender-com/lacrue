@@ -95,6 +95,61 @@ final class Subdivisions
         return $grouped;
     }
 
+    /**
+     * Zones locales qu'un lecteur peut choisir, par pays, au niveau que chaque pays utilise (ADR 048) :
+     * pour un pays découpé en régions dans data/lieux.json (la France), ses régions, avec leurs
+     * départements à préciser ; pour les autres, leurs zones (provinces, cantons, régions du Québec).
+     *
+     * @return array<string, array<string, array{label: string, children: array<string, string>}>> pays => (clé => zone)
+     */
+    public function areasByCountry(): array
+    {
+        $all = $this->all();
+        $areas = [];
+        foreach ((array) $this->byRegion as $region => $departments) {
+            $areas['FR'][(string) $region] = ['label' => (string) (config('lacrue.regions')[$region] ?? $region), 'children' => $departments];
+        }
+        foreach ($all as $code => $zone) {
+            if ($this->region($code) === null) {
+                $areas[$zone['country']][$code] = ['label' => $zone['label'], 'children' => []];
+            }
+        }
+
+        return $areas;
+    }
+
+    /**
+     * Zones qui sont des zones locales par elles-mêmes : connues, et sans région au-dessus d'elles
+     * (une province belge oui, un département français non : sa zone locale est sa région).
+     *
+     * @param  list<string>|null  $codes
+     * @return list<string> dans l'ordre donné
+     */
+    public function localZones(?array $codes): array
+    {
+        return array_values(array_filter($codes ?? [], fn (string $code): bool => $this->has($code) && $this->region($code) === null));
+    }
+
+    /**
+     * Rubriques locales d'un lecteur (ADR 048) : ses régions françaises puis ses zones des autres pays,
+     * et pour chacune les zones dont les médias passent en premier (départements choisis dans la région ;
+     * la zone elle-même ailleurs). Un département dont la région n'est pas choisie est oublié.
+     *
+     * @param  list<string>  $codes  zones choisies (départements, provinces, cantons…)
+     * @param  list<string>  $regions  régions françaises choisies
+     * @return array{0: list<string>, 1: array<string, list<string>>}
+     */
+    public function readerAreas(array $codes, array $regions): array
+    {
+        $zones = $this->localZones(array_values(array_unique($codes)));
+        $near = $this->byChosenRegion($codes, $regions);
+        foreach ($zones as $code) {
+            $near[$code] = [$code];
+        }
+
+        return [[...$regions, ...$zones], $near];
+    }
+
     public function has(string $code): bool
     {
         return isset($this->all()[$code]);

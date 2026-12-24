@@ -12,7 +12,7 @@ use DateTimeImmutable;
  *
  * 1. filtres du lecteur : thèmes ou régions, pays, formats, enquêtes, payants, médias écartés ;
  * 2. rubriques : une par thème choisi (dans l'ordre du lecteur ; « tous » : par nombre d'articles),
- *    puis une par région choisie ; chaque article va dans la première rubrique où il a sa place ;
+ *    puis une par zone locale choisie, région française ou zone d'un autre pays (ADR 048) ; chaque article va dans la première rubrique où il a sa place ;
  * 3. volume réparti entre rubriques au prorata des articles disponibles, une place au moins chacune ;
  * 4. règle de diversité dans chaque rubrique (DiversityPicker) ;
  * 5. article de tête : le premier qui a une image, placé en tête de sa rubrique ;
@@ -120,12 +120,13 @@ final class EditionComposer
     }
 
     /**
-     * Un média local n'entre que si le lecteur a choisi sa région ou l'un de ses départements, a demandé
-     * les médias locaux d'autres régions, ou le suit en priorité (préférence déclarée, jamais déduite).
+     * Un média local, de France ou d'ailleurs (ADR 048), n'entre que si le lecteur a choisi sa zone (région,
+     * département, province, canton…), a demandé les médias locaux d'ailleurs, ou le suit en priorité
+     * (préférence déclarée, jamais déduite).
      */
     private function localMediaAllowed(ArticleCard $article, ReaderSettings $settings): bool
     {
-        return $article->mediaRegion === null
+        return ! $article->isLocal()
             || $settings->otherLocalMedia
             || in_array($article->mediaRegion, $settings->regions, true)
             || $article->concerns($settings->allSubdivisions())
@@ -138,7 +139,9 @@ final class EditionComposer
             && $this->localMediaAllowed($article, $settings)
             && ($settings->countries === []
                 || in_array($article->mediaCountry, $settings->countries, true)
-                || in_array($article->mediaCountry, ReaderSettings::ALWAYS_COUNTRIES, true))
+                || in_array($article->mediaCountry, ReaderSettings::ALWAYS_COUNTRIES, true)
+                // Le média local d'une zone choisie passe, quel que soit le choix des pays (ADR 048).
+                || $article->mediaCovers($settings->regions, $settings->allSubdivisions()))
             && ($settings->formats === [] || in_array($article->format, $settings->formats, true))
             && (! $settings->investigationsOnly || $article->isInvestigation)
             // Sans payant : seulement ce qu'on sait libre. Un article d'un média mixte dont le flux ne dit
@@ -339,7 +342,10 @@ final class EditionComposer
         $eligible = array_values(array_filter($options, fn (DiscoverOption $o): bool => ! isset($present[$o->mediaId])
             && ! in_array($o->mediaId, $settings->priorityMediaIds, true)
             && ! in_array($o->mediaId, $settings->excludedMediaIds, true)
-            && ($o->region === null || $settings->otherLocalMedia || in_array($o->region, $settings->regions, true))
+            && (($o->region === null && $o->zones === [])
+                || $settings->otherLocalMedia
+                || ($o->region !== null && in_array($o->region, $settings->regions, true))
+                || array_intersect($o->zones, $settings->allSubdivisions()) !== [])
             && ($settings->themes === [] || array_intersect($o->themes, $settings->themes) !== [])));
 
         if ($eligible === []) {

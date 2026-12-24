@@ -1,6 +1,6 @@
 # 038 · Inscription locale par département
 
-Statut : décidé (12 décembre 2026).
+Statut : décidé (12 décembre 2026). Complété par l'ADR 048 : l'actualité locale est rangée par pays, et les zones des autres pays sont proposées au même niveau que les régions françaises.
 
 ## Contexte
 

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Domain\Selection;
 
 use App\Domain\Classification\Dictionary;
+use App\Domain\Media\Subdivisions;
 use App\Domain\Network\OutboundUrlGuard;
 use App\Domain\Reputation\ListedDomains;
 use App\Enums\FollowStatus;
@@ -83,6 +84,7 @@ final class EditionBuilder
     {
         $rules = InstanceRules::fromConfig();
         $listed = $this->listedDomains();
+        $zones = app(Subdivisions::class);
 
         return Article::query()
             ->with(['themes:id,article_id,theme', 'places:id,article_id,region', 'media:id,country,region,subdivisions,follow_status'])
@@ -115,6 +117,7 @@ final class EditionBuilder
                 mediaRegion: $a->media?->region,
                 mediaSubdivisions: $a->media->subdivisions ?? [],
                 subdivisions: $a->subdivisions ?? [],
+                mediaLocalZones: $zones->localZones($a->media->subdivisions ?? []),
             ))
             ->filter(static fn (ArticleCard $c): bool => $c->freshAt !== null && $c->freshAt >= $from && $c->freshAt <= $to)
             ->values()
@@ -125,6 +128,7 @@ final class EditionBuilder
     public function discoverable(): array
     {
         $listed = $this->listedDomains();
+        $zones = app(Subdivisions::class);
 
         return Media::query()
             ->with('themes:id,media_id,theme')
@@ -132,7 +136,7 @@ final class EditionBuilder
             ->where(fn ($q) => $q->where('has_newsletter', true)->orWhereNotNull('newsletter_url'))
             ->get()
             ->reject(static fn (Media $m): bool => $listed->blocks($m->newsletter_url ?? $m->website_url))
-            ->map(static fn (Media $m): DiscoverOption => new DiscoverOption($m->id, $m->themes->pluck('theme')->all(), $m->region))
+            ->map(static fn (Media $m): DiscoverOption => new DiscoverOption($m->id, $m->themes->pluck('theme')->all(), $m->region, $zones->localZones($m->subdivisions)))
             ->values()
             ->all();
     }

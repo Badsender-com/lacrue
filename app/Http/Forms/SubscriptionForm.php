@@ -23,8 +23,9 @@ use Illuminate\Validation\Rule;
 
 /**
  * Réglages communs au formulaire d'inscription (T18) et au centre de préférences (T21) :
- * mêmes valeurs proposées, mêmes règles, mêmes messages. Le centre de préférences ajoute les
- * territoires, les formats, le volume et le suivi prioritaire d'un média.
+ * mêmes valeurs proposées, mêmes règles, mêmes messages. Pays et actualité locale sont proposés sur
+ * les deux pages, tous les pays au même niveau (ADR 048). Le centre de préférences ajoute les
+ * formats, le volume et le suivi prioritaire d'un média.
  */
 final class SubscriptionForm
 {
@@ -64,6 +65,8 @@ final class SubscriptionForm
             'themes' => (array) config('lacrue.themes'),
             'regions' => (array) config('lacrue.regions'),
             'departments' => $this->departments(),
+            'localAreas' => $this->localAreas(),
+            'zoneLabels' => array_map(static fn (array $z): string => $z['label'], app(Subdivisions::class)->all()),
             'countries' => array_map(static fn (array $c): string => (string) $c['label'], (array) config('lacrue.countries')),
             'formats' => $this->offeredFormats(),
             'volumes' => (array) config('lacrue.volumes'),
@@ -95,11 +98,11 @@ final class SubscriptionForm
             'exclude_paywalled' => $request->boolean('exclude_paywalled'),
             'other_local_media' => $request->boolean('other_local_media'),
             'media' => is_array($media) ? array_filter($media, 'is_string') : [],
+            'countries' => $list($request->input('countries')),
         ];
 
         if ($preferences) {
             return $input + [
-                'countries' => $list($request->input('countries')),
                 'formats' => $list($request->input('formats')),
                 'investigations_only' => $request->boolean('investigations_only'),
                 'max_items' => Text::of($request, 'max_items'),
@@ -136,7 +139,9 @@ final class SubscriptionForm
             'regions' => ['array'],
             'regions.*' => ['distinct', Rule::in(array_keys((array) config('lacrue.regions')))],
             'subdivisions' => ['array'],
-            'subdivisions.*' => ['distinct', Rule::in(array_keys(array_merge([], ...array_values($this->departments()))))],
+            'subdivisions.*' => ['distinct', Rule::in([...array_keys(array_merge([], ...array_values($this->departments()))), ...$this->zoneCodes()])],
+            'countries' => ['array'],
+            'countries.*' => ['distinct', Rule::in(array_keys((array) config('lacrue.countries')))],
         ];
 
         if ($preferences) {
@@ -150,8 +155,6 @@ final class SubscriptionForm
                         }
                     }
                 }],
-                'countries' => ['array'],
-                'countries.*' => ['distinct', Rule::in(array_keys((array) config('lacrue.countries')))],
                 'formats' => ['array'],
                 'formats.*' => ['distinct', Rule::in(array_keys(self::FORMATS))],
                 'max_items' => ['required', Rule::in(array_map('strval', (array) config('lacrue.volumes')))],
@@ -189,8 +192,8 @@ final class SubscriptionForm
             'themes.min' => 'Choisissez au moins un thème.',
             'themes.*' => 'Choisissez des thèmes dans la liste.',
             'regions.*' => 'Choisissez des régions dans la liste.',
-            'subdivisions.*' => 'Choisissez des départements dans la liste.',
-            'countries.*' => 'Choisissez des territoires dans la liste.',
+            'subdivisions.*' => 'Choisissez des zones dans la liste.',
+            'countries.*' => 'Choisissez des pays dans la liste.',
             'formats.*' => 'Choisissez des formats dans la liste.',
             'max_items.*' => 'Choisissez un nombre d’articles dans la liste.',
         ];
@@ -248,17 +251,48 @@ final class SubscriptionForm
     }
 
     /**
-     * Départements à privilégier : seulement ceux des régions cochées (décocher une région efface
-     * ses départements), dans l'ordre du fichier des lieux.
+     * Zones choisies : départements des régions cochées (décocher une région efface ses départements),
+     * puis zones des autres pays, chacune une rubrique locale (ADR 048) ; dans l'ordre du fichier des lieux.
      *
      * @param  array<string, mixed>  $input
      * @return list<string>
      */
     public function subdivisions(array $input): array
     {
-        $grouped = app(Subdivisions::class)->byChosenRegion((array) ($input['subdivisions'] ?? []), $this->regions($input));
+        $codes = (array) ($input['subdivisions'] ?? []);
+        $grouped = app(Subdivisions::class)->byChosenRegion($codes, $this->regions($input));
 
-        return array_merge([], ...array_values($grouped));
+        return [...array_merge([], ...array_values($grouped)), ...array_values(array_intersect($this->zoneCodes(), $codes))];
+    }
+
+    /** @return list<string> zones des pays sans régions au-dessus d'elles (provinces, cantons…), dans l'ordre du fichier */
+    private function zoneCodes(): array
+    {
+        $zones = app(Subdivisions::class);
+
+        return $zones->localZones(array_keys($zones->all()));
+    }
+
+    /**
+     * Actualité locale, par pays, tous au même niveau (ADR 048) : pays rangés par ordre alphabétique,
+     * et sous chacun ses zones (régions françaises avec leurs départements, provinces, cantons…).
+     * Seuls les départements d'une région qui en compte plusieurs sont proposés.
+     *
+     * @return array<string, array{label: string, areas: array<string, array{label: string, children: array<string, string>}>}> pays => zones
+     */
+    public function localAreas(): array
+    {
+        $labels = (array) config('lacrue.country_labels');
+        $countries = [];
+        foreach (app(Subdivisions::class)->areasByCountry() as $country => $areas) {
+            $countries[$country] = [
+                'label' => (string) ($labels[$country] ?? $country),
+                'areas' => array_map(static fn (array $a): array => ['label' => $a['label'], 'children' => count($a['children']) > 1 ? $a['children'] : []], $areas),
+            ];
+        }
+        uasort($countries, static fn (array $a, array $b): int => strcoll($a['label'], $b['label']));
+
+        return $countries;
     }
 
     /**

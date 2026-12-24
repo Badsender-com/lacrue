@@ -209,7 +209,7 @@ describe('la désinscription et l’effacement', function (): void {
 });
 
 it('enregistre et réaffiche « aussi les médias locaux d’autres régions »', function (): void {
-    $this->get($this->url)->assertSee('Aussi les médias locaux d’autres régions')->assertDontSee('name="other_local_media" value="1" checked', false);
+    $this->get($this->url)->assertSee('Aussi les médias locaux d’ailleurs')->assertDontSee('name="other_local_media" value="1" checked', false);
 
     $this->post($this->url, preferences(['other_local_media' => '1']));
 
@@ -227,6 +227,16 @@ it('enregistre et réaffiche les départements à privilégier', function (): vo
 
     $this->post($this->url, preferences(['regions' => []]));
     expect($this->subscriber->refresh()->preferences->subdivisions)->toBeNull();
+});
+
+it('enregistre et réaffiche une zone d’un autre pays, dépliée sous son pays (ADR 048)', function (): void {
+    $this->post($this->url, preferences(['regions' => [], 'subdivisions' => ['BE-BRU'], 'countries' => ['fr']]));
+
+    expect($this->subscriber->refresh()->preferences->subdivisions)->toBe(['BE-BRU'])
+        ->and($this->subscriber->readerSettings()->regions)->toBe(['BE-BRU']);
+    $this->get($this->url)
+        ->assertSee('Belgique : Bruxelles-Capitale')
+        ->assertSee('value="BE-BRU" checked', false);
 });
 
 it('montre d’abord les médias mis à part, et les autres dans un dépliant', function (): void {
