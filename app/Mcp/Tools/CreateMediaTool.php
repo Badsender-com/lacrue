@@ -23,7 +23,7 @@ final class CreateMediaTool extends AdminTool
         if ($request->get('network') !== null) {
             return Response::error(self::NETWORK_REPLACED);
         }
-        $data = $request->all();
+        $data = self::fields($request);
         unset($data['apply']);
 
         return $this->write($request, fn (): Media => $editor->create($data), fn (Media $m): array => [

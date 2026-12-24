@@ -27,7 +27,7 @@ final class UpdateMediaTool extends AdminTool
         if ($request->get('network') !== null) {
             return Response::error(self::NETWORK_REPLACED);
         }
-        $changes = array_intersect_key($request->all(), array_flip(MediaEditor::FIELDS));
+        $changes = array_intersect_key(self::fields($request), array_flip(MediaEditor::FIELDS));
         if ($changes === []) {
             return Response::error('Aucun champ à modifier. Champs possibles : '.implode(', ', MediaEditor::FIELDS).'.');
         }

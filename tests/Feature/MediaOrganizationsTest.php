@@ -156,6 +156,18 @@ describe('le serveur MCP', function (): void {
         expect(organizationNames('delta'))->toBe(['Mutu']);
     });
 
+    it('lit une liste d’organisations envoyée en texte JSON, et refuse tout autre texte', function (): void {
+        Organization::create(['slug' => 'spiil', 'name' => 'Spiil']);
+        $this->server->tool(Tools\UpdateMediaTool::class, ['media' => 'alpha', 'organizations' => '["mutu", "spiil"]', 'apply' => true])->assertOk();
+        $this->server->tool(Tools\CreateMediaTool::class, ['name' => 'Delta', 'website_url' => 'https://delta.example/', 'organizations' => '["spiil"]', 'apply' => true])->assertOk();
+        expect(organizationNames('alpha'))->toBe(['Mutu', 'Spiil'])->and(organizationNames('delta'))->toBe(['Spiil']);
+
+        foreach (['spiil', '{"a": "spiil"}', '["spiil"', '"spiil"', '[["spiil"]]', '["inconnue"]', '['.implode(',', array_fill(0, 21, '"spiil"')).']'] as $text) {
+            $this->server->tool(Tools\UpdateMediaTool::class, ['media' => 'alpha', 'organizations' => $text, 'apply' => true])->assertHasErrors();
+        }
+        expect(organizationNames('alpha'))->toBe(['Mutu', 'Spiil']);
+    });
+
     it('refuse une organisation inconnue et l’ancien paramètre network, sans rien écrire', function (): void {
         $this->server->tool(Tools\UpdateMediaTool::class, ['media' => 'alpha', 'organizations' => ['Spill'], 'apply' => true])->assertHasErrors()->assertSee('Organisations connues : Mutu');
         $this->server->tool(Tools\UpdateMediaTool::class, ['media' => 'alpha', 'name' => 'Autre', 'network' => 'Spiil', 'apply' => true])->assertHasErrors()->assertSee('organizations');

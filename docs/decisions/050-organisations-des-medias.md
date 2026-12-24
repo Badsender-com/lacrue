@@ -21,7 +21,7 @@ Un média porte un seul « réseau », en texte libre (`media.network`) : Coop-m
 ## Conséquences
 
 - Les valeurs Coop-médias et Mutu, jusque-là visibles de l'équipe seulement, deviennent publiques à la mise en ligne. Le site de chaque organisation est à renseigner ensuite.
-- Le paramètre `network` des outils MCP n'existe plus : il est refusé avec une explication, pas ignoré. Les clients doivent relire la liste des outils.
+- Le paramètre `network` des outils MCP n'existe plus : il est refusé avec une explication, pas ignoré. Les clients doivent relire la liste des outils. Certains gardent longtemps l'ancienne et envoient alors `organizations` comme un texte : `update-media` et `create-media` acceptent aussi la liste écrite en JSON dans un texte, avec les mêmes contrôles.
 - Le CSV ne porte pas le site des organisations : une instance amorcée depuis le fichier le renseigne dans l'administration.
 - Pas de suppression d'une organisation pour l'instant : sans média, elle n'apparaît nulle part en public.
 - Aucune donnée personnelle : le registre vie privée ne change pas. Le choix des articles non plus, donc « La règle » non plus.

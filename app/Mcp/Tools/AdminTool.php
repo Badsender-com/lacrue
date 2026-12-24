@@ -39,6 +39,26 @@ abstract class AdminTool extends Tool
         return is_string($value) ? Media::where('slug', $value)->first() : null;
     }
 
+    /**
+     * Champs envoyés, où une liste d'organisations écrite en JSON dans un texte redevient une liste : un
+     * client MCP qui garde l'ancien schéma de l'outil l'envoie ainsi. Tout autre texte est laissé tel
+     * quel, et refusé par la validation.
+     *
+     * @return array<string, mixed>
+     */
+    protected static function fields(Request $request): array
+    {
+        $data = $request->all();
+        if (is_string($data['organizations'] ?? null)) {
+            $list = json_decode($data['organizations'], true);
+            if (is_array($list) && array_is_list($list)) {
+                $data['organizations'] = $list;
+            }
+        }
+
+        return $data;
+    }
+
     /** Article par son identifiant ou son adresse (la plus ancienne ligne si plusieurs). */
     protected static function findArticle(mixed $value): ?Article
     {
