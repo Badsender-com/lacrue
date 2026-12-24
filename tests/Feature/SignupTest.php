@@ -251,23 +251,34 @@ describe('les pays et l’actualité locale de tous les pays (ADR 048)', functio
     it('propose les pays par ordre alphabétique, et les zones de chaque pays', function (): void {
         $this->get('/')
             ->assertSee('Médias de quels pays ?')
-            ->assertSeeInOrder(['value="be"', 'value="fr"', 'value="maghreb"', 'value="qc"', 'value="ch"'], false)
             ->assertSeeInOrder(['data-pays="BE"', 'data-pays="FR"', 'data-pays="QC"', 'data-pays="CH"'], false)
             ->assertSee('value="BE-BRU"', false)
             ->assertSee('value="CH-GE"', false)
             ->assertSee('value="QC-01"', false);
     });
 
+    it('propose chaque pays qui a des médias, avec leur nombre, par ordre alphabétique', function (): void {
+        Media::create(['slug' => 'stuut', 'name' => 'Stuut', 'website_url' => 'https://stuut.example/', 'follow_status' => 'included', 'country' => 'BE']);
+        Media::create(['slug' => 'medor', 'name' => 'Médor', 'website_url' => 'https://medor.example/', 'follow_status' => 'included', 'country' => 'BE']);
+        Media::create(['slug' => 'nawaat', 'name' => 'Nawaat', 'website_url' => 'https://nawaat.example/', 'follow_status' => 'included', 'country' => 'TN']);
+        Media::create(['slug' => 'ailleurs', 'name' => 'Ailleurs', 'website_url' => 'https://ailleurs.example/', 'follow_status' => 'to_follow', 'country' => 'DZ']);
+
+        $this->get('/')
+            ->assertSeeInOrder(['<strong>Belgique</strong><span>2 médias</span>', '<strong>Tunisie</strong><span>1 média</span>'], false)
+            ->assertDontSee('value="dz"', false)
+            ->assertDontSee('Maghreb');
+    });
+
     it('enregistre les pays et les zones des autres pays, chacune une rubrique locale', function (): void {
         $this->post('/inscription', signup([
-            'countries' => ['be', 'maghreb'],
+            'countries' => ['be', 'tn'],
             'regions' => ['bretagne'],
             'subdivisions' => ['CH-GE', 'BE-BRU', 'FR-29'],
         ]))->assertRedirect('/inscription/merci');
 
         $subscriber = Subscriber::sole();
         $settings = $subscriber->readerSettings();
-        expect($subscriber->preferences->countries)->toBe(['BE', 'DZ', 'MA', 'TN'])
+        expect($subscriber->preferences->countries)->toBe(['BE', 'TN'])
             ->and($subscriber->preferences->subdivisions)->toBe(['FR-29', 'BE-BRU', 'CH-GE'])
             ->and($settings->regions)->toBe(['bretagne', 'BE-BRU', 'CH-GE'])
             ->and($settings->subdivisions)->toBe(['bretagne' => ['FR-29'], 'BE-BRU' => ['BE-BRU'], 'CH-GE' => ['CH-GE']]);

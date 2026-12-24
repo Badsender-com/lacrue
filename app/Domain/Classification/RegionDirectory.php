@@ -21,6 +21,9 @@ final class RegionDirectory
     /** @var array<string, string> nom normalisé d'un département ou de sa préfecture => code ISO 3166-2 (« FR-38 », ADR 038) */
     private array $subdivisionsByName = [];
 
+    /** @var array<string, string> nom normalisé d'une zone d'un autre pays ou de ses villes => code (« lausanne » => « CH-VD », ADR 049) */
+    private array $foreignZonesByName = [];
+
     /** @var array<string, string> code => libellé */
     private array $countryLabels = [];
 
@@ -52,6 +55,7 @@ final class RegionDirectory
      * @param  list<string>  $ignored  noms trop ambigus pour être reconnus seuls (« Vienne »)
      * @param  list<string>  $standalone  noms qui ne valent pas quand ils sont liés à un autre mot par un trait d'union (« Nord-Kivu »)
      * @param  list<string>  $personNames  noms de lieu qui sont aussi des prénoms ou des noms de famille (« Aude », « Digne »)
+     * @param  list<array{pays: string, items: list<array{code: string, nom: string, villes?: list<string>}>}>  $subdivisions  zones des autres pays ; seules leurs « villes » situent un article (ADR 049)
      */
     public function __construct(
         array $regions,
@@ -61,6 +65,7 @@ final class RegionDirectory
         array $standalone = [],
         private readonly Normalizer $normalizer = new Normalizer,
         array $personNames = [],
+        array $subdivisions = [],
     ) {
         $this->personNames = array_values(array_filter($personNames, static fn (string $name): bool => $name !== ''));
         $this->ignored = array_values(array_filter(array_map($this->normalizer->normalize(...), $ignored)));
@@ -95,6 +100,19 @@ final class RegionDirectory
             }
         }
 
+        // Zones des autres pays (ADR 049) : un nom déjà français reste français (Laval, Jura).
+        foreach ($subdivisions as $country) {
+            foreach ($country['items'] as $item) {
+                foreach ($item['villes'] ?? [] as $name) {
+                    $normalized = $this->normalizer->normalize($name);
+                    if ($normalized !== '' && ! isset($skip[$normalized]) && ! isset($this->regionsByName[$normalized])) {
+                        $this->foreignZonesByName[$normalized] ??= $item['code'];
+                        $this->spellings[$normalized] ??= $name;
+                    }
+                }
+            }
+        }
+
         foreach ($countries as $country) {
             $this->countryLabels[$country['code']] = $country['label'];
             foreach ([...($country['noms_du_pays'] ?? [])] as $name) {
@@ -118,10 +136,10 @@ final class RegionDirectory
             throw new InvalidArgumentException("Fichier de lieux introuvable : {$path}");
         }
 
-        /** @var array{regions: list<array{slug: string, label: string, departements?: list<array{code: string, nom: string, prefecture: string}>, villes?: list<string>, alias?: list<string>}>, sensibles_a_la_casse?: list<string>, pays?: list<array{code: string, label: string, alias?: list<string>, noms_du_pays?: list<string>}>, ignores?: list<string>, hors_noms_composes?: list<string>, aussi_des_personnes?: list<string>} $data */
+        /** @var array{regions: list<array{slug: string, label: string, departements?: list<array{code: string, nom: string, prefecture: string}>, villes?: list<string>, alias?: list<string>}>, sensibles_a_la_casse?: list<string>, pays?: list<array{code: string, label: string, alias?: list<string>, noms_du_pays?: list<string>}>, ignores?: list<string>, hors_noms_composes?: list<string>, aussi_des_personnes?: list<string>, subdivisions?: list<array{pays: string, items: list<array{code: string, nom: string, villes?: list<string>}>}>} $data */
         $data = json_decode($json, true, flags: JSON_THROW_ON_ERROR);
 
-        return new self($data['regions'], $data['sensibles_a_la_casse'] ?? [], $data['pays'] ?? [], $data['ignores'] ?? [], $data['hors_noms_composes'] ?? [], personNames: $data['aussi_des_personnes'] ?? []);
+        return new self($data['regions'], $data['sensibles_a_la_casse'] ?? [], $data['pays'] ?? [], $data['ignores'] ?? [], $data['hors_noms_composes'] ?? [], personNames: $data['aussi_des_personnes'] ?? [], subdivisions: $data['subdivisions'] ?? []);
     }
 
     /** @return array<string, string> slug => libellé */
@@ -143,9 +161,9 @@ final class RegionDirectory
     }
 
     /**
-     * Noms à chercher pour les départements : tous les noms de lieux, ceux d'un département ou
-     * d'une préfecture avec son code, les autres sans (ils protègent leurs mots : « Pays de la
-     * Loire » n'est pas la Loire).
+     * Noms à chercher pour les zones : tous les noms de lieux, ceux d'un département ou d'une
+     * préfecture avec son code, les autres sans (ils protègent leurs mots : « Pays de la Loire »
+     * n'est pas la Loire) ; puis les zones des autres pays et leurs villes, avec leur code (ADR 049).
      *
      * @return array<string, ?string> nom de lieu normalisé => code ISO 3166-2, ou null
      */
@@ -156,7 +174,7 @@ final class RegionDirectory
             $names[$name] = $this->subdivisionsByName[$name] ?? null;
         }
 
-        return $names;
+        return $names + $this->foreignZonesByName;
     }
 
     /** Département d'un nom exact (« Grenoble », « Isère » → « FR-38 »), ou null. */
@@ -197,7 +215,7 @@ final class RegionDirectory
     /** Ce nom (normalisé) est-il un lieu connu, région ou pays ? */
     public function isPlace(string $normalizedName): bool
     {
-        return isset($this->regionsByName[$normalizedName]) || isset($this->countriesByName[$normalizedName]);
+        return isset($this->regionsByName[$normalizedName]) || isset($this->countriesByName[$normalizedName]) || isset($this->foreignZonesByName[$normalizedName]);
     }
 
     /** Ce lieu ne vaut-il que seul, pas dans un nom composé à trait d'union (« Nord », pas « Nord-Kivu ») ? */

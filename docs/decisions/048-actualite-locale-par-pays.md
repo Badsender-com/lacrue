@@ -22,5 +22,5 @@ Conséquence dans la composition : un média se reconnaissait local à sa régio
 ## Conséquences
 
 - « La règle », `docs/concept.md` et le registre vie privée le disent (le choix des pays est demandé dès l'inscription).
-- Les rubriques locales hors de France ne reçoivent d'abord que leurs médias locaux : les noms des provinces, cantons et régions du Québec ne servent pas encore à reconnaître les lieux dans les articles (ADR 037). C'est la suite logique, avec les mêmes listes de noms.
+- Les rubriques locales hors de France ne recevaient d'abord que leurs médias locaux ; l'ADR 049 y ajoute les articles qui citent la zone.
 - La page publique des médias ne filtre encore que par région française.

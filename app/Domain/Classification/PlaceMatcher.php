@@ -53,7 +53,7 @@ final class PlaceMatcher
         $this->subdivisionNames = $this->prepare($directory->subdivisionNames() + $ignored, $directory);
     }
 
-    /** @return list<string> départements cités, par leur nom ou leur préfecture (« FR-38 »), sans doublon (ADR 038) */
+    /** @return list<string> zones citées, sans doublon : départements par leur nom ou leur préfecture (« FR-38 », ADR 038), zones des autres pays par leur nom ou leurs villes (« CH-VD », ADR 049) */
     public function subdivisions(string $text): array
     {
         return $this->find($this->subdivisionNames, $text);

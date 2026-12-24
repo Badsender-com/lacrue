@@ -44,7 +44,7 @@ final class RuleFacts
             'maxThemes' => Classifier::MAX_THEMES,
             'wordRoots' => array_sum(array_map('count', $this->dictionary->themeWords())),
             'mappings' => CategoryMapping::query()->where('status', MappingStatus::Validated)->count(),
-            'placeNames' => count($this->places->names()),
+            'placeNames' => count($this->places->subdivisionNames()),
             'regions' => count($this->places->labels()),
             'excerptLength' => ArticleNormalizer::EXCERPT_LENGTH,
             // Règles de l'instance, avant les réglages du lecteur (ADR 026 et 027).

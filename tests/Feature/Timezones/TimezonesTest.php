@@ -102,12 +102,14 @@ describe('le fuseau par défaut, d’après les territoires cochés', function (
         ['be', 'Europe/Brussels'],
         ['ch', 'Europe/Zurich'],
         ['qc', 'America/Toronto'],
+        ['dz', 'Africa/Algiers'],
+        ['ma', 'Africa/Casablanca'],
+        ['tn', 'Africa/Tunis'],
     ]);
 
-    it('ne devine rien pour plusieurs pays, ni pour le Maghreb (trois fuseaux)', function (): void {
+    it('ne devine rien pour plusieurs pays', function (): void {
         expect(Timezones::deduce(['qc', 'be'], []))->toBe('Europe/Paris')
-            ->and(Timezones::deduce(['maghreb'], []))->toBe('Europe/Paris')
-            ->and(Timezones::deduce(['qc', 'maghreb'], []))->toBe('Europe/Paris');
+            ->and(Timezones::deduce(['dz', 'ma', 'tn'], []))->toBe('Europe/Paris');
     });
 
     it('prend une région de métropole pour la métropole, et rien coché pour l’instance', function (): void {

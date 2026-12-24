@@ -417,3 +417,12 @@ it('ne donne pas la région du média à un article de sa rubrique « ailleurs �
     'un mot dans la catégorie ne suffit pas' => [['Syndicalismes - Luttes des travailleurs'], 'https://m.example/article-5', ['grand-est']],
     'solidarités internationales' => [['Résistances et solidarités internationales'], 'https://m.example/article-6', ['grand-est']],
 ]);
+
+it('situe un article dans une zone d’un autre pays seulement pour un média de ce pays (ADR 049)', function (): void {
+    $title = 'Manifestation à Bruxelles, puis grève à Grenoble';
+
+    expect($this->classifier->classify(input(['title' => $title, 'mediaCountry' => 'BE']))->subdivisions)->toEqualCanonicalizing(['BE-BRU', 'FR-38'])
+        ->and($this->classifier->classify(input(['title' => $title, 'mediaCountry' => 'FR']))->subdivisions)->toBe(['FR-38'])
+        ->and($this->classifier->classify(input(['title' => $title]))->subdivisions)->toBe(['FR-38'])
+        ->and($this->classifier->classify(input(['title' => 'Coupes dans les écoles de Rimouski', 'mediaCountry' => 'QC']))->subdivisions)->toBe(['QC-01']);
+});

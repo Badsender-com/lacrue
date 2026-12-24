@@ -222,3 +222,49 @@ it('reconnaît les habitants des outre-mer et l’Entre-deux-Mers', function (st
     'Mahorais' => ['Les Mahorais dans la rue', ['mayotte']],
     'Entre-deux-Mers' => ['L’olive est-elle l’avenir de l’Entre-deux-Mers ?', ['nouvelle-aquitaine']],
 ]);
+
+describe('zones des autres pays (ADR 049)', function (): void {
+    it('reconnaît provinces, cantons et régions du Québec, par leur nom ou leurs villes', function (string $text, array $expected): void {
+        expect($this->places->subdivisions($text))->toEqualCanonicalizing($expected);
+    })->with([
+        'commune de Bruxelles' => ['Un squat expulsé à Schaerbeek', ['BE-BRU']],
+        'Bruxelles' => ['Manifestation à Bruxelles contre l’austérité', ['BE-BRU']],
+        'province' => ['Fermeture d’usine dans le Brabant wallon', ['BE-WBR']],
+        'nom long avant le court' => ['Les étudiants de Louvain-la-Neuve en grève', ['BE-WBR']],
+        'ville wallonne' => ['Charleroi : la gare rénovée', ['BE-WHT']],
+        'canton' => ['Votation dans le canton de Vaud', ['CH-VD']],
+        'ville suisse' => ['Grève du climat à Lausanne et à Genève', ['CH-VD', 'CH-GE']],
+        'canton du Jura' => ['Le canton du Jura vote', ['CH-JU']],
+        'région du Québec' => ['Les forêts de l’Abitibi-Témiscamingue', ['QC-08']],
+        'ville du Québec' => ['Une grève à Rimouski', ['QC-01']],
+        'Gaspésie' => ['Pêcheurs de Gaspésie', ['QC-11']],
+    ]);
+
+    it('laisse les noms français et les mots courants', function (string $text, array $expected): void {
+        expect($this->places->subdivisions($text))->toEqualCanonicalizing($expected);
+    })->with([
+        'Laval, préfecture de la Mayenne' => ['Grève à Laval', ['FR-53']],
+        'Jura français' => ['Neige dans le Jura', ['FR-39']],
+        'la plante' => ['Semer de la lucerne et du trèfle', []],
+        'la capitale de la France' => ['Paris, capitale nationale de la mode', ['FR-75']],
+        'le nord du Québec en minuscules' => ['Voyage dans le nord du Québec', []],
+        'la côte nord de la Bretagne' => ['Algues vertes sur la côte nord', []],
+        'le jardin parisien' => ['Une manifestation au jardin du Luxembourg', []],
+        'Fribourg-en-Brisgau' => ['Un quartier écologique à Fribourg-en-Brisgau', []],
+    ]);
+
+    it('ne rattache aucune zone étrangère à une région française', function (): void {
+        expect($this->places->regions('Manifestation à Schaerbeek, Lausanne et Rimouski'))->toBe([]);
+    });
+
+    it('ne donne à aucun nom deux zones de pays différents', function (): void {
+        $data = json_decode((string) file_get_contents(dirname(__DIR__, 3).'/data/lieux.json'), true);
+        foreach ($data['subdivisions'] as $country) {
+            foreach ($country['items'] as $item) {
+                foreach ($item['villes'] ?? [] as $name) {
+                    expect($this->directory->regionFor($name))->toBeNull("« {$name} » est aussi un lieu français");
+                }
+            }
+        }
+    });
+});

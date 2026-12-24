@@ -68,6 +68,7 @@ final class SubscriptionForm
             'localAreas' => $this->localAreas(),
             'zoneLabels' => array_map(static fn (array $z): string => $z['label'], app(Subdivisions::class)->all()),
             'countries' => array_map(static fn (array $c): string => (string) $c['label'], (array) config('lacrue.countries')),
+            'countryCounts' => $this->countryCounts($media),
             'formats' => $this->offeredFormats(),
             'volumes' => (array) config('lacrue.volumes'),
             'hours' => array_combine($hours, array_map(self::hourLabel(...), $hours)),
@@ -316,7 +317,7 @@ final class SubscriptionForm
     }
 
     /**
-     * Territoires choisis, traduits en codes de la colonne pays des médias (« maghreb » → DZ, MA, TN).
+     * Pays choisis, traduits en codes de la colonne pays des médias (« qc » → QC).
      *
      * @param  array<string, mixed>  $input
      * @return list<string>
@@ -387,6 +388,19 @@ final class SubscriptionForm
         [$h, $m] = explode(':', $time);
 
         return (int) $h.' h'.($m === '00' ? '' : ' '.$m);
+    }
+
+    /**
+     * Médias repris de chaque pays proposé, pour le dire à côté de sa case.
+     *
+     * @param  Collection<int, Media>  $media
+     * @return array<string, int> pays => nombre de médias
+     */
+    private function countryCounts(Collection $media): array
+    {
+        $byCode = $media->countBy(static fn (Media $m): string => (string) $m->country)->all();
+
+        return array_map(static fn (array $c): int => array_sum(array_map(static fn (string $code): int => $byCode[$code] ?? 0, (array) $c['codes'])), (array) config('lacrue.countries'));
     }
 
     /** @return Collection<int, Media> médias repris, avec leurs thèmes et leurs flux */

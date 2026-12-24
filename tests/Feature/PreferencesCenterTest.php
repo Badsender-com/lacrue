@@ -39,7 +39,7 @@ function preferences(array $overrides = []): array
     return array_replace([
         'frequency' => 'weekly', 'time_1' => '08:00', 'weekly_day' => '6',
         'themes' => ['ecologie-et-climat', 'sante'], 'regions' => [],
-        'countries' => ['fr', 'maghreb'], 'formats' => ['article', 'podcast'],
+        'countries' => ['fr', 'ma'], 'formats' => ['article', 'podcast'],
         'investigations_only' => '1', 'exclude_paywalled' => '1', 'max_items' => '30',
         'media' => [test()->basta->id => 'priority', test()->reporterre->id => 'excluded'],
     ], $overrides);
@@ -87,7 +87,7 @@ describe('les réglages', function (): void {
             ->and($p->weekly_day)->toBe(6)
             ->and($p->themes)->toBe(['ecologie-et-climat', 'sante'])
             ->and($p->regions)->toBe([])
-            ->and($p->countries)->toBe(['FR', 'DZ', 'MA', 'TN'])
+            ->and($p->countries)->toBe(['FR', 'MA'])
             ->and($p->formats)->toBe(['article', 'podcast'])
             ->and($p->investigations_only)->toBeTrue()
             ->and($p->exclude_paywalled)->toBeTrue()
@@ -98,7 +98,7 @@ describe('les réglages', function (): void {
             ->and($settings->excludedMediaIds)->toBe([$this->reporterre->id]);
 
         $this->get($this->url.'?enregistre=1')->assertSee('Vos réglages sont enregistrés')
-            ->assertSee('value="maghreb" checked', false)
+            ->assertSee('value="ma" checked', false)
             ->assertSee('name="media['.$this->basta->id.']" value="priority" checked', false);
     });
 

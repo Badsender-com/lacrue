@@ -43,7 +43,13 @@
     "Champagne",
     "Vire",
     "L'Aigle",
-    "Corse"
+    "Corse",
+    "Lucerne",
+    "Capitale",
+    "Nationale",
+    "Ath",
+    "Huy",
+    "Beauce"
   ],
   "_note_personnes": "Noms de lieu qui sont aussi des prénoms ou des noms de famille. Ils ne comptent pas quand ils touchent un autre mot à majuscule qui n'est pas un lieu (« Aude Lancelin », « Lucas Digne », « Cher Teddy Riner »), sauf juste après une préposition de lieu (« à Nancy Métropole »). La liste dit une propriété du nom, pas des articles : une nouvelle « Aude X » est écartée sans rien ajouter. Elle reste courte, parce que la règle coûte de vrais lieux dans les noms d'organisation (« FC Metz », « Lorraine Cœur d'Acier » n'y sont donc pas).",
   "aussi_des_personnes": [
@@ -95,7 +101,8 @@
     "traversée de la Manche",
     "Accord de Paris",
     "Accords de Paris",
-    "gare de Lyon"
+    "gare de Lyon",
+    "Fribourg-en-Brisgau"
   ],
   "_note_composes": "Noms reconnus seulement seuls, pas liés à un autre mot par un trait d'union : « Nord » est le département, mais « Nord-Kivu » (RDC), « Rhénanie-du-Nord » ou « Nord-Ouest » ne sont pas en France. Les noms composés de la liste (« Nord-Pas-de-Calais ») restent reconnus.",
   "hors_noms_composes": [
@@ -1089,7 +1096,7 @@
       ]
     }
   ],
-  "_note_subdivisions": "Zones des médias locaux (ADR 037), codes ISO 3166-2 : les départements français se lisent dans « regions » (code « FR- » suivi du numéro du département) ; les autres pays sont ci-dessous. Le Québec n'a pas de code ISO pour ses régions administratives : « QC- » suivi de leur numéro officiel. Un pays s'ajoute ici quand on ajoute un média local de ce pays (Luxembourg, Maghreb, Afrique…), avec tous ses découpages, pas seulement celui du média. Ces noms ne servent pas (encore) à reconnaître les lieux dans les articles.",
+  "_note_subdivisions": "Zones des médias locaux (ADR 037), codes ISO 3166-2 : les départements français se lisent dans « regions » (code « FR- » suivi du numéro du département) ; les autres pays sont ci-dessous. Le Québec n'a pas de code ISO pour ses régions administratives : « QC- » suivi de leur numéro officiel. Un pays s'ajoute ici quand on ajoute un média local de ce pays (Luxembourg, Maghreb, Afrique…), avec tous ses découpages, pas seulement celui du média. « villes » : les noms qui situent un article dans la zone (ADR 049) : le nom de la zone quand il n'est pas ambigu, son chef-lieu et quelques villes. Un nom qui est déjà un lieu français n'y va pas (Laval, Jura), ni un nom trop courant (« Luxembourg » seul, le jardin parisien ; « Waterloo », « Forest », « Jette »). Une zone sans « villes » n'est reconnue dans aucun article. Ces noms ne situent que les articles des médias du même pays : écrit par un média français, « Bruxelles » parle le plus souvent de l'Union européenne, « Genève » des Nations unies.",
   "subdivisions": [
     {
       "pays": "BE",
@@ -1098,47 +1105,130 @@
         {
           "code": "BE-BRU",
           "nom": "Bruxelles-Capitale",
-          "type": "région"
+          "type": "région",
+          "villes": [
+            "Bruxelles",
+            "Ixelles",
+            "Schaerbeek",
+            "Molenbeek",
+            "Molenbeek-Saint-Jean",
+            "Anderlecht",
+            "Etterbeek",
+            "Uccle",
+            "Saint-Josse-ten-Noode",
+            "Saint-Josse",
+            "Koekelberg",
+            "Woluwe-Saint-Lambert",
+            "Woluwe-Saint-Pierre",
+            "Watermael-Boitsfort",
+            "Auderghem",
+            "Ganshoren",
+            "Berchem-Sainte-Agathe",
+            "Evere"
+          ]
         },
         {
           "code": "BE-VAN",
-          "nom": "Anvers"
+          "nom": "Anvers",
+          "villes": [
+            "Anvers",
+            "Malines",
+            "Turnhout"
+          ]
         },
         {
           "code": "BE-VBR",
-          "nom": "Brabant flamand"
+          "nom": "Brabant flamand",
+          "villes": [
+            "Brabant flamand",
+            "Louvain",
+            "Vilvorde"
+          ]
         },
         {
           "code": "BE-WBR",
-          "nom": "Brabant wallon"
+          "nom": "Brabant wallon",
+          "villes": [
+            "Brabant wallon",
+            "Louvain-la-Neuve",
+            "Wavre",
+            "Nivelles",
+            "Ottignies"
+          ]
         },
         {
           "code": "BE-VWV",
-          "nom": "Flandre-Occidentale"
+          "nom": "Flandre-Occidentale",
+          "villes": [
+            "Flandre-Occidentale",
+            "Bruges",
+            "Ostende",
+            "Courtrai",
+            "Ypres"
+          ]
         },
         {
           "code": "BE-VOV",
-          "nom": "Flandre-Orientale"
+          "nom": "Flandre-Orientale",
+          "villes": [
+            "Flandre-Orientale",
+            "Gand",
+            "Alost",
+            "Termonde"
+          ]
         },
         {
           "code": "BE-WHT",
-          "nom": "Hainaut"
+          "nom": "Hainaut",
+          "villes": [
+            "Hainaut",
+            "Mons",
+            "Charleroi",
+            "Tournai",
+            "La Louvière",
+            "Mouscron",
+            "Ath"
+          ]
         },
         {
           "code": "BE-WLG",
-          "nom": "Liège"
+          "nom": "Liège",
+          "villes": [
+            "Liège",
+            "Verviers",
+            "Seraing",
+            "Huy",
+            "Eupen"
+          ]
         },
         {
           "code": "BE-VLI",
-          "nom": "Limbourg"
+          "nom": "Limbourg",
+          "villes": [
+            "Limbourg",
+            "Hasselt",
+            "Genk"
+          ]
         },
         {
           "code": "BE-WLX",
-          "nom": "Luxembourg (province)"
+          "nom": "Luxembourg (province)",
+          "villes": [
+            "province de Luxembourg",
+            "Luxembourg belge",
+            "Arlon",
+            "Bastogne",
+            "Marche-en-Famenne"
+          ]
         },
         {
           "code": "BE-WNA",
-          "nom": "Namur"
+          "nom": "Namur",
+          "villes": [
+            "Namur",
+            "Dinant",
+            "Gembloux"
+          ]
         }
       ]
     },
@@ -1148,107 +1238,211 @@
       "items": [
         {
           "code": "CH-AG",
-          "nom": "Argovie"
+          "nom": "Argovie",
+          "villes": [
+            "Argovie",
+            "Aarau"
+          ]
         },
         {
           "code": "CH-AI",
-          "nom": "Appenzell Rhodes-Intérieures"
+          "nom": "Appenzell Rhodes-Intérieures",
+          "villes": [
+            "Appenzell Rhodes-Intérieures"
+          ]
         },
         {
           "code": "CH-AR",
-          "nom": "Appenzell Rhodes-Extérieures"
+          "nom": "Appenzell Rhodes-Extérieures",
+          "villes": [
+            "Appenzell Rhodes-Extérieures",
+            "Herisau"
+          ]
         },
         {
           "code": "CH-BE",
-          "nom": "Berne"
+          "nom": "Berne",
+          "villes": [
+            "Berne",
+            "Bienne",
+            "Jura bernois",
+            "Thoune"
+          ]
         },
         {
           "code": "CH-BL",
-          "nom": "Bâle-Campagne"
+          "nom": "Bâle-Campagne",
+          "villes": [
+            "Bâle-Campagne",
+            "Liestal"
+          ]
         },
         {
           "code": "CH-BS",
-          "nom": "Bâle-Ville"
+          "nom": "Bâle-Ville",
+          "villes": [
+            "Bâle-Ville",
+            "Bâle"
+          ]
         },
         {
           "code": "CH-FR",
-          "nom": "Fribourg"
+          "nom": "Fribourg",
+          "villes": [
+            "Fribourg"
+          ]
         },
         {
           "code": "CH-GE",
-          "nom": "Genève"
+          "nom": "Genève",
+          "villes": [
+            "Genève",
+            "Carouge"
+          ]
         },
         {
           "code": "CH-GL",
-          "nom": "Glaris"
+          "nom": "Glaris",
+          "villes": [
+            "Glaris"
+          ]
         },
         {
           "code": "CH-GR",
-          "nom": "Grisons"
+          "nom": "Grisons",
+          "villes": [
+            "Grisons",
+            "Coire",
+            "Davos"
+          ]
         },
         {
           "code": "CH-JU",
-          "nom": "Jura (canton)"
+          "nom": "Jura (canton)",
+          "villes": [
+            "canton du Jura",
+            "Delémont",
+            "Porrentruy"
+          ]
         },
         {
           "code": "CH-LU",
-          "nom": "Lucerne"
+          "nom": "Lucerne",
+          "villes": [
+            "Lucerne"
+          ]
         },
         {
           "code": "CH-NE",
-          "nom": "Neuchâtel"
+          "nom": "Neuchâtel",
+          "villes": [
+            "Neuchâtel",
+            "La Chaux-de-Fonds"
+          ]
         },
         {
           "code": "CH-NW",
-          "nom": "Nidwald"
+          "nom": "Nidwald",
+          "villes": [
+            "Nidwald"
+          ]
         },
         {
           "code": "CH-OW",
-          "nom": "Obwald"
+          "nom": "Obwald",
+          "villes": [
+            "Obwald"
+          ]
         },
         {
           "code": "CH-SG",
-          "nom": "Saint-Gall"
+          "nom": "Saint-Gall",
+          "villes": [
+            "Saint-Gall"
+          ]
         },
         {
           "code": "CH-SH",
-          "nom": "Schaffhouse"
+          "nom": "Schaffhouse",
+          "villes": [
+            "Schaffhouse"
+          ]
         },
         {
           "code": "CH-SO",
-          "nom": "Soleure"
+          "nom": "Soleure",
+          "villes": [
+            "Soleure"
+          ]
         },
         {
           "code": "CH-SZ",
-          "nom": "Schwytz"
+          "nom": "Schwytz",
+          "villes": [
+            "Schwytz"
+          ]
         },
         {
           "code": "CH-TG",
-          "nom": "Thurgovie"
+          "nom": "Thurgovie",
+          "villes": [
+            "Thurgovie"
+          ]
         },
         {
           "code": "CH-TI",
-          "nom": "Tessin"
+          "nom": "Tessin",
+          "villes": [
+            "Tessin",
+            "Lugano",
+            "Bellinzone",
+            "Locarno"
+          ]
         },
         {
           "code": "CH-UR",
-          "nom": "Uri"
+          "nom": "Uri",
+          "villes": [
+            "Uri"
+          ]
         },
         {
           "code": "CH-VD",
-          "nom": "Vaud"
+          "nom": "Vaud",
+          "villes": [
+            "Vaud",
+            "Lausanne",
+            "Montreux",
+            "Yverdon-les-Bains",
+            "Yverdon",
+            "Nyon",
+            "Vevey"
+          ]
         },
         {
           "code": "CH-VS",
-          "nom": "Valais"
+          "nom": "Valais",
+          "villes": [
+            "Valais",
+            "Sion",
+            "Martigny",
+            "Monthey"
+          ]
         },
         {
           "code": "CH-ZG",
-          "nom": "Zoug"
+          "nom": "Zoug",
+          "villes": [
+            "Zoug"
+          ]
         },
         {
           "code": "CH-ZH",
-          "nom": "Zurich"
+          "nom": "Zurich",
+          "villes": [
+            "Zurich",
+            "Winterthour"
+          ]
         }
       ]
     },
@@ -1258,51 +1452,110 @@
       "items": [
         {
           "code": "QC-01",
-          "nom": "Bas-Saint-Laurent"
+          "nom": "Bas-Saint-Laurent",
+          "villes": [
+            "Bas-Saint-Laurent",
+            "Rimouski",
+            "Rivière-du-Loup"
+          ]
         },
         {
           "code": "QC-02",
-          "nom": "Saguenay–Lac-Saint-Jean"
+          "nom": "Saguenay–Lac-Saint-Jean",
+          "villes": [
+            "Saguenay–Lac-Saint-Jean",
+            "Saguenay",
+            "Lac-Saint-Jean",
+            "Chicoutimi"
+          ]
         },
         {
           "code": "QC-03",
-          "nom": "Capitale-Nationale"
+          "nom": "Capitale-Nationale",
+          "villes": [
+            "Capitale-Nationale",
+            "ville de Québec",
+            "Charlevoix"
+          ]
         },
         {
           "code": "QC-04",
-          "nom": "Mauricie"
+          "nom": "Mauricie",
+          "villes": [
+            "Mauricie",
+            "Trois-Rivières",
+            "Shawinigan"
+          ]
         },
         {
           "code": "QC-05",
-          "nom": "Estrie"
+          "nom": "Estrie",
+          "villes": [
+            "Estrie",
+            "Sherbrooke"
+          ]
         },
         {
           "code": "QC-06",
-          "nom": "Montréal"
+          "nom": "Montréal",
+          "villes": [
+            "Montréal"
+          ]
         },
         {
           "code": "QC-07",
-          "nom": "Outaouais"
+          "nom": "Outaouais",
+          "villes": [
+            "Outaouais",
+            "Gatineau"
+          ]
         },
         {
           "code": "QC-08",
-          "nom": "Abitibi-Témiscamingue"
+          "nom": "Abitibi-Témiscamingue",
+          "villes": [
+            "Abitibi-Témiscamingue",
+            "Abitibi",
+            "Témiscamingue",
+            "Rouyn-Noranda",
+            "Val-d'Or"
+          ]
         },
         {
           "code": "QC-09",
-          "nom": "Côte-Nord"
+          "nom": "Côte-Nord",
+          "villes": [
+            "Côte-Nord",
+            "Sept-Îles",
+            "Baie-Comeau"
+          ]
         },
         {
           "code": "QC-10",
-          "nom": "Nord-du-Québec"
+          "nom": "Nord-du-Québec",
+          "villes": [
+            "Nord-du-Québec",
+            "Chibougamau"
+          ]
         },
         {
           "code": "QC-11",
-          "nom": "Gaspésie–Îles-de-la-Madeleine"
+          "nom": "Gaspésie–Îles-de-la-Madeleine",
+          "villes": [
+            "Gaspésie–Îles-de-la-Madeleine",
+            "Gaspésie",
+            "Îles-de-la-Madeleine",
+            "Gaspé"
+          ]
         },
         {
           "code": "QC-12",
-          "nom": "Chaudière-Appalaches"
+          "nom": "Chaudière-Appalaches",
+          "villes": [
+            "Chaudière-Appalaches",
+            "Lévis",
+            "Beauce"
+          ]
         },
         {
           "code": "QC-13",
@@ -1310,19 +1563,39 @@
         },
         {
           "code": "QC-14",
-          "nom": "Lanaudière"
+          "nom": "Lanaudière",
+          "villes": [
+            "Lanaudière",
+            "Joliette"
+          ]
         },
         {
           "code": "QC-15",
-          "nom": "Laurentides"
+          "nom": "Laurentides",
+          "villes": [
+            "Laurentides",
+            "Saint-Jérôme",
+            "Mont-Tremblant"
+          ]
         },
         {
           "code": "QC-16",
-          "nom": "Montérégie"
+          "nom": "Montérégie",
+          "villes": [
+            "Montérégie",
+            "Longueuil",
+            "Saint-Jean-sur-Richelieu",
+            "Granby"
+          ]
         },
         {
           "code": "QC-17",
-          "nom": "Centre-du-Québec"
+          "nom": "Centre-du-Québec",
+          "villes": [
+            "Centre-du-Québec",
+            "Drummondville",
+            "Victoriaville"
+          ]
         }
       ]
     }

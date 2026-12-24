@@ -9,7 +9,7 @@ use DateTimeZone;
 /**
  * Fuseaux horaires que le lecteur peut choisir (T41, ADR 022).
  *
- * Une liste courte (config lacrue.timezones : métropole, Belgique, Suisse, Québec, Maghreb,
+ * Une liste courte (config lacrue.timezones : métropole, Belgique, Suisse, Québec, Algérie, Maroc, Tunisie,
  * outre-mer), plus tous les fuseaux IANA connus de PHP (« Autre fuseau »). Toute autre valeur
  * est refusée : jamais une chaîne libre. Le fuseau par défaut se déduit des territoires que le
  * lecteur a cochés, jamais de son adresse IP ni de son navigateur.
@@ -100,7 +100,7 @@ final class Timezones
             }
             $zone = $countries[$key]['timezone'] ?? null;
             if (! is_string($zone)) {
-                return self::instance(); // territoire à plusieurs fuseaux (Maghreb)
+                return self::instance(); // territoire à plusieurs fuseaux
             }
             $zones[$zone] = true;
         }

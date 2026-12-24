@@ -136,7 +136,11 @@ final class Classifier
                 $regions[] = $region;
             }
             foreach ($this->places->subdivisions($text) as $code) {
-                $subdivisions[] = $code;
+                // Une zone d'un autre pays ne situe que l'article d'un média de ce pays (ADR 049) :
+                // écrit par un média français, « Bruxelles » parle le plus souvent de l'Union européenne.
+                if (str_starts_with($code, 'FR-') || ($input->mediaCountry !== null && str_starts_with($code, strtoupper($input->mediaCountry).'-'))) {
+                    $subdivisions[] = $code;
+                }
             }
         }
         // La région du média, sauf quand l'article ne cite que des lieux d'autres régions (un média

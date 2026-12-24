@@ -98,14 +98,16 @@ return [
 
     // Territoires proposés au lecteur. « codes » : valeurs de la colonne pays des médias.
     // « timezone » : fuseau proposé par défaut quand ce territoire est le seul coché (T41) ;
-    // null quand le territoire en couvre plusieurs (le Maghreb : Tunis, Alger, Casablanca).
-    // Rangés par ordre alphabétique : aucun pays n'est mis devant les autres (ADR 048).
+    // null quand le territoire en couvrirait plusieurs.
+    // Un pays par case, rangés par ordre alphabétique : aucun pays n'est mis devant les autres (ADR 048).
     'countries' => [
+        'dz' => ['label' => 'Algérie', 'codes' => ['DZ'], 'timezone' => 'Africa/Algiers'],
         'be' => ['label' => 'Belgique', 'codes' => ['BE'], 'timezone' => 'Europe/Brussels'],
         'fr' => ['label' => 'France', 'codes' => ['FR'], 'timezone' => 'Europe/Paris'],
-        'maghreb' => ['label' => 'Maghreb', 'codes' => ['DZ', 'MA', 'TN'], 'timezone' => null],
+        'ma' => ['label' => 'Maroc', 'codes' => ['MA'], 'timezone' => 'Africa/Casablanca'],
         'qc' => ['label' => 'Québec', 'codes' => ['QC'], 'timezone' => 'America/Toronto'],
         'ch' => ['label' => 'Suisse', 'codes' => ['CH'], 'timezone' => 'Europe/Zurich'],
+        'tn' => ['label' => 'Tunisie', 'codes' => ['TN'], 'timezone' => 'Africa/Tunis'],
     ],
 
     // Nom affiché des valeurs de la colonne pays des médias.
