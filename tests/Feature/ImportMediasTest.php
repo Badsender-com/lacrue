@@ -39,7 +39,7 @@ it('remplit média, flux, région et thème par défaut', function (): void {
 
     expect($alpha->region)->toBe('auvergne-rhone-alpes')
         ->and($alpha->country)->toBe('FR')
-        ->and($alpha->network)->toBe('Mutu')
+        ->and($alpha->organizations->pluck('name')->all())->toBe(['Mutu'])
         ->and($alpha->has_newsletter)->toBeTrue()
         ->and($alpha->themes()->pluck('theme')->all())->toBe(['ecologie-et-climat'])
         ->and($feed->interval_minutes)->toBe(15)

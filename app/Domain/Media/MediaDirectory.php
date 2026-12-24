@@ -59,7 +59,7 @@ final class MediaDirectory
     public function all(): Collection
     {
         return Media::query()
-            ->with(['feeds', 'themes' => fn ($q) => $q->orderBy('rank')])
+            ->with(['feeds', 'organizations', 'themes' => fn ($q) => $q->orderBy('rank')])
             ->orderBy('name')
             ->get();
     }
@@ -115,6 +115,7 @@ final class MediaDirectory
                 videoUrl: $video?->url,
                 mastodonUrl: DirectoryEntry::webUrl($item->mastodon_url),
                 websiteUrl: DirectoryEntry::webUrl($item->website_url),
+                organizations: $item->organizations->pluck('name', 'slug')->all(),
             );
         }
         usort($entries, static fn (DirectoryEntry $a, DirectoryEntry $b): int => strcmp($a->searchKey(), $b->searchKey()));

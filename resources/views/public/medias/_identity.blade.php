@@ -24,6 +24,20 @@
                 <dt class="lc-libelle">{{ count($themes) > 1 ? 'Thèmes' : 'Thème' }}</dt>
                 <dd>{{ implode(', ', $themes) }}</dd>
             @endif
+            @if ($media->organizations->isNotEmpty())
+                <dt class="lc-libelle">Membre de</dt>
+                <dd>
+                    <ul class="reseaux">
+                        @foreach ($media->organizations as $organization)
+                            <li>
+                                @if ($organization->website_url)<a class="lc-lien" href="{{ $organization->website_url }}" rel="noopener">{{ $organization->name }}</a>@else{{ $organization->name }}@endif
+                                · <a class="lc-lien" href="{{ route('media.index', ['organization' => [$organization->slug]]) }}">ses médias<span class="visually-hidden"> dans l’annuaire : {{ $organization->name }}</span></a>
+                            </li>
+                        @endforeach
+                    </ul>
+                    <p class="lc-aide">Cela ne change rien au choix des articles.</p>
+                </dd>
+            @endif
             @if ($media->paywall_status)
                 <dt class="lc-libelle">Accès</dt>
                 <dd>{{ $media->paywall_status->sentence() }}</dd>

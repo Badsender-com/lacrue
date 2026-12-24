@@ -20,6 +20,8 @@ use Illuminate\Support\Facades\DB;
  */
 final class MediaImporter
 {
+    public function __construct(private readonly Organizations $organizations) {}
+
     /** @param  list<MediaRow>  $rows */
     public function import(array $rows): ImportReport
     {
@@ -54,7 +56,6 @@ final class MediaImporter
             'name' => $row->name,
             'website_url' => $row->websiteUrl,
             'country' => $row->country,
-            'network' => $row->network,
             'has_newsletter' => $row->hasNewsletter,
             'region' => $row->region,
             'subdivisions' => $row->subdivisions === [] ? null : $row->subdivisions,
@@ -66,6 +67,7 @@ final class MediaImporter
             'paywall_status' => $row->paywallStatus,
             'description' => $row->description,
         ] + ($row->excludedReason === null ? [] : ['follow_status' => FollowStatus::Excluded, 'excluded_reason' => $row->excludedReason]));
+        $this->organizations->attachByName($media, $row->organizations);
         $report->mediaCreated++;
 
         if ($row->hasFeed()) {
@@ -107,8 +109,8 @@ final class MediaImporter
         }
         $this->fillIfEmpty($media, 'paywall_status', 'statut payant', $row->paywallStatus, $report);
         $this->fillIfEmpty($media, 'description', 'description', $row->description, $report);
-        $this->fillIfEmpty($media, 'network', 'réseau', $row->network, $report);
         $media->save();
+        $this->completeOrganizations($media, $row, $report);
 
         $urls = $media->feeds()->pluck('url')->all();
         foreach ([$row->feedUrl, ...array_column($row->extraFeeds, 'url')] as $url) {
@@ -119,6 +121,24 @@ final class MediaImporter
 
         if (! $media->themes()->exists()) {
             $this->addThemes($media, $row, $report);
+        }
+    }
+
+    /** Comme les autres champs : le fichier ne remplit qu'une liste vide, et signale ce qui manque à la base. */
+    private function completeOrganizations(Media $media, MediaRow $row, ImportReport $report): void
+    {
+        if ($row->organizations === []) {
+            return;
+        }
+        $current = $media->organizations()->get();
+        if ($current->isEmpty()) {
+            $this->organizations->attachByName($media, $row->organizations);
+
+            return;
+        }
+        $missing = array_filter($row->organizations, fn (string $name): bool => ! $current->contains('id', $this->organizations->find($name)?->id));
+        if ($missing !== []) {
+            $report->warnings[] = "{$media->slug} : organisations en base « {$current->pluck('name')->implode(', ')} », gardées ; le fichier indique aussi « ".implode(', ', $missing).' » (à ajouter dans l’administration si le fichier a raison).';
         }
     }
 

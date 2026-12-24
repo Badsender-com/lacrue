@@ -6,6 +6,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Domain\Classification\Dictionary;
 use App\Domain\Media\MediaEditor;
+use App\Domain\Media\Organizations;
 use App\Domain\Media\Subdivisions;
 use App\Domain\Reputation\ListedDomains;
 use App\Enums\PaywallStatus;
@@ -24,17 +25,18 @@ use Illuminate\Support\Facades\DB;
 final class MediaEditController extends Controller
 {
     /** Champs texte du formulaire, passés tels quels à MediaEditor. */
-    private const TEXT_FIELDS = ['name', 'website_url', 'description', 'country', 'network', 'logo_url', 'favicon_url', 'newsletter_url', 'mastodon_url', 'donation_url', 'subscription_url'];
+    private const TEXT_FIELDS = ['name', 'website_url', 'description', 'country', 'logo_url', 'favicon_url', 'newsletter_url', 'mastodon_url', 'donation_url', 'subscription_url'];
 
-    public function edit(Media $media, Dictionary $dictionary, Subdivisions $subdivisions): View
+    public function edit(Media $media, Dictionary $dictionary, Subdivisions $subdivisions, Organizations $organizations): View
     {
-        $media->load(['themes' => fn ($q) => $q->orderBy('rank')]);
+        $media->load(['organizations', 'themes' => fn ($q) => $q->orderBy('rank')]);
 
         return view('admin.media-edit', [
             'media' => $media,
             'countries' => (array) config('lacrue.country_labels'),
             'regions' => (array) config('lacrue.regions'),
             'themes' => $dictionary->themeLabels(),
+            'organizations' => $organizations->labels(),
             'paywallOptions' => ['' => 'Non renseigné', PaywallStatus::Free->value => 'Gratuit', PaywallStatus::Mixed->value => 'Mixte', PaywallStatus::Paid->value => 'Payant'],
             'zoneLabels' => $media->subdivisions ? $subdivisions->labels($media->subdivisions) : [],
             'listedDomains' => ListedDomains::forMedia($media),
@@ -52,6 +54,9 @@ final class MediaEditController extends Controller
         $fields['social_links'] = $this->split($this->text($request, 'social_links'), '/\R/u');
         // Codes séparés par des virgules, des espaces ou des retours à la ligne (ADR 037).
         $fields['subdivisions'] = $this->split($this->text($request, 'subdivisions'), '/[\s,;]+/u');
+
+        // Cases cochées ; MediaEditor refuse une organisation inconnue (ADR 050).
+        $fields['organizations'] = array_values(array_filter((array) $request->input('organizations', []), 'is_string'));
 
         $themes = array_values(array_filter(array_map(fn ($t): string => is_string($t) ? $t : '', (array) $request->input('themes', [])), fn (string $t): bool => $t !== ''));
 

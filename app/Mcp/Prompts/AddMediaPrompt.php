@@ -29,7 +29,7 @@ final class AddMediaPrompt extends Prompt
 Ajoutons le média dont le site est : {$site}
 
 1. Vérifiez qu'il n'existe pas déjà (search-media avec le nom et le domaine).
-2. Visitez le site : nom exact, pays, région s'il est local, payant ou non, page d'inscription à l'infolettre, compte Mastodon. Cherchez son flux RSS ou Atom (lien dans l'en-tête des pages, /feed, /rss) et un éventuel flux de podcast.
+2. Visitez le site : nom exact, pays, région s'il est local, payant ou non, page d'inscription à l'infolettre, compte Mastodon, organisations dont il se dit membre (parmi reference-data). Cherchez son flux RSS ou Atom (lien dans l'en-tête des pages, /feed, /rss) et un éventuel flux de podcast.
 3. Testez chaque flux avec test-feed : il doit être lisible et vivant.
 4. Choisissez un ou deux thèmes par défaut parmi reference-data, d'après les derniers titres.
 5. Préparez create-media sans apply, montrez le résultat à la personne, et n'enregistrez qu'avec son accord.

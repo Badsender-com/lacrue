@@ -10,7 +10,7 @@ use App\Enums\PaywallStatus;
  * Filtres de la liste publique des médias, lus dans l'adresse (GET, sans session ni cookie).
  * Seules les valeurs connues sont gardées ; le reste est ignoré.
  *
- * Plusieurs thèmes ou formats : un média passe s'il en a au moins un. Les autres filtres s'ajoutent.
+ * Plusieurs thèmes, formats ou organisations : un média passe s'il en a au moins un. Les autres filtres s'ajoutent.
  */
 final readonly class DirectoryFilters
 {
@@ -19,6 +19,7 @@ final readonly class DirectoryFilters
     /**
      * @param  list<string>  $themes
      * @param  list<string>  $formats
+     * @param  list<string>  $organizations
      */
     public function __construct(
         public string $query = '',
@@ -31,6 +32,7 @@ final readonly class DirectoryFilters
         public bool $notYet = false,
         public bool $rss = false,
         public bool $mastodon = false,
+        public array $organizations = [],
     ) {}
 
     /**
@@ -38,8 +40,9 @@ final readonly class DirectoryFilters
      * @param  list<string>  $themes  thèmes connus
      * @param  list<string>  $formats  formats connus
      * @param  list<string>  $regions  régions connues
+     * @param  list<string>  $organizations  organisations connues (slugs)
      */
-    public static function fromInput(array $input, array $themes, array $formats, array $regions): self
+    public static function fromInput(array $input, array $themes, array $formats, array $regions, array $organizations = []): self
     {
         $list = static function (mixed $value, array $known): array {
             $values = is_array($value) ? $value : [$value];
@@ -63,6 +66,7 @@ final readonly class DirectoryFilters
             notYet: $flag($input['not_yet'] ?? null),
             rss: $flag($input['rss'] ?? null),
             mastodon: $flag($input['mastodon'] ?? null),
+            organizations: $list($input['organization'] ?? [], $organizations),
         );
     }
 
@@ -72,6 +76,7 @@ final readonly class DirectoryFilters
             && ($this->query === '' || str_contains($entry->searchKey(), DirectoryEntry::fold($this->query)))
             && ($this->themes === [] || array_intersect($this->themes, array_keys($entry->themes)) !== [])
             && ($this->formats === [] || array_intersect($this->formats, array_keys($entry->formats)) !== [])
+            && ($this->organizations === [] || array_intersect($this->organizations, array_keys($entry->organizations)) !== [])
             && match ($this->scope) {
                 'national' => $entry->region === null,
                 'local' => $entry->region !== null && ($this->region === null || $entry->region === $this->region),
@@ -86,7 +91,7 @@ final readonly class DirectoryFilters
     /** Nombre de filtres choisis, hors recherche et hors « pas encore repris ». */
     public function activeCount(): int
     {
-        return count($this->themes) + count($this->formats)
+        return count($this->themes) + count($this->formats) + count($this->organizations)
             + ($this->scope !== 'all' ? 1 : 0)
             + ($this->newsletter ? 1 : 0) + ($this->free ? 1 : 0)
             + ($this->rss ? 1 : 0) + ($this->mastodon ? 1 : 0);

@@ -39,7 +39,7 @@ final class MediaCsvExporter
         $labels = $this->dictionary->themeLabels();
         $count = 0;
         Media::query()
-            ->with(['feeds' => fn ($q) => $q->orderBy('id'), 'themes' => fn ($q) => $q->orderBy('rank')])
+            ->with(['organizations', 'feeds' => fn ($q) => $q->orderBy('id'), 'themes' => fn ($q) => $q->orderBy('rank')])
             ->orderBy('slug')
             ->chunk(200, function ($media) use ($stream, $labels, &$count): void {
                 foreach ($media as $item) {
@@ -69,7 +69,7 @@ final class MediaCsvExporter
             'pays' => self::COUNTRIES[$media->country] ?? (string) $media->country,
             'region' => (string) $media->region,
             'zones' => implode(' ', $media->subdivisions ?? []),
-            'reseau' => (string) $media->network,
+            'reseau' => $media->organizations->pluck('name')->implode(' '.Organizations::SEPARATOR.' '),
             'infolettre' => $media->has_newsletter ? 'oui' : 'non',
             'inscription_infolettre' => (string) $media->newsletter_url,
             'mastodon' => (string) $media->mastodon_url,

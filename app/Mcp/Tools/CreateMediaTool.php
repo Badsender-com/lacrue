@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Mcp\Tools;
 
 use App\Domain\Media\MediaEditor;
+use App\Domain\Media\Organizations;
 use App\Models\Media;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Illuminate\JsonSchema\Types\Type;
@@ -19,6 +20,9 @@ final class CreateMediaTool extends AdminTool
 {
     public function handle(Request $request, MediaEditor $editor): Response
     {
+        if ($request->get('network') !== null) {
+            return Response::error(self::NETWORK_REPLACED);
+        }
         $data = $request->all();
         unset($data['apply']);
 
@@ -43,7 +47,7 @@ final class CreateMediaTool extends AdminTool
             'subscription_url' => $schema->string()->description('Page d’abonnement payant (numérique ou papier).'),
             'social_links' => $schema->array()->items($schema->string())->max(10)->description('Comptes sur les autres réseaux (Bluesky, YouTube, Instagram, Facebook…), adresses https ; le réseau se déduit de l’adresse.'),
             'description' => $schema->string()->description('Présentation publique, 300 caractères au plus, ton neutre.'),
-            'network' => $schema->string(),
+            'organizations' => $schema->array()->items($schema->string())->max(Organizations::MAX)->description('Organisations dont le média est membre (identifiants ou noms de reference-data), d’après leur site ou le sien ; publié sur sa fiche. Une organisation absente se crée d’abord avec save-organization.'),
             'feeds' => $schema->array()->max(5)->items($schema->object([
                 'url' => $schema->string()->required(),
                 'format' => $schema->string()->enum(['article', 'podcast', 'video', 'magazine']),

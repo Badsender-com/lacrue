@@ -13,6 +13,7 @@ final readonly class DirectoryEntry
     /**
      * @param  array<string, string>  $themes  slug => libellé, thème principal d'abord
      * @param  array<string, string>  $formats  valeur de ContentFormat => libellé
+     * @param  array<string, string>  $organizations  slug => nom (ADR 050)
      */
     public function __construct(
         public int $id,
@@ -33,6 +34,7 @@ final readonly class DirectoryEntry
         public ?string $mastodonUrl = null,
         public ?string $websiteUrl = null,
         public ?string $videoUrl = null,
+        public array $organizations = [],
     ) {}
 
     /** Au moins un flux lu par l'instance : articles, podcast ou vidéo. */

@@ -18,7 +18,6 @@ final readonly class MediaRow
         public ?string $country,
         public ?string $location,
         public ?string $region,
-        public ?string $network,
         public bool $hasNewsletter,
         public ?string $feedUrl,
         public ?string $newsletterUrl,
@@ -43,6 +42,8 @@ final readonly class MediaRow
         public ?string $subscriptionUrl = null,
         /** @var list<string> zones d'un média local, codes ISO 3166-2 (colonne « zones », ADR 037) */
         public array $subdivisions = [],
+        /** @var list<string> organisations dont le média est membre (colonne « reseau », séparées par « ; », ADR 050) */
+        public array $organizations = [],
     ) {}
 
     public function hasFeed(): bool

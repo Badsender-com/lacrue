@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Mcp\Tools;
 
+use App\Domain\Media\Organizations;
 use App\Enums\FollowStatus;
 use App\Enums\IndependenceStatus;
 use App\Models\Media;
@@ -16,11 +17,11 @@ use Laravel\Mcp\Server\Attributes\Name;
 use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
 
 #[Name('search-media')]
-#[Description('Cherche des médias par nom ou site, par statut (repris, pas encore repris, écarté) et par ce qui leur manque (thème, région, flux, infolettre, statut payant, description, Mastodon, revue), par résultat de la vérification d’indépendance et par date de dernière revue (suivi interne, jamais publié). Renvoie au plus 50 médias, avec leur identifiant pour les autres outils.')]
+#[Description('Cherche des médias par nom ou site, par statut (repris, pas encore repris, écarté) et par ce qui leur manque (thème, région, flux, infolettre, statut payant, description, Mastodon, revue), par résultat de la vérification d’indépendance, par date de dernière revue (suivi interne, jamais publié) et par organisation dont ils sont membres. Renvoie au plus 100 médias (total : nombre de médias trouvés), avec leur identifiant pour les autres outils.')]
 #[IsReadOnly]
 final class SearchMediaTool extends AdminTool
 {
-    public function handle(Request $request): Response
+    public function handle(Request $request, Organizations $organizations): Response
     {
         $data = $request->validate([
             'query' => ['nullable', 'string', 'max:100'],
@@ -29,13 +30,21 @@ final class SearchMediaTool extends AdminTool
             'independence' => ['nullable', 'in:ok,watch,alert,unchecked'],
             'reviewed_before' => ['nullable', 'date_format:Y-m-d'],
             'local' => ['nullable', 'boolean'],
-            'limit' => ['nullable', 'integer', 'min:1', 'max:50'],
+            'organization' => ['nullable', 'string', 'max:255'],
+            'limit' => ['nullable', 'integer', 'min:1', 'max:100'],
         ]);
         $status = $data['status'] ?? 'all';
         $query = trim((string) ($data['query'] ?? ''));
+        $organization = null;
+        if (($data['organization'] ?? null) !== null) {
+            $organization = $organizations->find($data['organization']);
+            if ($organization === null) {
+                return Response::error('Organisation inconnue. Organisations connues : '.(implode(', ', $organizations->labels()) ?: 'aucune').'.');
+            }
+        }
 
-        $media = Media::query()
-            ->with(['themes' => fn ($q) => $q->orderBy('rank')])
+        $found = Media::query()
+            ->with(['organizations', 'themes' => fn ($q) => $q->orderBy('rank')])
             ->withCount(['feeds', 'feeds as active_feeds_count' => fn ($q) => $q->where('is_active', true)])
             ->when($query !== '', fn ($q) => $q->where(fn ($w) => $w->where('name', 'like', '%'.addcslashes($query, '%_\\').'%')->orWhere('website_url', 'like', '%'.addcslashes($query, '%_\\').'%')->orWhere('slug', 'like', '%'.addcslashes($query, '%_\\').'%')))
             ->when($status !== 'all', fn ($q) => $q->where('follow_status', FollowStatus::from($status)))
@@ -56,12 +65,16 @@ final class SearchMediaTool extends AdminTool
                 : $q->where('independence_status', IndependenceStatus::from($independence)))
             // Revues avant cette date, ou jamais revues.
             ->when($data['reviewed_before'] ?? null, fn ($q, string $date) => $q->where(fn ($w) => $w->whereNull('reviewed_at')->orWhere('reviewed_at', '<', $date)))
+            ->when($organization !== null, fn ($q) => $q->whereHas('organizations', fn ($o) => $o->whereKey($organization?->id)));
+        $total = $found->count();
+        $media = $found
             ->orderBy('name')
             ->limit((int) ($data['limit'] ?? 30))
             ->get();
 
         return $this->json([
             'count' => $media->count(),
+            'total' => $total,
             'media' => $media->map(fn (Media $m): array => [
                 'id' => $m->id,
                 'slug' => $m->slug,
@@ -71,6 +84,7 @@ final class SearchMediaTool extends AdminTool
                 'themes' => $m->themes->pluck('theme')->all(),
                 'region' => $m->region,
                 'country' => $m->country,
+                'organizations' => $m->organizations->pluck('slug')->all(),
                 'active_feeds' => (int) $m->getAttribute('active_feeds_count'),
                 'has_newsletter_url' => $m->newsletter_url !== null,
                 'independence_status' => $m->independence_status?->value,
@@ -89,7 +103,8 @@ final class SearchMediaTool extends AdminTool
             'independence' => $schema->string()->enum(['ok', 'watch', 'alert', 'unchecked'])->description('Suivi interne : ok (rien à signaler), watch (à surveiller), alert (alerte), unchecked (pas encore vérifiée).'),
             'reviewed_before' => $schema->string()->description('AAAA-MM-JJ : fiches revues avant cette date, ou jamais revues.'),
             'local' => $schema->boolean()->description('true : médias locaux (avec une région) ; false : nationaux.'),
-            'limit' => $schema->integer()->description('50 au plus.')->default(30),
+            'organization' => $schema->string()->description('Identifiant ou nom d’une organisation (voir reference-data) : seulement ses membres.'),
+            'limit' => $schema->integer()->description('100 au plus.')->default(30),
         ];
     }
 }

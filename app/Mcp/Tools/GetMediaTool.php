@@ -16,6 +16,7 @@ use App\Models\Article;
 use App\Models\CategoryMapping;
 use App\Models\Feed;
 use App\Models\ImageCopy;
+use App\Models\Organization;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Illuminate\JsonSchema\Types\Type;
 use Laravel\Mcp\Request;
@@ -25,7 +26,7 @@ use Laravel\Mcp\Server\Attributes\Name;
 use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
 
 #[Name('get-media')]
-#[Description('Fiche complète d’un média : identité, date d’ajout dans l’instance, réglages, thèmes, région, logo et favicon (état de la copie), flux (adresse, format, état de collecte), diagnostic, suivi interne des revues (indépendance, dernière revue ; jamais publié), catégories par statut et derniers titres collectés. Identifiant numérique ou slug.')]
+#[Description('Fiche complète d’un média : identité, date d’ajout dans l’instance, réglages, organisations dont il est membre, thèmes, région, logo et favicon (état de la copie), flux (adresse, format, état de collecte), diagnostic, suivi interne des revues (indépendance, dernière revue ; jamais publié), catégories par statut et derniers titres collectés. Identifiant numérique ou slug.')]
 #[IsReadOnly]
 final class GetMediaTool extends AdminTool
 {
@@ -36,7 +37,7 @@ final class GetMediaTool extends AdminTool
         if ($media === null) {
             return Response::error('Média introuvable. Cherchez-le avec search-media.');
         }
-        $media->load(['feeds' => fn ($q) => $q->orderBy('id'), 'themes' => fn ($q) => $q->orderBy('rank')]);
+        $media->load(['organizations', 'feeds' => fn ($q) => $q->orderBy('id'), 'themes' => fn ($q) => $q->orderBy('rank')]);
         $result = $diagnostic->diagnose($media);
         $reason = $result->mainReason === null ? null : $presenter->criterion($result->mainReason);
 
@@ -49,7 +50,8 @@ final class GetMediaTool extends AdminTool
             'country' => $media->country,
             'region' => $media->region,
             'subdivisions' => array_map(static fn (string $code): array => ['code' => $code, 'label' => app(Subdivisions::class)->labels([$code])[0]], $media->subdivisions ?? []),
-            'network' => $media->network,
+            // Organisations dont le média est membre, publiées sur sa fiche (ADR 050).
+            'organizations' => $media->organizations->map(fn (Organization $o): array => ['slug' => $o->slug, 'name' => $o->name, 'website_url' => $o->website_url])->values()->all(),
             'themes' => $media->themes->pluck('theme')->all(),
             'paywall_status' => $media->paywall_status?->value,
             'single_subject' => (bool) $media->single_subject,

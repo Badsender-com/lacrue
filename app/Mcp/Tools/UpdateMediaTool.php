@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Mcp\Tools;
 
 use App\Domain\Media\MediaEditor;
+use App\Domain\Media\Organizations;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Illuminate\JsonSchema\Types\Type;
 use Laravel\Mcp\Request;
@@ -13,7 +14,7 @@ use Laravel\Mcp\Server\Attributes\Description;
 use Laravel\Mcp\Server\Attributes\Name;
 
 #[Name('update-media')]
-#[Description('Modifie l’identité ou les liens d’un média : nom, site, pays, réseau, infolettre, Mastodon, logo (adresse d’une image, copiée, recadrée et entourée d’une marge par l’instance, puis affichée sur la fiche publique), favicon (icône du site, copiée pour la lettre), description publique, note de l’équipe (jamais publiée, ne nommez personne), ce qu’on veut dire au média et sa page de contact (prise de contact, jamais publiées), date du dernier contact, et le suivi interne des revues (jamais publié) : résultat de la vérification d’indépendance et sa date, date de la dernière revue de fiche, zones d’un média local (départements, provinces, cantons). Seuls les champs donnés changent. Sans apply=true, essai seulement.')]
+#[Description('Modifie l’identité ou les liens d’un média : nom, site, pays, organisations dont il est membre, infolettre, Mastodon, logo (adresse d’une image, copiée, recadrée et entourée d’une marge par l’instance, puis affichée sur la fiche publique), favicon (icône du site, copiée pour la lettre), description publique, note de l’équipe (jamais publiée, ne nommez personne), ce qu’on veut dire au média et sa page de contact (prise de contact, jamais publiées), date du dernier contact, et le suivi interne des revues (jamais publié) : résultat de la vérification d’indépendance et sa date, date de la dernière revue de fiche, zones d’un média local (départements, provinces, cantons). Seuls les champs donnés changent. Sans apply=true, essai seulement.')]
 final class UpdateMediaTool extends AdminTool
 {
     public function handle(Request $request, MediaEditor $editor): Response
@@ -22,6 +23,9 @@ final class UpdateMediaTool extends AdminTool
         $media = $this->findMedia($request);
         if ($media === null) {
             return Response::error('Média introuvable. Cherchez-le avec search-media.');
+        }
+        if ($request->get('network') !== null) {
+            return Response::error(self::NETWORK_REPLACED);
         }
         $changes = array_intersect_key($request->all(), array_flip(MediaEditor::FIELDS));
         if ($changes === []) {
@@ -39,7 +43,7 @@ final class UpdateMediaTool extends AdminTool
             'name' => $schema->string(),
             'website_url' => $schema->string(),
             'country' => $schema->string(),
-            'network' => $schema->string(),
+            'organizations' => $schema->array()->items($schema->string())->max(Organizations::MAX)->nullable()->description('Organisations dont le média est membre (identifiants ou noms de reference-data), d’après leur site ou le sien ; publié sur sa fiche. La liste remplace la précédente : redonnez-la en entier ; vide ou null : aucune. Une organisation absente se crée d’abord avec save-organization.'),
             'has_newsletter' => $schema->boolean(),
             'newsletter_url' => $schema->string()->nullable(),
             'mastodon_url' => $schema->string()->nullable(),

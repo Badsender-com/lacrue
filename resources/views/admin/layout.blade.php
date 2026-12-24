@@ -65,6 +65,7 @@
             <a href="{{ route('admin.feeds') }}" @if (request()->routeIs('admin.feeds')) aria-current="page" @endif>État des flux</a>
             · <a href="{{ route('admin.follow-up') }}" @if (request()->routeIs('admin.follow-up*')) aria-current="page" @endif>Suivi</a>
             · <a href="{{ route('admin.media') }}" @if (request()->routeIs('admin.media*')) aria-current="page" @endif>Médias</a>
+            · <a href="{{ route('admin.organizations') }}" @if (request()->routeIs('admin.organizations*')) aria-current="page" @endif>Organisations</a>
             · <a href="{{ route('admin.mappings') }}" @if (request()->routeIs('admin.mappings*')) aria-current="page" @endif>Correspondances</a>
             · <a href="{{ route('admin.dictionary') }}" @if (request()->routeIs('admin.dictionary*')) aria-current="page" @endif>Dictionnaire</a>
             · <a href="{{ route('admin.signups') }}" @if (request()->routeIs('admin.signups')) aria-current="page" @endif>Inscriptions</a>

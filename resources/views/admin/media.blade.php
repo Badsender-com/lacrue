@@ -52,6 +52,12 @@
                 <option value="sans-statut-payant" @selected($filter === 'sans-statut-payant')>Sans statut payant</option>
             </select>
         </label>
+        <label>Membres de
+            <select name="organisation">
+                <option value="">Toutes les organisations et aucune</option>
+                @foreach ($organizations as $slug => $label)<option value="{{ $slug }}" @selected($organization === (string) $slug)>{{ $label }}</option>@endforeach
+            </select>
+        </label>
         <button type="submit" class="secondary">Filtrer</button>
     </form>
 
@@ -70,7 +76,7 @@
                         <div>
                             <div class="name"><a href="{{ $item->website_url }}">{{ $item->name }}</a> <a href="{{ route('admin.media.edit', $item) }}" class="muted" style="font: 400 .85rem/1 var(--texte)">modifier la fiche</a></div>
                             <div class="meta">
-                                {{ $item->country ?? '—' }}{{ $item->network ? ' · '.$item->network : '' }} · {{ $item->articles_count }} articles
+                                {{ $item->country ?? '—' }}{{ $item->organizations->isEmpty() ? '' : ' · '.$item->organizations->pluck('name')->implode(', ') }} · {{ $item->articles_count }} articles
                                 @if ($item->active_feeds_count === 0) · <strong>flux inactif</strong>@endif
                             </div>
                             @if ($suggestion && $suggestion['themes'])

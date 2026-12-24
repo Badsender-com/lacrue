@@ -112,7 +112,6 @@ final class MediaCsvReader
             country: $country,
             location: $location,
             region: $region,
-            network: ($row['reseau'] ?? '') === '' ? null : $row['reseau'],
             hasNewsletter: strtolower($row['infolettre'] ?? '') === 'oui',
             feedUrl: self::webUrl($row['flux'] ?? ''),
             newsletterUrl: self::webUrl($row['inscription_infolettre'] ?? ''),
@@ -132,6 +131,7 @@ final class MediaCsvReader
             donationUrl: self::webUrl($row['don'] ?? ''),
             subscriptionUrl: self::webUrl($row['abonnement'] ?? ''),
             socialLinks: SocialLinks::clean(preg_split('/\s+/u', trim($row['reseaux_sociaux'] ?? '')) ?: []),
+            organizations: Organizations::split($row['reseau'] ?? ''),
             // Codes inconnus de data/lieux.json écartés : ils seraient refusés à l'édition (ADR 037).
             subdivisions: array_values(array_filter(Subdivisions::clean(preg_split('/[\s,;]+/u', $row['zones'] ?? '', -1, PREG_SPLIT_NO_EMPTY) ?: []) ?? [], fn (string $c): bool => $this->subdivisions->has($c))),
         );

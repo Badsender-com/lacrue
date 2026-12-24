@@ -344,7 +344,7 @@ it('répond en HTTP : initialisation, liste des outils, appel', function (): voi
         ->assertOk()->assertSee('LaCrue · administration', false);
 
     $tools = $this->postJson('/mcp/admin', ['jsonrpc' => '2.0', 'id' => 2, 'method' => 'tools/list'], $headers)->assertOk()->json('result.tools');
-    expect(collect($tools)->pluck('name')->all())->toContain('search-media', 'create-media', 'change-dictionary-words', 'media-mappings', 'media-articles')->toHaveCount(20);
+    expect(collect($tools)->pluck('name')->all())->toContain('search-media', 'create-media', 'change-dictionary-words', 'media-mappings', 'media-articles', 'save-organization')->toHaveCount(21);
 
     $this->postJson('/mcp/admin', ['jsonrpc' => '2.0', 'id' => 3, 'method' => 'tools/call', 'params' => ['name' => 'get-media', 'arguments' => ['media' => 'alpha']]], $headers)
         ->assertOk()->assertSee('alpha.example');

@@ -109,6 +109,18 @@
                 </div>
             </fieldset>
 
+            @if ($organizationOptions !== [])
+            <fieldset class="lc-groupe" aria-describedby="organisations-aide">
+                <legend class="lc-label">Membres d’une organisation</legend>
+                <p class="lc-aide" id="organisations-aide">Être membre d’une organisation ne change rien au choix des articles.</p>
+                <div class="lc-choix">
+                    @foreach ($organizationOptions as $slug => $label)
+                        <label class="lc-carte"><input class="lc-coche" type="checkbox" name="organization[]" value="{{ $slug }}" @checked(in_array((string) $slug, $filters->organizations, true))>{{ $label }}</label>
+                    @endforeach
+                </div>
+            </fieldset>
+            @endif
+
             <fieldset class="lc-groupe">
                 <legend class="lc-label">Pour les suivre</legend>
                 <div class="lc-choix">
@@ -162,6 +174,7 @@
                         data-themes="{{ implode(' ', array_keys($entry->themes)) }}"
                         data-formats="{{ implode(' ', array_keys($entry->formats)) }}"
                         data-region="{{ $entry->region }}"
+                        data-organizations="{{ implode(' ', array_keys($entry->organizations)) }}"
                         data-paid="{{ $entry->paywall === \App\Enums\PaywallStatus::Paid ? '1' : '0' }}"
                         data-newsletter="{{ $entry->hasNewsletter ? '1' : '0' }}"
                         data-rss="{{ $entry->hasFeed() ? '1' : '0' }}"
@@ -244,6 +257,7 @@
             var q = fold(form.q.value);
             var themes = checked('theme[]');
             var formats = checked('format[]');
+            var organizations = checked('organization[]');
             var scope = (checked('scope')[0] || 'all');
             var reg = region.value;
             if (reg) { scope = 'local'; }
@@ -260,6 +274,7 @@
                     && (q === '' || d.name.indexOf(q) !== -1)
                     && (themes.length === 0 || intersects(d.themes.split(' '), themes))
                     && (formats.length === 0 || intersects(d.formats.split(' '), formats))
+                    && (organizations.length === 0 || intersects(d.organizations.split(' '), organizations))
                     && (scope === 'all' || (scope === 'national' ? d.region === '' : (d.region !== '' && (reg === '' || d.region === reg))))
                     && (!newsletter || d.newsletter === '1')
                     && (!rss || d.rss === '1')
@@ -273,7 +288,7 @@
             var total = notYet ? totals.all : totals.included;
             count.textContent = shown + (shown > 1 ? ' médias' : ' média') + ' sur ' + total;
             empty.hidden = shown > 0;
-            var n = themes.length + formats.length + (scope !== 'all' ? 1 : 0) + (newsletter ? 1 : 0) + (free ? 1 : 0) + (rss ? 1 : 0) + (mastodon ? 1 : 0);
+            var n = themes.length + formats.length + organizations.length + (scope !== 'all' ? 1 : 0) + (newsletter ? 1 : 0) + (free ? 1 : 0) + (rss ? 1 : 0) + (mastodon ? 1 : 0);
             active.textContent = n > 0 ? ' (' + n + ')' : '';
 
             var params = new URLSearchParams();

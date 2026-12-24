@@ -99,7 +99,7 @@
                         @if ($item->independence_status && $item->independence_status !== App\Enums\IndependenceStatus::Ok)
                             <span class="badge badge-{{ $item->independence_status->value }}">Indépendance : {{ mb_strtolower($item->independence_status->label()) }}</span>
                         @endif
-                        <span class="muted">{{ $item->country }}{{ $item->network ? ' · '.$item->network : '' }}{{ $item->has_newsletter ? ' · infolettre' : '' }}</span>
+                        <span class="muted">{{ $item->country }}{{ $item->organizations->isEmpty() ? '' : ' · '.$item->organizations->pluck('name')->implode(', ') }}{{ $item->has_newsletter ? ' · infolettre' : '' }}</span>
                         @if ($item->follow_status === App\Enums\FollowStatus::Excluded)
                             <p class="reason"><strong>Écarté :</strong> {{ $item->excluded_reason }}</p>
                         @elseif ($reason)

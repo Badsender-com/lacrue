@@ -60,11 +60,18 @@ final class MediaDirectoryController extends Controller
             return array_map(static fn (DirectoryEntry $e): array => $e->toArray(), $directory->entries($media, $themes, $regions, $reasons));
         });
         $entries = array_map(DirectoryEntry::fromArray(...), $cached);
+        // Organisations qui ont au moins un média dans la liste (ADR 050), par ordre alphabétique.
+        $organizations = [];
+        foreach ($entries as $entry) {
+            $organizations += $entry->organizations;
+        }
+        uasort($organizations, static fn (string $a, string $b): int => strcmp(DirectoryEntry::fold($a), DirectoryEntry::fold($b)));
         $filters = DirectoryFilters::fromInput(
             $request->query(),
             array_keys($themes),
             array_keys(MediaDirectory::FORMAT_LABELS),
             array_keys($regions),
+            array_map(strval(...), array_keys($organizations)),
         );
 
         // Seuls les thèmes, formats et régions présents dans la liste sont proposés au filtre.
@@ -99,6 +106,7 @@ final class MediaDirectoryController extends Controller
             'themeOptions' => array_intersect_key($themes, $usedThemes),
             'formatOptions' => array_intersect_key(MediaDirectory::FORMAT_LABELS, $usedFormats),
             'regionOptions' => $regionOptions,
+            'organizationOptions' => $organizations,
             'counts' => [
                 'included' => $included,
                 'not_yet' => count(array_filter($entries, static fn ($e): bool => ! $e->included)),
@@ -112,7 +120,7 @@ final class MediaDirectoryController extends Controller
         // Un média écarté par l'équipe n'a pas de fiche publique (ADR 041).
         abort_if($media->follow_status === FollowStatus::Excluded, 404);
 
-        $media->load(['feeds', 'themes' => fn ($q) => $q->orderBy('rank')]);
+        $media->load(['feeds', 'organizations', 'themes' => fn ($q) => $q->orderBy('rank')]);
         $themeLabels = $dictionary->themeLabels();
 
         // Chaque flux a son diagnostic ; le média prend celui de son meilleur flux (MediaDiagnostic).

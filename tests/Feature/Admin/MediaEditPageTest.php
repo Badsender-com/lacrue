@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Enums\PaywallStatus;
 use App\Models\AdminChange;
 use App\Models\Media;
+use App\Models\Organization;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Queue;
 
@@ -20,7 +21,7 @@ function sheetForm(array $changes = []): array
 {
     return [
         'name' => 'Le Ravi', 'website_url' => 'https://leravi.example/', 'description' => '', 'country' => 'FR', 'region' => '',
-        'subdivisions' => '', 'network' => '', 'themes' => ['', ''], 'logo_url' => '', 'favicon_url' => '', 'mastodon_url' => '',
+        'subdivisions' => '', 'themes' => ['', ''], 'logo_url' => '', 'favicon_url' => '', 'mastodon_url' => '',
         'social_links' => '', 'newsletter_url' => '', 'paywall_status' => '', 'donation_url' => '', 'subscription_url' => '',
         ...$changes,
     ];
@@ -60,14 +61,16 @@ describe('la page', function (): void {
         $this->get('/admin/medias')->assertSee("/admin/medias/{$this->media->id}/modifier", false);
     });
 
-    it('enregistre l’identité, les réseaux, l’infolettre, le soutien et le statut payant', function (): void {
+    it('enregistre l’identité, les organisations, les réseaux, l’infolettre, le soutien et le statut payant', function (): void {
+        Organization::create(['slug' => 'coop-medias', 'name' => 'Coop-médias']);
+        Organization::create(['slug' => 'spiil', 'name' => 'Spiil']);
         $this->post("/admin/medias/{$this->media->id}/modifier", sheetForm([
             'name' => 'Le Ravi (Marseille)',
             'description' => '  Mensuel satirique de la région.  ',
             'country' => 'FR',
             'region' => 'provence-alpes-cote-d-azur',
             'subdivisions' => 'fr-13, FR-84',
-            'network' => 'Médias citoyens',
+            'organizations' => ['coop-medias', 'spiil'],
             'themes' => ['politique-et-institutions', 'social-et-travail'],
             'logo_url' => 'https://leravi.example/logo.png',
             'favicon_url' => 'https://leravi.example/apple-touch-icon.png',
@@ -84,7 +87,7 @@ describe('la page', function (): void {
             ->and($media->description)->toBe('Mensuel satirique de la région.')
             ->and($media->region)->toBe('provence-alpes-cote-d-azur')
             ->and($media->subdivisions)->toBe(['FR-13', 'FR-84'])
-            ->and($media->network)->toBe('Médias citoyens')
+            ->and($media->organizations->pluck('name')->all())->toBe(['Coop-médias', 'Spiil'])
             ->and($media->themes->pluck('theme')->all())->toBe(['politique-et-institutions', 'social-et-travail'])
             ->and($media->logo_url)->toBe('https://leravi.example/logo.png')
             ->and($media->social_links)->toHaveCount(2)
@@ -95,13 +98,14 @@ describe('la page', function (): void {
     });
 
     it('efface un champ laissé vide et retire le statut payant', function (): void {
-        $this->media->update(['donation_url' => 'https://leravi.example/don', 'network' => 'Médias citoyens', 'paywall_status' => PaywallStatus::Paid, 'has_newsletter' => true]);
+        $this->media->update(['donation_url' => 'https://leravi.example/don', 'paywall_status' => PaywallStatus::Paid, 'has_newsletter' => true]);
+        $this->media->organizations()->attach(Organization::create(['slug' => 'spiil', 'name' => 'Spiil']));
 
         $this->post("/admin/medias/{$this->media->id}/modifier", sheetForm())->assertSessionHasNoErrors();
 
         $media = $this->media->refresh();
         expect($media->donation_url)->toBeNull()
-            ->and($media->network)->toBeNull()
+            ->and($media->organizations)->toBeEmpty()
             ->and($media->paywall_status)->toBeNull()
             ->and($media->has_newsletter)->toBeFalse();
     });

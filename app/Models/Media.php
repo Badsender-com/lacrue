@@ -9,6 +9,7 @@ use App\Enums\FollowStatus;
 use App\Enums\IndependenceStatus;
 use App\Enums\PaywallStatus;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Carbon;
 
@@ -70,6 +71,16 @@ class Media extends Model
     public function themes(): HasMany
     {
         return $this->hasMany(MediaTheme::class);
+    }
+
+    /**
+     * Organisations dont le média est membre, par nom (ADR 050). Étiquette : la sélection ne la lit pas.
+     *
+     * @return BelongsToMany<Organization, $this>
+     */
+    public function organizations(): BelongsToMany
+    {
+        return $this->belongsToMany(Organization::class)->orderBy('name');
     }
 
     /**

@@ -27,7 +27,7 @@ use Illuminate\Validation\ValidationException;
 final class MediaEditor
 {
     /** Champs modifiables directement ; le reste a son chemin (thèmes, flux, suivi). */
-    public const FIELDS = ['name', 'website_url', 'country', 'network', 'has_newsletter', 'newsletter_url', 'mastodon_url', 'social_links', 'donation_url', 'subscription_url', 'logo_url', 'favicon_url', 'description', 'team_note', 'outreach_note', 'contact_url', 'last_contacted_at', 'independence_status', 'independence_checked_at', 'reviewed_at', 'subdivisions'];
+    public const FIELDS = ['name', 'website_url', 'country', 'organizations', 'has_newsletter', 'newsletter_url', 'mastodon_url', 'social_links', 'donation_url', 'subscription_url', 'logo_url', 'favicon_url', 'description', 'team_note', 'outreach_note', 'contact_url', 'last_contacted_at', 'independence_status', 'independence_checked_at', 'reviewed_at', 'subdivisions'];
 
     /** Suivi interne de l'équipe, jamais publié : aucune page publique ni aucun export ne les montre. */
     public const INTERNAL_FIELDS = ['team_note', 'outreach_note', 'contact_url', 'last_contacted_at', 'independence_status', 'independence_checked_at', 'reviewed_at'];
@@ -38,6 +38,7 @@ final class MediaEditor
         private readonly FeedEditor $feeds,
         private readonly FollowUp $followUp,
         private readonly Dictionary $dictionary,
+        private readonly Organizations $organizations,
     ) {}
 
     /**
@@ -68,15 +69,18 @@ final class MediaEditor
         if (array_key_exists('contact_url', $valid)) {
             $valid['contact_url'] = self::contact($valid['contact_url']);
         }
+        // Vérifiées avant toute écriture : une organisation inconnue ne laisse pas de fiche à moitié créée.
+        $organizations = $this->organizations->resolve((array) ($valid['organizations'] ?? []));
         $media = Media::create([
             'slug' => $this->uniqueSlug((string) $valid['name']),
             'country' => 'FR',
             'has_newsletter' => false,
-            ...array_intersect_key($valid, array_flip(self::FIELDS)),
+            ...array_diff_key(array_intersect_key($valid, array_flip(self::FIELDS)), ['organizations' => true]),
         ]);
         if (($valid['newsletter_url'] ?? null) !== null) {
             $media->update(['has_newsletter' => true]);
         }
+        $this->organizations->sync($media, $organizations);
         $this->journal->record('media.create', 'media', $media->id, $media->name, [], $this->snapshot($media));
 
         $this->settings->apply([$media->id => [
@@ -102,7 +106,10 @@ final class MediaEditor
             throw ValidationException::withMessages(['website_url' => 'Un média a déjà ce site.']);
         }
 
+        $organizations = array_key_exists('organizations', $valid) ? $this->organizations->resolve((array) $valid['organizations']) : null;
+
         $before = $this->snapshot($media);
+        unset($valid['organizations']);
         foreach ($valid as $field => $value) {
             if ($field === 'social_links') {
                 $value = SocialLinks::clean(is_array($value) ? $value : []) ?: null;
@@ -119,6 +126,9 @@ final class MediaEditor
             $media->has_newsletter = true;
         }
         $media->save();
+        if ($organizations !== null) {
+            $this->organizations->sync($media, $organizations);
+        }
         $this->journal->record('media.update', 'media', $media->id, $media->name, $before, $this->snapshot($media));
         $this->copyImages($media, array_keys($media->getChanges()));
 
@@ -215,6 +225,7 @@ final class MediaEditor
     {
         return [
             ...collect(self::FIELDS)->mapWithKeys(fn (string $f): array => [$f => match (true) {
+                $f === 'organizations' => $media->organizations()->pluck('name')->all(),
                 $media->getAttribute($f) instanceof \DateTimeInterface => $media->getAttribute($f)->format('Y-m-d'),
                 $media->getAttribute($f) instanceof \BackedEnum => $media->getAttribute($f)->value,
                 default => $media->getAttribute($f),
@@ -231,7 +242,9 @@ final class MediaEditor
             'name' => ['sometimes', 'required', 'string', 'max:150'],
             'website_url' => ['sometimes', 'required', 'url:http,https', 'max:2048'],
             'country' => ['sometimes', 'required', Rule::in(array_keys((array) config('lacrue.country_labels')))],
-            'network' => ['nullable', 'string', 'max:100'],
+            // Organisations dont le média est membre (ADR 050) : slugs ou noms connus, vérifiés par Organizations.
+            'organizations' => ['nullable', 'array', 'max:'.Organizations::MAX],
+            'organizations.*' => ['string', 'max:255'],
             'has_newsletter' => ['sometimes', 'boolean'],
             'newsletter_url' => ['nullable', 'url:http,https', 'max:2048'],
             'mastodon_url' => ['nullable', 'url:https', 'max:2048'],
@@ -284,6 +297,7 @@ final class MediaEditor
             'mastodon_url.url' => 'Le compte Mastodon doit être une adresse https://…',
             'social_links.*.url' => 'Chaque compte de réseau social doit être une adresse https://…',
             'social_links.max' => 'Dix comptes de réseaux sociaux au plus.',
+            'organizations.max' => 'Vingt organisations au plus pour un média.',
             'subdivisions.max' => 'Trente zones au plus pour un média local.',
             'donation_url.url' => 'La page de don doit être une adresse http:// ou https://.',
             'subscription_url.url' => 'La page d’abonnement doit être une adresse http:// ou https://.',

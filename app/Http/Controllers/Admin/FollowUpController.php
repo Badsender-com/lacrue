@@ -33,7 +33,7 @@ final class FollowUpController extends Controller
         }
         $filter = $independence === null ? (string) $request->query('statut', FollowStatus::ToFollow->value) : 'tous';
 
-        $media = Media::query()->with('feeds')
+        $media = Media::query()->with(['feeds', 'organizations'])
             ->when($filter !== 'tous', fn ($q) => $q->where('follow_status', $filter))
             ->when($independence !== null, fn ($q) => $q->where('independence_status', $independence))
             ->orderBy('name')->get();

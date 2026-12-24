@@ -31,7 +31,7 @@ final class EnrichMediaPrompt extends Prompt
 
 Pour chaque média :
 1. Lisez sa fiche (get-media) et ses derniers titres.
-2. Visitez son site pour vérifier : est-il local (quelle région, d'après reference-data) ? Payant, en partie, ou libre (ouvrez trois articles récents) ? A-t-il une infolettre, une page de dons, une page d'abonnement, un compte Mastodon, d'autres réseaux (Bluesky, Instagram, YouTube, SoundCloud...), un flux de podcast ou de vidéo distinct ?
+2. Visitez son site pour vérifier : est-il local (quelle région, d'après reference-data) ? Payant, en partie, ou libre (ouvrez trois articles récents) ? A-t-il une infolettre, une page de dons, une page d'abonnement, un compte Mastodon, d'autres réseaux (Bluesky, Instagram, YouTube, SoundCloud...), un flux de podcast ou de vidéo distinct ? De quelles organisations est-il membre (organizations de reference-data), d'après leur liste de membres ou son propre site ?
 3. Logo et favicon : une image JPEG, PNG, WebP ou GIF du site (jamais de SVG), sinon Wikipédia ; favicon : l'apple-touch-icon de préférence.
 4. Proposez une description de 300 caractères au plus, neutre et factuelle, si elle manque ou ne va pas.
 5. Catégories en attente (media-mappings) : proposez de valider celles qui désignent un sujet, avec le bon thème, et d'écarter les catégories de forme (Entretien, Témoignage) ou trop vagues.

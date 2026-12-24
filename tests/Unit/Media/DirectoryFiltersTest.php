@@ -71,3 +71,13 @@ it('n’accepte que des adresses web pour les liens', function (): void {
         ->and(DirectoryEntry::webUrl('mailto:x@y.fr'))->toBeNull()
         ->and(DirectoryEntry::webUrl(null))->toBeNull();
 });
+
+it('garde un média membre d’au moins une des organisations choisies', function (): void {
+    $member = new DirectoryEntry(1, 'x', 'A', [], [], null, null, null, null, false, null, true, organizations: ['spiil' => 'Spiil']);
+    $f = DirectoryFilters::fromInput(['organization' => ['spiil', 'mutu', 'inconnue']], [], [], [], ['mutu', 'spiil']);
+
+    expect($f->organizations)->toBe(['mutu', 'spiil'])
+        ->and($f->activeCount())->toBe(2)
+        ->and($f->matches($member))->toBeTrue()
+        ->and($f->matches(entry('B')))->toBeFalse();
+});

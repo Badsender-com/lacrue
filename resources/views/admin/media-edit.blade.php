@@ -15,6 +15,8 @@
     [aria-invalid="true"] { border-color: var(--stamp) !important; }
     .check { display: flex; align-items: center; gap: .5rem; min-height: 44px; font: 700 .95rem/1.25 var(--titre); }
     .check input { width: 1.4rem; height: 1.4rem; min-height: 0; }
+    .sheet-form .organizations { background: none; gap: .25rem; }
+    .organizations legend { font-size: .95rem; }
     .errors a { color: var(--stamp); }
     .actions { display: flex; flex-wrap: wrap; gap: 1rem; align-items: center; }
 </style>
@@ -26,6 +28,7 @@
     $describedBy = fn (string $field, bool $hint = true): string => trim(($hint ? $field.'-hint ' : '').($fieldError($field) ? $field.'-error' : ''));
     // Après une erreur, le formulaire montre ce qui avait été saisi.
     $value = fn (string $field, mixed $current): mixed => $errors->any() ? old($field) : $current;
+    $chosenOrganizations = $errors->any() ? array_map(strval(...), array_filter((array) old('organizations', []), is_scalar(...))) : $media->organizations->pluck('slug')->all();
     $chosenThemes = $errors->any() ? array_values((array) old('themes', [])) : $media->themes->pluck('theme')->all();
 @endphp
 
@@ -104,12 +107,16 @@
                 <input type="text" id="subdivisions" name="subdivisions" autocomplete="off" spellcheck="false" value="{{ $value('subdivisions', implode(', ', $media->subdivisions ?? [])) }}" aria-describedby="{{ $describedBy('subdivisions') }}" @if ($fieldError('subdivisions')) aria-invalid="true" @endif>
                 @if ($fieldError('subdivisions'))<p class="error-text" id="subdivisions-error">{{ $fieldError('subdivisions') }}</p>@endif
             </div>
-            <div class="field">
-                <label for="network">Réseau</label>
-                <small id="network-hint">Le réseau ou le groupe dont le média fait partie, s’il y en a un.</small>
-                <input id="network" name="network" maxlength="100" value="{{ $value('network', $media->network) }}" aria-describedby="{{ $describedBy('network') }}" @if ($fieldError('network')) aria-invalid="true" @endif>
-                @if ($fieldError('network'))<p class="error-text" id="network-error">{{ $fieldError('network') }}</p>@endif
-            </div>
+            <fieldset class="organizations" id="organizations" @if ($fieldError('organizations')) aria-invalid="true" @endif aria-describedby="{{ $describedBy('organizations') }}">
+                <legend>Membre de</legend>
+                <small id="organizations-hint">Organisations dont le média est membre, d’après leur site ou le sien. Publié sur sa fiche ; sans effet sur le choix des articles. <a href="{{ route('admin.organizations') }}">Ajouter ou modifier une organisation</a></small>
+                @forelse ($organizations as $slug => $label)
+                    <label class="check"><input type="checkbox" name="organizations[]" value="{{ $slug }}" @checked(in_array((string) $slug, $chosenOrganizations, true))>{{ $label }}</label>
+                @empty
+                    <p class="muted">Aucune organisation pour l’instant.</p>
+                @endforelse
+                @if ($fieldError('organizations'))<p class="error-text" id="organizations-error">{{ $fieldError('organizations') }}</p>@endif
+            </fieldset>
         </fieldset>
 
         <fieldset>

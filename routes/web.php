@@ -14,6 +14,7 @@ use App\Http\Controllers\Admin\FollowUpController;
 use App\Http\Controllers\Admin\MediaEditController;
 use App\Http\Controllers\Admin\MediaReportsController;
 use App\Http\Controllers\Admin\MediaSettingsController;
+use App\Http\Controllers\Admin\OrganizationController;
 use App\Http\Controllers\Admin\ProjectMessageController;
 use App\Http\Controllers\Admin\SecurityController;
 use App\Http\Controllers\Admin\SignupStatsController;
@@ -138,6 +139,9 @@ Route::prefix('admin')->name('admin.')->middleware(['throttle:120,1', 'auth', Re
     Route::post('/medias', [MediaSettingsController::class, 'update'])->name('media.update');
     Route::get('/medias/{media}/modifier', [MediaEditController::class, 'edit'])->name('media.edit');
     Route::post('/medias/{media}/modifier', [MediaEditController::class, 'update'])->name('media.save');
+    Route::get('/organisations', [OrganizationController::class, 'index'])->name('organizations');
+    Route::post('/organisations', [OrganizationController::class, 'store'])->name('organizations.store');
+    Route::post('/organisations/{organization}', [OrganizationController::class, 'update'])->whereNumber('organization')->name('organizations.update');
     Route::get('/inscriptions', SignupStatsController::class)->name('signups');
     Route::get('/clics', ClickStatsController::class)->name('clicks');
     Route::get('/rapports', MediaReportsController::class)->name('reports');

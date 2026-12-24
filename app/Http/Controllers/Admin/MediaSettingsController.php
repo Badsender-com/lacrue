@@ -6,6 +6,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Domain\Classification\Dictionary;
 use App\Domain\Media\MediaSettings;
+use App\Domain\Media\Organizations;
 use App\Domain\Media\ThemeSuggestions;
 use App\Enums\PaywallStatus;
 use App\Http\Controllers\Controller;
@@ -18,15 +19,20 @@ use Illuminate\Validation\Rule;
 /** Thèmes par défaut, statut payant et région des médias (T13). */
 final class MediaSettingsController extends Controller
 {
-    public function index(Request $request, Dictionary $dictionary, ThemeSuggestions $suggestions): View
+    public function index(Request $request, Dictionary $dictionary, ThemeSuggestions $suggestions, Organizations $organizations): View
     {
         $filter = (string) $request->query('filtre', 'tous');
 
+        $organizationLabels = $organizations->labels();
+        $organization = $request->query('organisation');
+        $organization = is_string($organization) && isset($organizationLabels[$organization]) ? $organization : null;
+
         $media = Media::query()
-            ->with(['themes' => fn ($q) => $q->orderBy('rank')])
+            ->with(['organizations', 'themes' => fn ($q) => $q->orderBy('rank')])
             ->withCount(['articles', 'themes', 'feeds as active_feeds_count' => fn ($q) => $q->where('is_active', true)])
             ->when($filter === 'sans-theme', fn ($q) => $q->doesntHave('themes'))
             ->when($filter === 'sans-statut-payant', fn ($q) => $q->whereNull('paywall_status'))
+            ->when($organization !== null, fn ($q) => $q->whereHas('organizations', fn ($o) => $o->where('slug', $organization)))
             ->get()
             ->sortBy([
                 fn (Media $a, Media $b): int => ($a->themes_count > 0) <=> ($b->themes_count > 0),
@@ -41,6 +47,8 @@ final class MediaSettingsController extends Controller
             'regions' => (array) config('lacrue.regions'),
             'paywallOptions' => ['' => 'Non renseigné', PaywallStatus::Free->value => 'Gratuit', PaywallStatus::Mixed->value => 'Mixte', PaywallStatus::Paid->value => 'Payant'],
             'filter' => $filter,
+            'organizations' => $organizationLabels,
+            'organization' => $organization,
             'progress' => [
                 'total' => Media::query()->count(),
                 'withTheme' => Media::query()->has('themes')->count(),
