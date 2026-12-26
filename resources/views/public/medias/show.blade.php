@@ -7,6 +7,10 @@
 @php($statusClass = fn (string $key): string => match ($key) { 'included' => 'statut-repris', 'included_with_issues' => 'statut-a-ameliorer', default => 'statut-bloque' })
 
 @push('head')
+    {{-- Un média pas encore repris n'a pas été relu par l'équipe : sa fiche sert à son diagnostic, pas aux moteurs (ADR 051). --}}
+    @if ($media->follow_status !== \App\Enums\FollowStatus::Included)
+        <meta name="robots" content="noindex, nofollow">
+    @endif
     <script type="application/ld+json" nonce="{{ $cspNonce ?? '' }}">@json($structuredData, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP)</script>
 @endpush
 

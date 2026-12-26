@@ -107,7 +107,7 @@ it('n’en donne pas aux pages d’erreur', function (): void {
     $this->get('/medias/inconnu')->assertNotFound()->assertDontSee('rel="canonical"', false);
 });
 
-it('publie un plan du site avec les pages publiques et toutes les fiches, sans adresse personnelle', function (): void {
+it('publie un plan du site avec les pages publiques et les fiches des médias repris, sans adresse personnelle', function (): void {
     $response = $this->get('/sitemap.xml')->assertOk()->assertHeader('Content-Type', 'application/xml; charset=UTF-8');
     $xml = simplexml_load_string($response->getContent());
     $locs = [];
@@ -115,8 +115,9 @@ it('publie un plan du site avec les pages publiques et toutes les fiches, sans a
         $locs[] = (string) $url->loc;
     }
 
-    expect($locs)->toContain('https://lacrue.media/', 'https://lacrue.media/medias', 'https://lacrue.media/la-regle', 'https://lacrue.media/la-regle/mots', 'https://lacrue.media/confidentialite', 'https://lacrue.media/medias/alpha', 'https://lacrue.media/medias/climax')
-        ->and(count($locs))->toBe(5 + Media::count())
+    expect($locs)->toContain('https://lacrue.media/', 'https://lacrue.media/medias', 'https://lacrue.media/la-regle', 'https://lacrue.media/la-regle/mots', 'https://lacrue.media/confidentialite', 'https://lacrue.media/medias/alpha')
+        ->not->toContain('https://lacrue.media/medias/climax') // pas encore repris : fiche non indexée (ADR 051)
+        ->and(count($locs))->toBe(5 + Media::where('follow_status', FollowStatus::Included)->count())
         ->and(implode(' ', $locs))->not->toContain('preferences')->not->toContain('desinscription')->not->toContain('admin');
 });
 

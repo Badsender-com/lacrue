@@ -30,22 +30,35 @@ it('liste les médias par ordre alphabétique, avec leurs étiquettes', function
         ->assertDontSee('à suivre');
 });
 
-it('masque par défaut les médias pas encore repris, et les montre avec leur raison sur demande', function (): void {
-    $this->get('/medias')->assertOk()->assertSee('Climax')->assertSee('data-included="0"', false);
-    expect(hiddenNames($this->get('/medias')->getContent()))->toContain('Climax')->not->toContain('Alpha');
+it('ne liste que les médias repris, sans filtre pour les autres (ADR 051)', function (): void {
+    $this->get('/medias')->assertOk()->assertSee('Alpha')->assertDontSee('Climax')->assertDontSee('Gamma')
+        ->assertDontSee('“Pas encore repris”')->assertDontSee('name="not_yet"', false);
+    $this->get('/medias?not_yet=1')->assertOk()->assertDontSee('Climax');
 
-    $page = $this->get('/medias?not_yet=1')->assertOk()
-        ->assertSee('Pas encore repris')
-        ->assertSee('Flux RSS : nous n’avons pas trouvé de flux RSS ou Atom pour ce média.')
+    // Sa fiche reste lisible par son adresse, pour son diagnostic, mais n'est pas indexée.
+    $this->get('/medias/climax')->assertOk()->assertSee('<meta name="robots" content="noindex, nofollow">', false);
+    $this->get('/medias/alpha')->assertOk()->assertDontSee('noindex', false);
+});
+
+it('filtre par zone dans tous les pays, rangées par pays (ADR 051)', function (): void {
+    Media::where('slug', 'beta')->update(['follow_status' => FollowStatus::Included, 'country' => 'BE', 'region' => null, 'subdivisions' => ['BE-BRU']]);
+
+    $page = $this->get('/medias')->assertOk()
+        ->assertSeeInOrder(['<optgroup label="Belgique">', 'value="BE-BRU"', '<optgroup label="France">', 'value="auvergne-rhone-alpes"'], false)
+        ->assertSee('Local : Bruxelles-Capitale')
         ->getContent();
-    expect(hiddenNames($page))->not->toContain('Climax');
+    expect(hiddenNames($page))->not->toContain('Beta');
+
+    expect(hiddenNames($this->get('/medias?region=BE-BRU')->getContent()))->toContain('Alpha')->not->toContain('Beta')
+        ->and(hiddenNames($this->get('/medias?scope=national')->getContent()))->toContain('Beta')
+        ->and(hiddenNames($this->get('/medias?scope=local')->getContent()))->not->toContain('Beta');
 });
 
 it('filtre côté serveur par nom, thème et portée', function (): void {
-    expect(hiddenNames($this->get('/medias?q=alp')->getContent()))->not->toContain('Alpha')->toContain('Gamma');
+    expect(hiddenNames($this->get('/medias?q=alp')->getContent()))->not->toContain('Alpha');
     expect(hiddenNames($this->get('/medias?q=ALPHÀ')->getContent()))->not->toContain('Alpha');
     expect(hiddenNames($this->get('/medias?scope=national')->getContent()))->toContain('Alpha');
-    expect(hiddenNames($this->get('/medias?region=auvergne-rhone-alpes')->getContent()))->not->toContain('Alpha')->toContain('Gamma');
+    expect(hiddenNames($this->get('/medias?region=auvergne-rhone-alpes')->getContent()))->not->toContain('Alpha');
     $this->get('/medias?q=zzz')->assertOk()->assertSee('Aucun média ne correspond');
 });
 
@@ -57,7 +70,7 @@ it('déduit les formats d’un média de ses articles récents et les filtre', f
     }
 
     $this->get('/medias')->assertOk()->assertSee('data-formats="article podcast"', false)->assertSee('Podcast');
-    expect(hiddenNames($this->get('/medias?format[]=podcast')->getContent()))->not->toContain('Alpha')->toContain('Gamma');
+    expect(hiddenNames($this->get('/medias?format[]=podcast')->getContent()))->not->toContain('Alpha');
 });
 
 it('donne les liens pour suivre chaque média et filtre RSS et Mastodon', function (): void {
@@ -77,7 +90,7 @@ it('donne les liens pour suivre chaque média et filtre RSS et Mastodon', functi
         ->getContent();
     expect(substr_count($page, 'Flux du podcast'))->toBe(1);
 
-    expect(hiddenNames($this->get('/medias?mastodon=1')->getContent()))->not->toContain('Alpha')->toContain('Gamma');
+    expect(hiddenNames($this->get('/medias?mastodon=1')->getContent()))->not->toContain('Alpha');
     expect(hiddenNames($this->get('/medias?rss=1')->getContent()))->not->toContain('Alpha');
 });
 
@@ -183,13 +196,14 @@ describe('export pour la campagne', function (): void {
 
 it('montre les flux podcast et vidéo d’un média, même sans flux d’articles', function (): void {
     $gamma = Media::where('slug', 'gamma')->firstOrFail();
+    $gamma->update(['follow_status' => FollowStatus::Included]);
     $gamma->feeds()->create(['url' => 'https://gamma.example/podcast.xml', 'default_format' => ContentFormat::Podcast, 'is_active' => true, 'interval_minutes' => 60]);
     $gamma->feeds()->create(['url' => 'https://www.youtube.com/feeds/videos.xml?channel_id=UCx', 'default_format' => ContentFormat::Video, 'is_active' => true, 'interval_minutes' => 60]);
 
     $this->get('/medias')->assertOk()
         ->assertSee('<a class="lc-lien" href="https://gamma.example/podcast.xml">Flux du podcast</a>', false)
         ->assertSee('Flux vidéo');
-    expect(hiddenNames($this->get('/medias?rss=1&not_yet=1')->getContent()))->not->toContain('Gamma');
+    expect(hiddenNames($this->get('/medias?rss=1')->getContent()))->not->toContain('Gamma');
 
     $this->get('/medias/gamma')->assertOk()
         ->assertSeeInOrder(['Podcast', 'https://gamma.example/podcast.xml', 'Copier', 'Vidéo · YouTube', 'Copier'])

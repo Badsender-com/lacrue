@@ -37,7 +37,7 @@ final class DirectoryQuestions
             ],
             [
                 'question' => 'Comment un média entre-t-il dans la liste ?',
-                'answer' => 'La liste part d’un relevé public de médias indépendants francophones. Pour que ses articles soient repris dans la lettre, un média doit publier un flux RSS que nous pouvons lire, et publier encore. Les médias dont le flux manque ou ne se lit pas encore restent dans l’annuaire, avec la mention “Pas encore repris” : leur fiche explique ce qui manque.',
+                'answer' => 'La liste part d’un relevé public de médias indépendants francophones. Pour que ses articles soient repris dans la lettre, un média doit publier un flux RSS que nous pouvons lire, et publier encore. L’annuaire ne montre que les médias repris, relus par l’équipe.',
                 'links' => [],
             ],
             [

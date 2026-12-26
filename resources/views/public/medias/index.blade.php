@@ -33,10 +33,7 @@
     .lc-media a.lc-etiquette { display: inline-flex; align-items: center; min-height: 24px; text-decoration: none; }
     .lc-media a.lc-etiquette:hover { box-shadow: inset 0 0 0 2px var(--encre); }
     .lc-media a.lc-etiquette--local:hover { box-shadow: inset 0 0 0 2px var(--lien-action); }
-    .lc-etiquette--attente { background: var(--fond-inactif); box-shadow: inset 0 0 0 1px var(--bord-carte); color: var(--encre-douce); }
     .lc-etiquette--plus { box-shadow: inset 0 0 0 1px var(--bord-carte); }
-    .pas-encore h3 a { color: var(--encre-douce); }
-    .pas-encore .lc-aide { margin-top: 8px; }
     ul.lc-media-liens { list-style: none; padding: 0; display: flex; flex-wrap: wrap; justify-content: flex-end; column-gap: 12px; max-width: 50%; flex: 0 0 auto; }
     ul.lc-media-liens li { display: inline-flex; align-items: center; gap: 12px; }
     ul.lc-media-liens li + li::before { content: "·"; color: var(--encre-douce); }
@@ -56,8 +53,8 @@
 @section('content')
     <div class="lc-tete-page">
         <h1>Annuaire des médias indépendants</h1>
-        <p class="chapo">Les {{ $counts['included'] }} médias indépendants que {{ config('lacrue.instance_name') }} lit chaque jour, en France, en Belgique, en Suisse, au Québec et au Maghreb. Chaque fiche dit ce que couvre le média et comment le suivre : son infolettre, son flux RSS, ses réseaux.</p>
-        <p>{{ $counts['not_yet'] }} autres médias font partie du relevé : nous ne pouvons pas encore lire leurs articles. Ce qu’est un média indépendant, comment un média entre dans la liste : <a class="lc-lien" href="#questions">voir les questions fréquentes</a>. Comment nous choisissons les articles de chaque lettre : <a class="lc-lien" href="{{ route('rule') }}">lire la règle</a>.</p>
+        <p class="chapo">Les {{ $counts['included'] }} médias indépendants que {{ config('lacrue.instance_name') }} lit chaque jour, dans plusieurs pays francophones. Chaque fiche dit ce que couvre le média et comment le suivre : son infolettre, son flux RSS, ses réseaux.</p>
+        <p>Ce qu’est un média indépendant, comment un média entre dans la liste : <a class="lc-lien" href="#questions">voir les questions fréquentes</a>. Comment nous choisissons les articles de chaque lettre : <a class="lc-lien" href="{{ route('rule') }}">lire la règle</a>.</p>
     </div>
 
     <form class="lc-recherche filtres" method="get" action="{{ route('media.index') }}" role="search" aria-label="Chercher et filtrer les médias" data-filters>
@@ -67,7 +64,7 @@
             <button type="submit" class="lc-bouton lc-bouton--primaire" data-submit>@include('public.partials.icon', ['name' => 'chercher', 'small' => true])Chercher</button>
         </div>
 
-        <details @if ($filters->activeCount() > 0 || $filters->notYet) open @endif>
+        <details @if ($filters->activeCount() > 0) open @endif>
             <summary class="lc-bouton lc-bouton--secondaire">@include('public.partials.icon', ['name' => 'filtres', 'small' => true])Filtres<span data-active-count>{{ $filters->activeCount() > 0 ? ' ('.$filters->activeCount().')' : '' }}</span></summary>
 
             <fieldset class="lc-groupe">
@@ -96,12 +93,17 @@
                     @foreach (['all' => 'Tous', 'national' => 'Nationaux', 'local' => 'Locaux'] as $value => $label)
                         <label class="lc-carte"><input class="lc-coche" type="radio" name="scope" value="{{ $value }}" @checked($filters->scope === $value)>{{ $label }}</label>
                     @endforeach
-                    <label for="region" class="visuellement-masque">Région</label>
+                    {{-- Zones de tous les pays, rangées par pays (ADR 048) : régions, provinces, cantons… --}}
+                    <label for="region" class="visuellement-masque">Zone</label>
                     <span class="lc-select">
                         <select class="lc-champ" id="region" name="region">
-                            <option value="">Toutes les régions</option>
-                            @foreach ($regionOptions as $slug => $label)
-                                <option value="{{ $slug }}" @selected($filters->region === $slug)>{{ $label }}</option>
+                            <option value="">Toutes les zones</option>
+                            @foreach ($areaOptions as $country => $options)
+                                <optgroup label="{{ $country }}">
+                                    @foreach ($options as $key => $label)
+                                        <option value="{{ $key }}" @selected($filters->region === $key)>{{ $label }}</option>
+                                    @endforeach
+                                </optgroup>
                             @endforeach
                         </select>
                         @include('public.partials.icon', ['name' => 'chevron', 'small' => true])
@@ -137,8 +139,6 @@
                 </div>
             </fieldset>
 
-            <label class="lc-option"><input class="lc-coche" type="checkbox" name="not_yet" value="1" @checked($filters->notYet)><span><strong>Afficher aussi les médias pas encore repris</strong></span></label>
-
             <div class="lc-ligne actions">
                 <button type="submit" class="lc-bouton lc-bouton--secondaire" data-submit>Filtrer</button>
                 <a class="lc-lien" href="{{ route('media.index') }}" data-reset>Effacer les filtres</a>
@@ -147,7 +147,7 @@
     </form>
 
     <div class="resultat">
-        <p class="lc-compteur" role="status" aria-live="polite" data-count>{{ $counts['visible'] }} {{ $counts['visible'] > 1 ? 'médias' : 'média' }} sur {{ $filters->notYet ? $counts['included'] + $counts['not_yet'] : $counts['included'] }}</p>
+        <p class="lc-compteur" role="status" aria-live="polite" data-count>{{ $counts['visible'] }} {{ $counts['visible'] > 1 ? 'médias' : 'média' }} sur {{ $counts['included'] }}</p>
         @unless ($filters->isEmpty())<a class="lc-lien" href="{{ route('media.index') }}" data-reset>Effacer les filtres</a>@endunless
     </div>
 
@@ -169,17 +169,16 @@
                         $shown = array_slice($entry->themes, 0, 3, true);
                         $extra = array_slice($themeLabels, 3);
                     @endphp
-                    <li class="lc-media{{ $entry->included ? '' : ' pas-encore' }}"
+                    <li class="lc-media"
                         data-name="{{ $entry->searchKey() }}"
                         data-themes="{{ implode(' ', array_keys($entry->themes)) }}"
                         data-formats="{{ implode(' ', array_keys($entry->formats)) }}"
-                        data-region="{{ $entry->region }}"
+                        data-region="{{ implode(' ', $entry->areas()) }}"
                         data-organizations="{{ implode(' ', array_keys($entry->organizations)) }}"
                         data-paid="{{ $entry->paywall === \App\Enums\PaywallStatus::Paid ? '1' : '0' }}"
                         data-newsletter="{{ $entry->hasNewsletter ? '1' : '0' }}"
                         data-rss="{{ $entry->hasFeed() ? '1' : '0' }}"
                         data-mastodon="{{ $entry->mastodonUrl ? '1' : '0' }}"
-                        data-included="{{ $entry->included ? '1' : '0' }}"
                         @unless (isset($visible[$entry->id])) hidden @endunless>
                         <div>
                             <h3><a class="name" href="{{ route('media.show', $entry->slug) }}">{{ $entry->name }}</a></h3>
@@ -194,15 +193,13 @@
                                 @foreach (array_keys($entry->formats) === ['article'] ? [] : $entry->formats as $value => $label)
                                     <li><a class="lc-etiquette lc-etiquette--format" href="{{ route('media.index', ['format' => [$value]]) }}" data-tag="format" data-value="{{ $value }}">{{ $label }}</a></li>
                                 @endforeach
-                                @if ($entry->region)
-                                    <li><a class="lc-etiquette lc-etiquette--local" href="{{ route('media.index', ['region' => $entry->region]) }}" data-tag="region" data-value="{{ $entry->region }}">Local : {{ $entry->regionLabel }}</a></li>
-                                @endif
+                                @foreach ($entry->areaLabels() as $area => $areaLabel)
+                                    <li><a class="lc-etiquette lc-etiquette--local" href="{{ route('media.index', ['region' => $area]) }}" data-tag="region" data-value="{{ $area }}">Local : {{ $areaLabel }}</a></li>
+                                @endforeach
                                 @if ($entry->countryLabel)<li><span class="lc-etiquette lc-etiquette--pays">{{ $entry->countryLabel }}</span></li>@endif
                                 @if ($entry->paywall === \App\Enums\PaywallStatus::Paid)<li><span class="lc-etiquette lc-etiquette--format">Réservé aux abonnés</span></li>
                                 @elseif ($entry->paywall === \App\Enums\PaywallStatus::Mixed)<li><span class="lc-etiquette lc-etiquette--format">En partie réservé aux abonnés</span></li>@endif
-                                @unless ($entry->included)<li><span class="lc-etiquette lc-etiquette--attente">Pas encore repris</span></li>@endunless
                             </ul>
-                            @if (! $entry->included && $entry->reason)<p class="lc-aide">{{ $entry->reason }}</p>@endif
                         </div>
                         @if ($entry->websiteUrl || $entry->newsletterUrl || $entry->hasFeed() || $entry->mastodonUrl)
                             <ul class="lc-media-liens" aria-label="Suivre {{ $entry->name }}">
@@ -226,7 +223,7 @@
             <h3>{{ $item['question'] }}</h3>
             <p>{!! \App\Domain\Media\DirectoryQuestions::answerHtml($item) !!}</p>
         @endforeach
-        <p class="lc-aide">Vous faites partie d’un média “Pas encore repris” ? Sa fiche dit ce qui manque à son flux. Quand c’est réglé, <a class="lc-lien" href="mailto:{{ config('lacrue.contact_email') }}">écrivez-nous</a>.</p>
+        <p class="lc-aide">Vous faites partie d’un média indépendant qui n’est pas dans cette liste, ou pas encore repris ? Le diagnostic de son flux dit ce qui manque. Quand c’est réglé, <a class="lc-lien" href="mailto:{{ config('lacrue.contact_email') }}">écrivez-nous</a>.</p>
     </section>
 
     {{-- Filtrage instantané ; sans JavaScript, le formulaire recharge la page filtrée par le serveur. --}}
@@ -239,7 +236,7 @@
         var count = document.querySelector('[data-count]');
         var empty = document.querySelector('[data-empty]');
         var active = document.querySelector('[data-active-count]');
-        var totals = { included: {{ $counts['included'] }}, all: {{ $counts['included'] + $counts['not_yet'] }} };
+        var total = {{ $counts['included'] }};
         var region = form.querySelector('#region');
         var timer = null;
 
@@ -265,17 +262,16 @@
             var rss = checked('rss').length > 0;
             var mastodon = checked('mastodon').length > 0;
             var free = checked('free').length > 0;
-            var notYet = checked('not_yet').length > 0;
             var shown = 0;
 
             items.forEach(function (li) {
                 var d = li.dataset;
-                var ok = (d.included === '1' || notYet)
-                    && (q === '' || d.name.indexOf(q) !== -1)
+                var areas = d.region === '' ? [] : d.region.split(' ');
+                var ok = (q === '' || d.name.indexOf(q) !== -1)
                     && (themes.length === 0 || intersects(d.themes.split(' '), themes))
                     && (formats.length === 0 || intersects(d.formats.split(' '), formats))
                     && (organizations.length === 0 || intersects(d.organizations.split(' '), organizations))
-                    && (scope === 'all' || (scope === 'national' ? d.region === '' : (d.region !== '' && (reg === '' || d.region === reg))))
+                    && (scope === 'all' || (scope === 'national' ? areas.length === 0 : (areas.length > 0 && (reg === '' || areas.indexOf(reg) !== -1))))
                     && (!newsletter || d.newsletter === '1')
                     && (!rss || d.rss === '1')
                     && (!mastodon || d.mastodon === '1')
@@ -285,7 +281,6 @@
             });
             sections.forEach(function (s) { s.hidden = !s.querySelector('.media-list > li:not([hidden])'); });
 
-            var total = notYet ? totals.all : totals.included;
             count.textContent = shown + (shown > 1 ? ' médias' : ' média') + ' sur ' + total;
             empty.hidden = shown > 0;
             var n = themes.length + formats.length + organizations.length + (scope !== 'all' ? 1 : 0) + (newsletter ? 1 : 0) + (free ? 1 : 0) + (rss ? 1 : 0) + (mastodon ? 1 : 0);

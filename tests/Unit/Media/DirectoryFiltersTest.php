@@ -43,9 +43,8 @@ it('filtre infolettre et accès sans abonnement', function (): void {
         ->and(filters(['free' => '1'])->matches(entry('A', paywall: PaywallStatus::Mixed)))->toBeTrue();
 });
 
-it('ne montre les médias pas encore repris que sur demande', function (): void {
-    expect(filters([])->matches(entry('A', included: false)))->toBeFalse()
-        ->and(filters(['not_yet' => '1'])->matches(entry('A', included: false)))->toBeTrue();
+it('n’a plus de filtre « pas encore repris » : l’annuaire ne liste que les médias repris (ADR 051)', function (): void {
+    expect(filters(['not_yet' => '1'])->isEmpty())->toBeTrue();
 });
 
 it('ignore les valeurs inconnues ou mal formées', function (): void {
@@ -80,4 +79,15 @@ it('garde un média membre d’au moins une des organisations choisies', functio
         ->and($f->activeCount())->toBe(2)
         ->and($f->matches($member))->toBeTrue()
         ->and($f->matches(entry('B')))->toBeFalse();
+});
+
+it('filtre par zone d’un autre pays comme par région française (ADR 051)', function (): void {
+    $brussels = new DirectoryEntry(2, 'stuut', 'Stuut', [], [], null, null, 'Belgique', null, false, null, true, localZones: ['BE-BRU' => 'Bruxelles-Capitale']);
+    $f = DirectoryFilters::fromInput(['region' => 'BE-BRU'], [], [], ['bretagne', 'BE-BRU']);
+
+    expect($f->matches($brussels))->toBeTrue()
+        ->and($f->scope)->toBe('local')
+        ->and($f->matches(entry('Le Poulpe', region: 'bretagne')))->toBeFalse()
+        ->and(filters(['scope' => 'national'])->matches($brussels))->toBeFalse()
+        ->and(filters(['scope' => 'local'])->matches($brussels))->toBeTrue();
 });

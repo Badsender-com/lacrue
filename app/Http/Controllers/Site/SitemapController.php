@@ -20,8 +20,8 @@ final class SitemapController extends Controller
         $base = rtrim((string) config('app.url'), '/');
         $urls = [$base.'/', $base.'/medias', $base.'/la-regle', $base.'/la-regle/mots', $base.'/confidentialite'];
         foreach ($directory->all() as $media) {
-            if ($media->follow_status === FollowStatus::Excluded) {
-                continue; // pas de fiche publique (ADR 041)
+            if ($media->follow_status !== FollowStatus::Included) {
+                continue; // écarté : pas de fiche (ADR 041) ; pas encore repris : fiche non indexée (ADR 051)
             }
             $urls[] = $base.'/medias/'.rawurlencode((string) $media->slug);
         }

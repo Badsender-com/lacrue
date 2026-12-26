@@ -15,7 +15,7 @@ use Carbon\CarbonInterface;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
 
-/** Données des pages publiques des médias (T31) : repris, pas encore repris, diagnostic de chacun. */
+/** Données des pages publiques des médias (T31) : la liste des médias repris, la fiche et le diagnostic de chacun. */
 final class MediaDirectory
 {
     /** Libellés des étiquettes de format. */
@@ -41,7 +41,8 @@ final class MediaDirectory
     }
 
     /** Clé du cache de l'annuaire public (entrées et raisons), vidé après chaque collecte. */
-    public const CACHE_KEY = 'media-directory.entries';
+    // Version dans la clé : une entrée de l'ancienne forme (avec les médias pas encore repris, ADR 051) n'est jamais relue.
+    public const CACHE_KEY = 'media-directory.entries.v2';
 
     /** Durée de vie du cache de l'annuaire, en secondes. */
     public const CACHE_SECONDS = 600;
@@ -70,21 +71,23 @@ final class MediaDirectory
     }
 
     /**
-     * La liste publique : médias repris et pas encore repris, par ordre alphabétique (les écartés n'y sont pas).
+     * La liste publique : les médias repris, par ordre alphabétique. Ni les écartés ni les médias pas
+     * encore repris n'y sont (ADR 051).
      *
      * @param  Collection<int, Media>  $media  médias chargés avec leurs flux et thèmes (all())
      * @param  array<string, string>  $themes  slug => libellé
      * @param  array<string, string>  $regions  slug => libellé
-     * @param  array<int, string|null>  $reasons  média => raison pour laquelle il n'est pas encore repris
      * @return list<DirectoryEntry>
      */
-    public function entries(Collection $media, array $themes, array $regions, array $reasons = []): array
+    public function entries(Collection $media, array $themes, array $regions): array
     {
         $formats = $this->formats($media);
         $countries = (array) config('lacrue.country_labels');
+        $zones = app(Subdivisions::class);
         $entries = [];
         foreach ($media as $item) {
-            if ($item->follow_status !== FollowStatus::Included && $item->follow_status !== FollowStatus::ToFollow) {
+            // Seuls les médias repris : un média pas encore repris n'a pas été relu par l'équipe (ADR 051).
+            if ($item->follow_status !== FollowStatus::Included) {
                 continue;
             }
             $itemThemes = [];
@@ -108,14 +111,14 @@ final class MediaDirectory
                 paywall: $item->paywall_status,
                 hasNewsletter: $item->has_newsletter || $item->newsletter_url !== null,
                 newsletterUrl: DirectoryEntry::webUrl($item->newsletter_url),
-                included: $item->follow_status === FollowStatus::Included,
-                reason: $reasons[$item->id] ?? null,
+                included: true,
                 feedUrl: $main?->url,
                 podcastUrl: $podcast?->url,
                 videoUrl: $video?->url,
                 mastodonUrl: DirectoryEntry::webUrl($item->mastodon_url),
                 websiteUrl: DirectoryEntry::webUrl($item->website_url),
                 organizations: $item->organizations->pluck('name', 'slug')->all(),
+                localZones: array_combine($local = $zones->localZones($item->subdivisions), $zones->labels($local)),
             );
         }
         usort($entries, static fn (DirectoryEntry $a, DirectoryEntry $b): int => strcmp($a->searchKey(), $b->searchKey()));

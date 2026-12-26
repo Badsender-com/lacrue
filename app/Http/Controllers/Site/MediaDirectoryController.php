@@ -36,29 +36,19 @@ use Illuminate\Support\Facades\Cache;
 /** Pages publiques : la liste des médias et la fiche de chacun (T31). */
 final class MediaDirectoryController extends Controller
 {
-    public function index(Request $request, MediaDirectory $directory, DiagnosticPresenter $presenter, Dictionary $dictionary): View
+    public function index(Request $request, MediaDirectory $directory, Dictionary $dictionary): View
     {
         $themes = $dictionary->themeLabels();
         $regions = (array) config('lacrue.regions');
 
-        // Les entrées (et le diagnostic des médias pas encore repris) coûtent cher : elles sont gardées
-        // en cache, vidé après chaque collecte et à chaque fiche modifiée (MediaDirectory::forgetCache).
+        // Les entrées coûtent cher : elles sont gardées en cache, vidé après chaque collecte et à chaque
+        // fiche modifiée (MediaDirectory::forgetCache). Seuls les médias repris y sont (ADR 051).
         // Rangées en tableaux : le cache ne désérialise aucun objet (config cache.serializable_classes).
         /** @var list<array<string, mixed>> $cached */
-        $cached = Cache::remember(MediaDirectory::CACHE_KEY, MediaDirectory::CACHE_SECONDS, function () use ($directory, $presenter, $themes, $regions): array {
-            $media = $directory->all();
-            $reasons = [];
-            foreach ($media->where('follow_status', FollowStatus::ToFollow) as $item) {
-                $reason = $directory->diagnose($item)->mainReason;
-                if ($reason !== null) {
-                    $criterion = $presenter->criterion($reason);
-                    // Minuscule après les deux-points (typographie française).
-                    $reasons[$item->id] = $criterion['label'].' : '.mb_strtolower(mb_substr($criterion['text'], 0, 1)).mb_substr($criterion['text'], 1);
-                }
-            }
-
-            return array_map(static fn (DirectoryEntry $e): array => $e->toArray(), $directory->entries($media, $themes, $regions, $reasons));
-        });
+        $cached = Cache::remember(MediaDirectory::CACHE_KEY, MediaDirectory::CACHE_SECONDS, static fn (): array => array_map(
+            static fn (DirectoryEntry $e): array => $e->toArray(),
+            $directory->entries($directory->all(), $themes, $regions),
+        ));
         $entries = array_map(DirectoryEntry::fromArray(...), $cached);
         // Organisations qui ont au moins un média dans la liste (ADR 050), par ordre alphabétique.
         $organizations = [];
@@ -66,28 +56,25 @@ final class MediaDirectoryController extends Controller
             $organizations += $entry->organizations;
         }
         uasort($organizations, static fn (string $a, string $b): int => strcmp(DirectoryEntry::fold($a), DirectoryEntry::fold($b)));
+        // Seuls les thèmes, formats et zones présents dans la liste sont proposés au filtre.
+        $usedThemes = $usedFormats = $usedAreas = [];
+        foreach ($entries as $entry) {
+            $usedThemes += array_fill_keys(array_keys($entry->themes), true);
+            $usedFormats += array_fill_keys(array_keys($entry->formats), true);
+            $usedAreas += array_fill_keys($entry->areas(), true);
+        }
+        $areaOptions = self::areaOptions($usedAreas);
+
         $filters = DirectoryFilters::fromInput(
             $request->query(),
             array_keys($themes),
             array_keys(MediaDirectory::FORMAT_LABELS),
-            array_keys($regions),
+            array_merge([], ...array_map(static fn (array $group): array => array_map(strval(...), array_keys($group)), array_values($areaOptions))),
             array_map(strval(...), array_keys($organizations)),
         );
 
-        // Seuls les thèmes, formats et régions présents dans la liste sont proposés au filtre.
-        $usedThemes = $usedFormats = $usedRegions = [];
-        foreach ($entries as $entry) {
-            $usedThemes += array_fill_keys(array_keys($entry->themes), true);
-            $usedFormats += array_fill_keys(array_keys($entry->formats), true);
-            if ($entry->region !== null) {
-                $usedRegions[$entry->region] = true;
-            }
-        }
-        $regionOptions = array_intersect_key($regions, $usedRegions);
-        asort($regionOptions, SORT_LOCALE_STRING);
-
         $visible = array_filter($entries, $filters->matches(...));
-        $included = count(array_filter($entries, static fn ($e): bool => $e->included));
+        $included = count($entries);
 
         // Référencement (T44) : une seule adresse pour la page, quels que soient les filtres.
         $siteUrl = rtrim((string) config('app.url'), '/');
@@ -105,14 +92,36 @@ final class MediaDirectoryController extends Controller
             'filters' => $filters,
             'themeOptions' => array_intersect_key($themes, $usedThemes),
             'formatOptions' => array_intersect_key(MediaDirectory::FORMAT_LABELS, $usedFormats),
-            'regionOptions' => $regionOptions,
+            'areaOptions' => $areaOptions,
             'organizationOptions' => $organizations,
             'counts' => [
                 'included' => $included,
-                'not_yet' => count(array_filter($entries, static fn ($e): bool => ! $e->included)),
                 'visible' => count($visible),
             ],
         ]);
+    }
+
+    /**
+     * Zones proposées au filtre, rangées par pays (ordre alphabétique des pays, ADR 048), puis par nom :
+     * régions françaises, provinces, cantons, régions du Québec. Seulement celles d'un média de la liste.
+     *
+     * @param  array<string, true>  $used  zones des médias de la liste
+     * @return array<string, array<string, string>> pays => (zone => nom)
+     */
+    private static function areaOptions(array $used): array
+    {
+        $labels = (array) config('lacrue.country_labels');
+        $groups = [];
+        foreach (app(Subdivisions::class)->areasByCountry() as $country => $areas) {
+            $options = array_intersect_key(array_map(static fn (array $a): string => $a['label'], $areas), $used);
+            if ($options !== []) {
+                asort($options, SORT_LOCALE_STRING);
+                $groups[(string) ($labels[$country] ?? $country)] = $options;
+            }
+        }
+        uksort($groups, strcoll(...));
+
+        return $groups;
     }
 
     public function show(Media $media, MediaDiagnostic $mediaDiagnostic, DiagnosticPresenter $presenter, Dictionary $dictionary, QualityScore $quality, MediaReports $reports, ImageLibrary $images): View

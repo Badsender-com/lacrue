@@ -29,7 +29,6 @@ final readonly class DirectoryFilters
         public ?string $region = null,
         public bool $newsletter = false,
         public bool $free = false,
-        public bool $notYet = false,
         public bool $rss = false,
         public bool $mastodon = false,
         public array $organizations = [],
@@ -39,7 +38,7 @@ final readonly class DirectoryFilters
      * @param  array<string, mixed>  $input  paramètres de l'adresse
      * @param  list<string>  $themes  thèmes connus
      * @param  list<string>  $formats  formats connus
-     * @param  list<string>  $regions  régions connues
+     * @param  list<string>  $regions  zones connues : régions françaises et zones des autres pays (« BE-BRU », ADR 048)
      * @param  list<string>  $organizations  organisations connues (slugs)
      */
     public static function fromInput(array $input, array $themes, array $formats, array $regions, array $organizations = []): self
@@ -63,7 +62,6 @@ final readonly class DirectoryFilters
             region: $region,
             newsletter: $flag($input['newsletter'] ?? null),
             free: $flag($input['free'] ?? null),
-            notYet: $flag($input['not_yet'] ?? null),
             rss: $flag($input['rss'] ?? null),
             mastodon: $flag($input['mastodon'] ?? null),
             organizations: $list($input['organization'] ?? [], $organizations),
@@ -72,14 +70,13 @@ final readonly class DirectoryFilters
 
     public function matches(DirectoryEntry $entry): bool
     {
-        return ($entry->included || $this->notYet)
-            && ($this->query === '' || str_contains($entry->searchKey(), DirectoryEntry::fold($this->query)))
+        return ($this->query === '' || str_contains($entry->searchKey(), DirectoryEntry::fold($this->query)))
             && ($this->themes === [] || array_intersect($this->themes, array_keys($entry->themes)) !== [])
             && ($this->formats === [] || array_intersect($this->formats, array_keys($entry->formats)) !== [])
             && ($this->organizations === [] || array_intersect($this->organizations, array_keys($entry->organizations)) !== [])
             && match ($this->scope) {
-                'national' => $entry->region === null,
-                'local' => $entry->region !== null && ($this->region === null || $entry->region === $this->region),
+                'national' => $entry->areas() === [],
+                'local' => $entry->areas() !== [] && ($this->region === null || in_array($this->region, $entry->areas(), true)),
                 default => true,
             }
         && (! $this->newsletter || $entry->hasNewsletter)
@@ -88,7 +85,7 @@ final readonly class DirectoryFilters
         && (! $this->free || $entry->paywall !== PaywallStatus::Paid);
     }
 
-    /** Nombre de filtres choisis, hors recherche et hors « pas encore repris ». */
+    /** Nombre de filtres choisis, hors recherche. */
     public function activeCount(): int
     {
         return count($this->themes) + count($this->formats) + count($this->organizations)
@@ -99,6 +96,6 @@ final readonly class DirectoryFilters
 
     public function isEmpty(): bool
     {
-        return $this->query === '' && $this->activeCount() === 0 && ! $this->notYet;
+        return $this->query === '' && $this->activeCount() === 0;
     }
 }
