@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Domain\Feeds\FeedParser;
 use App\Domain\Feeds\InvalidFeedException;
 use App\Domain\Feeds\ParsedFeed;
+use App\Domain\Feeds\SubstackAccess;
 use App\Enums\ContentFormat;
 use App\Enums\Paywalled;
 
@@ -375,6 +376,46 @@ it('lit le statut payant que déclare l’élément (accessPermission, Politis)'
         .'<item><title>Trois</title><link>https://p.example/3</link></item></channel></rss>';
 
     expect(array_map(fn ($i) => $i->paywalled, (new FeedParser)->parse($xml)->items))->toBe([Paywalled::Yes, Paywalled::No, null]);
+});
+
+describe('Articles réservés chez Substack (ADR 052)', function (): void {
+    $feed = static fn (string $content, string $generator = 'Substack', string $extra = ''): string => '<rss version="2.0" xmlns:content="http://purl.org/rss/1.0/modules/content/"><channel>'
+        .'<title>S</title><link>https://s.example/</link><generator>'.$generator.'</generator>'
+        .'<item><title>Un</title><link>https://s.example/p/un</link><description>Le chapeau.</description>'.$extra
+        .($content === '' ? '' : '<content:encoded><![CDATA['.$content.']]></content:encoded>').'</item></channel></rss>';
+    $readMore = static fn (string $url): string => "<p>Le début du texte…</p>\n      <p>\n          <a href=\"{$url}\">\n              Read more\n          </a>\n      </p>\n   ";
+
+    it('lit le statut dans la fin du texte', function (string $content, ?Paywalled $expected) use ($feed): void {
+        expect((new FeedParser)->parse($feed($content))->items[0]->paywalled)->toBe($expected);
+    })->with([
+        'texte coupé, lien vers l’article' => [$readMore('https://s.example/p/un'), Paywalled::Yes],
+        'même lien avec un paramètre de suivi' => [$readMore('https://s.example/p/un?utm_source=rss&amp;utm_medium=x'), Paywalled::Yes],
+        'texte entier' => ['<p>Tout le texte.</p>', Paywalled::No],
+        '« Read more » au milieu d’un texte entier' => ['<p><a href="https://s.example/p/un">Read more</a></p><p>La suite du texte.</p>', Paywalled::No],
+        'lien final vers un autre article : on ne sait pas' => [$readMore('https://s.example/p/deux'), null],
+        'texte coupé dans un bloc' => ['<div>'.$readMore('https://s.example/p/un').'</div>', Paywalled::Yes],
+        'paragraphe vide après le lien' => [$readMore('https://s.example/p/un').'<p></p><!-- fin -->', Paywalled::Yes],
+        'libellé dans une autre balise' => ['<p>Début…</p><a href="https://s.example/p/un"><span>Read more</span></a>', Paywalled::Yes],
+        'autre libellé vers l’article : on ne sait pas' => ['<p>Début…</p><a href="https://s.example/p/un">Lire la suite</a>', null],
+        'texte entier, bouton Partager à la fin' => ['<p>Tout le texte.</p><a href="https://s.example/p/un?utm_source=substack&amp;action=share"><span>Share</span></a>', Paywalled::No],
+        'texte entier, lien ordinaire à la fin' => ['<p>Tout le texte, voir <a href="https://a.example/">la source</a></p>', Paywalled::No],
+        'texte sans mots (une image seule)' => ['<img src="https://s.example/a.jpg">', null],
+        'aucun texte' => ['', null],
+    ]);
+
+    it('ne dit pas « libre » quand le texte est mal encodé', function (): void {
+        expect((new SubstackAccess)->read("<p>Tout le texte \xB1\x31.</p>", 'https://s.example/p/un'))->toBeNull();
+    });
+
+    it('ne conclut rien pour un autre logiciel', function (string $content) use ($feed): void {
+        expect((new FeedParser)->parse($feed($content, 'WordPress'))->items[0]->paywalled)->toBeNull();
+    })->with(['texte coupé' => [$readMore('https://s.example/p/un')], 'texte entier' => ['<p>Tout le texte.</p>']]);
+
+    it('laisse passer d’abord ce que l’élément déclare', function () use ($feed, $readMore): void {
+        $xml = $feed($readMore('https://s.example/p/un'), extra: '<accessPermission>free</accessPermission>');
+
+        expect((new FeedParser)->parse($xml)->items[0]->paywalled)->toBe(Paywalled::No);
+    });
 });
 
 describe('Lien vide', function (): void {

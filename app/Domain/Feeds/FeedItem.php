@@ -36,7 +36,7 @@ final readonly class FeedItem
         public ?string $language = null,
         /** Auteurs déclarés par le flux (dc:creator, author, itunes:author), noms seulement, séparés par des virgules. */
         public ?string $author = null,
-        /** Statut payant que l'élément déclare lui-même (balise accessPermission, ADR 042) ; null : il ne dit rien. */
+        /** Statut payant que l'élément déclare lui-même (balise accessPermission, ADR 042 ; fin du texte chez Substack, ADR 052) ; null : il ne dit rien. */
         public ?Paywalled $paywalled = null,
     ) {}
 

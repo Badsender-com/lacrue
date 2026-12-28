@@ -107,6 +107,7 @@ Les corrections propres à un média (fiche, flux, catégories) s'appliquent pen
 
 ## Payant
 
+- *Préparé le 2026-12-28 (ADR 052).* **Substack** : articles réservés reconnus au lien final « Read more » vers l'article, texte entier lu comme libre (Rue Haute).
 - *Fait le 2026-12-19 (ADR 042 : règle prudente, statut déclaré par l'élément ou le flux, mention dans l'extrait ; la lecture de la page n'est pas retenue pour l'instant).* **Médias mixtes sans marqueur dans le flux** : leurs articles donnent `Paywalled::Unknown`, et `EditionComposer` (l. 144) n'écarte que `Yes` : ces articles passent chez les lecteurs qui excluent le payant. Exemples : Le Monde diplomatique (14 sur 20 coupés), Le Poulpe (45 sur 50 réservés), Mediabask (40 % réservés), L'Humanité (72 sur 100 payants ; passée en `paid` le 14/12/2026, ses 28 % d'articles libres ne vont donc plus aux lecteurs « sans payant »). Pistes :
   - un statut payant par défaut pour un flux, sur le modèle de `genre` (Marsactu : `/feed/` payant, `/bref/feed/` et podcasts libres) ;
   - un réglage par rubrique ;

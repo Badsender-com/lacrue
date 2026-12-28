@@ -128,6 +128,12 @@ describe('Extrait', function (): void {
             ->and($free->paywalled)->toBeNull();
     });
 
+    it('fait passer le message d’accès réservé avant « libre » (ADR 052)', function (): void {
+        $article = $this->normalizer->normalize(item(['summary' => 'Le chapeau. Article réservé aux abonnés.', 'paywalled' => Paywalled::No]));
+
+        expect($article->paywalled)->toBe(Paywalled::Yes);
+    });
+
     it('ne retire pas une mention qui n’est pas à la fin', function (): void {
         $summary = 'Lire la suite des événements est devenu difficile. Les salariés continuent la grève depuis neuf jours.';
 

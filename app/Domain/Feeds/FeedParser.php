@@ -55,10 +55,11 @@ final class FeedParser
         $pieItems = $pie->get_items();
         $packedSubjects = $this->packsSubjects($pieItems);
         $channelLink = $this->text($pie->get_link());
+        $generator = (new FeedGenerator)->detect($body);
         $items = [];
         $withoutLink = 0;
         foreach ($pieItems as $item) {
-            $parsed = $this->item($item, $packedSubjects, $channelLink);
+            $parsed = $this->item($item, $packedSubjects, $channelLink, $generator);
             if ($parsed !== null) {
                 $items[] = $parsed;
             } else {
@@ -73,7 +74,7 @@ final class FeedParser
             items: $items,
             packedKeywords: $packedSubjects,
             itemsWithoutLink: $withoutLink,
-            generator: (new FeedGenerator)->detect($body),
+            generator: $generator,
         );
     }
 
@@ -146,7 +147,7 @@ final class FeedParser
         }
     }
 
-    private function item(Item $item, bool $packedSubjects, ?string $channelLink): ?FeedItem
+    private function item(Item $item, bool $packedSubjects, ?string $channelLink, ?string $generator): ?FeedItem
     {
         // get_link() et pas get_permalink() : sans <link>, SimplePie prend l'adresse du fichier joint
         // (l'épisode en MP3) ; l'article renverrait alors vers un fichier, pas vers le site du média.
@@ -178,7 +179,8 @@ final class FeedParser
             hasGuid: $this->hasGuid($item),
             language: $this->itemLanguage($item),
             author: $this->authors($item),
-            paywalled: $this->accessPermission($item),
+            paywalled: $this->accessPermission($item)
+                ?? ($generator === SubstackAccess::GENERATOR ? (new SubstackAccess)->read($content, $link) : null),
         );
     }
 

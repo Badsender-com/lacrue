@@ -113,7 +113,8 @@ final class ArticleNormalizer
             ),
             audioUrl: $this->audioUrl($item),
             author: $item->author === null ? null : (($author = $this->text($item->author)) === '' ? null : $author),
-            paywalled: $item->paywalled ?? ($this->announcesReserved($item) ? Paywalled::Yes : null),
+            // Un message d'accès réservé l'emporte sur « libre » : dans le doute, on ne promet pas l'accès libre (ADR 052).
+            paywalled: $item->paywalled !== Paywalled::Yes && $this->announcesReserved($item) ? Paywalled::Yes : $item->paywalled,
         );
     }
 
