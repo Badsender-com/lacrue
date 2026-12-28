@@ -111,6 +111,9 @@ describe('Extrait', function (): void {
         'accès réservé, WooCommerce' => ['Après neuf jours de grève. Article réservé aux abonnés fakir ! Connectez-vous sur log in', 'Après neuf jours de grève.'],
         'contenu réservé aux membres' => ['Après neuf jours de grève. Ce contenu est réservé aux membres.', 'Après neuf jours de grève.'],
         'message anglais' => ['Après neuf jours de grève. This content is only available to members.', 'Après neuf jours de grève.'],
+        'article payant' => ['Après neuf jours de grève. Cet article est payant. Pour le lire, celui-ci et beaucoup d’autres, il vous faut vous abonner.', 'Après neuf jours de grève.'],
+        'article payant, coupé par WordPress' => ['Après neuf jours de grève. Cet article est payant. Pour… Lire la suite → L’article Grève à la papeterie est apparu en premier sur Le Courrier.', 'Après neuf jours de grève.'],
+        'article payant, coupé plus tôt' => ['Après neuf jours de grève. Cet article est… Lire la suite → L’article Grève à la papeterie est apparu en premier sur Le Courrier.', 'Après neuf jours de grève.'],
     ]);
 
     it('garde une phrase sur un accès réservé qui n’est pas le message du site', function (string $summary): void {
@@ -118,6 +121,8 @@ describe('Extrait', function (): void {
     })->with([
         'domaine réservé' => ['Le sport a longtemps été un domaine réservé aux hommes.'],
         'au milieu du texte' => ['Un article réservé aux abonnés du Monde a fuité. La direction dément toute responsabilité dans cette affaire.'],
+        'le mot payant' => ['La candidate propose de rendre payant l’accès aux sentiers. Même ici, on n’aurait pas osé.'],
+        'cet article, dans une phrase' => ['Le code du travail a changé. Cet article est désormais abrogé.'],
     ]);
 
     it('déclare réservé un article dont l’extrait se termine par le message d’accès réservé (ADR 042)', function (): void {
@@ -125,6 +130,22 @@ describe('Extrait', function (): void {
         $free = $this->normalizer->normalize(item(['summary' => 'Un article réservé aux abonnés du Monde a fuité. La direction dément toute responsabilité.']));
 
         expect($reserved->paywalled)->toBe(Paywalled::Yes)
+            ->and($free->paywalled)->toBeNull();
+    });
+
+    it('déclare réservé un article dont le texte dit « Cet article est payant », même suivi du pied du site', function (): void {
+        $footer = ' L’article Grève à la papeterie est apparu en premier sur Le Courrier.';
+        $paid = $this->normalizer->normalize(item([
+            'summary' => 'Après neuf jours de grève. Cet article… Lire la suite →'.$footer,
+            'content' => '<p>Après neuf jours de grève.</p><p>Cet article est payant. Pour le lire, celui-ci et beaucoup d’autres, il vous faut vous <a href="/je-m-abonne/">abonner</a>. Le Courrier est un média indépendant qui ne vit que grâce à ses abonnés.</p><p>Vous êtes abonné : connectez-vous</p><p>Vous n’êtes pas abonné : abonnez-vous</p>'.$footer,
+        ]));
+        $free = $this->normalizer->normalize(item([
+            'summary' => 'La candidate veut rendre payant l’accès aux sentiers.',
+            'content' => '<p>La candidate veut rendre payant l’accès aux sentiers.</p><p>Cet article est gratuit, mais vous pouvez vous abonner pour lire les autres.</p>'.$footer,
+        ]));
+
+        expect($paid->paywalled)->toBe(Paywalled::Yes)
+            ->and($paid->excerpt)->toBe('Après neuf jours de grève.')
             ->and($free->paywalled)->toBeNull();
     });
 

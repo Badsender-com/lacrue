@@ -155,6 +155,18 @@ Les corrections propres à un média (fiche, flux, catégories) s'appliquent pen
 
 - *Fait le 2026-12-19 (« 4 flux, dont 1 hors des lettres »).* Marsactu : « Marsactu a 3 flux » mais la fiche en liste 4 (le flux inactif est-il compté à part ?). Même écart chez Parallèle Sud (« 2 flux » pour 3) : les flux hors lettres ne sont pas comptés. Écrire « 3 flux, dont 1 hors lettres ».
 
+## Relevé du 28 décembre 2026 (médias locaux)
+
+À traiter ; rien n'est commencé, sauf mention contraire.
+
+- **Exclure une rubrique avant de l'avoir vue** : `review-mappings` demande une correspondance qui n'existe qu'une fois la rubrique collectée. Une rubrique du bruit (« En bref ») n'en crée jamais et ne peut donc pas être exclue, alors que le classement lit les exclusions avant le bruit. Accepter un média et un libellé. Contourné pour En Vie à Béziers par un flux de rubriques (`/category/a,b,c/feed/`), et pour Entrée Libre, Droit de parole et Espaces par une lecture ponctuelle du flux des rubriques concernées.
+- **`create-media`** : accepter `excluded_paths`, zones et flux hors lettres, pour qu'un flux soit réglé avant sa première collecte.
+- **Flux sans aucune date** (Dahut.info) : la première lecture prend tout le stock pour neuf ; les articles anciens ont été retirés à la main.
+- **Extrait très court** finissant par « […] » (Droit de parole) : prendre le début du texte du flux quand le résumé fait moins d'une centaine de caractères.
+- **Étiquettes de mois** (« Décembre 2026 », En Vie à Béziers) : une catégorie en attente de plus chaque mois ; ajouter « mois année » à `bruit_motifs`.
+- **Fichiers vidéo joints à un texte** (Espaces) : un article illustré de deux courts .mov est rangé en vidéo.
+- *Fait le 2026-12-28 (ADR 042).* Formule « Cet article est payant » du Tangue.
+
 ## Historique
 
 - 2026-12-13 : premier relevé, lot de Le Poing à Les Couilles sur la table (les lots précédents n'avaient pas été consignés).
@@ -178,3 +190,4 @@ Les corrections propres à un média (fiche, flux, catégories) s'appliquent pen
 - 2026-12-19 : revue des thèmes (ADR 046) : « Culture et idées » devient « Culture et arts » et « Idées, histoire et sciences » ; nouveau thème « Villes, campagnes et transports ». Médias et numérique, Santé, Sport et l'agriculture restent tels quels.
 - 2026-12-19 : restes du relevé, premier lot : image des épisodes, page des épisodes Buzzsprout, auteurs techniques ignorés, rubriques d'adresse (plateformes, « index.php », saisons), format d'un flux à l'essai ; diagnostic : épisodes sans son, catégories en numéros ou étiquette commune, journée qui remplit le flux, date de modification qu'un serveur ne renvoie plus.
 - 2026-12-19 : racines trop larges, second passage en production : culture exclut les formes de « filmer » (10 articles), idées exclut « histoires » (7), sport remplace `escalade` par « d'escalade », « escalade sportive » et « course de l'Escalade » (7). Laissés faute de pouvoir exclure une expression : « Sciences Po », « Cour européenne », « crèches de Noël », « street-medic », « cultures » agricoles (essai partagé). Il faudrait des exclusions de plusieurs mots, ou des racines à mot entier au-delà de 3 lettres.
+- 2026-12-28 : dix médias locaux revus ; nouvelle section « Relevé du 28 décembre 2026 » ; formule d'article payant du Tangue reconnue.

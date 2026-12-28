@@ -42,6 +42,8 @@ final class ArticleNormalizer
         '/\s*(?:L[\'’]article|Cet article|Le billet|La publication)\s+.{1,300}?\s+est apparue? en premier sur\s+.{1,150}$/isu',
         '/\s*,?\s*un article de\s+.{1,80}?\s+disponible sur\s+.{1,100}$/isu',
         '/\s*[\[(«]?\s*(?:lire la suite|continuer la lecture|lire plus|read more|continue reading)\b[^.!?]{0,40}$/iu',
+        // Début d'un message du site, coupé par WordPress après une phrase finie : « … depuis neuf jours. Cet article est… ».
+        '/(?<=[.!?…])\s*Cet article(?: est(?: payant)?)?\s*…$/u',
     ];
 
     /**
@@ -54,6 +56,8 @@ final class ArticleNormalizer
         '/(?:^|(?<=[.!?…]))\s*(?:(?:ce|cet|l[\'’])\s*)?(?:article|contenu)\s+(?:est\s+)?réservée?\s+aux\s+(?:abonné|membre|adhérent)e?s\b.{0,60}$/isu',
         '/(?:^|(?<=[.!?…]))\s*(?:ce contenu n[\'’]est disponible que pour les (?:abonné|membre|adhérent)e?s|this content is only available to members)\b.{0,60}$/isu',
         '/(?:^|(?<=[.!?…]))\s*abonnez-vous pour (?:voir|lire|accéder à) (?:ce contenu|cet article|la suite)\b.{0,60}$/isu',
+        // « Cet article est payant. Pour le lire […], il vous faut vous abonner », suivi du mot du site (Le Tangue).
+        '/(?:^|(?<=[.!?…]))\s*cet article est payant\s*\.\s*pour\b.{0,700}$/isu',
     ];
 
     /**
